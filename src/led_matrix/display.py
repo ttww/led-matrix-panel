@@ -1,0 +1,64 @@
+"""Global display controls, applied after composing all layers."""
+
+import math
+from calendar import isleap
+from datetime import timezone
+from functools import lru_cache
+
+from PIL import Image, ImageDraw, ImageEnhance
+
+from .weather import coordinates
+
+
+def sunlight(now, location):
+    """Estimate daylight using the NOAA solar-position equations in UTC."""
+    lat, lon = coordinates(location)
+    utc = now.astimezone(timezone.utc)
+    hour = utc.hour + utc.minute / 60
+    year_days = 365 + isleap(utc.year)
+    g = math.tau / year_days * (utc.timetuple().tm_yday - 1 + (hour - 12) / 24)
+    sin, cos = math.sin, math.cos
+    eq = 229.18 * (0.000075 + 0.001868*cos(g) - 0.032077*sin(g)
+                   - 0.014615*cos(2*g) - 0.040849*sin(2*g))
+    decl = (0.006918 - 0.399912*cos(g) + 0.070257*sin(g) - 0.006758*cos(2*g)
+            + 0.000907*sin(2*g) - 0.002697*cos(3*g) + 0.00148*sin(3*g))
+    lat = math.radians(lat)
+    angle = math.radians(hour*15 + lon + eq/4 - 180)
+    elevation = math.degrees(math.asin(max(-1, min(1, sin(lat)*sin(decl) + cos(lat)*cos(decl)*cos(angle)))))
+    return max(0, min(1, (elevation + 6) / 26))
+
+
+@lru_cache(maxsize=8)
+def read_lux(path, second):
+    try:
+        if path.is_file():
+            with path.open(encoding="ascii") as source:
+                value = float(source.read(64))
+            if math.isfinite(value) and value >= 0:
+                return value
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def output_frame(frame, now, directory, settings):
+    if settings["pattern"] == "test":
+        frame = Image.new("RGB", frame.size)
+        draw = ImageDraw.Draw(frame)
+        half = frame.width // 2
+        for index, color in enumerate(("red", "green", "blue", "white")):
+            x, y = index % 2 * half, index // 2 * half
+            draw.rectangle((x, y, x+half-1, y+half-1), outline=color)
+            draw.rectangle((x+3, y+3, x+10, y+10), fill=color)
+            draw.text((x+half//2, y+half//2), str(index+1), anchor="mm", fill=color)
+    level = settings["brightness"]
+    mode = settings["mode"]
+    if mode != "manual":
+        fraction = sunlight(now, settings["location"])
+        if mode == "lux":
+            lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
+            if lux is not None:
+                fraction = min(1, math.log1p(lux) / math.log1p(settings["full_lux"]))
+        floor = min(settings["minimum"], level)
+        level = floor + fraction * (level - floor)
+    return frame if level == 100 else ImageEnhance.Brightness(frame).enhance(level / 100)

@@ -5,8 +5,73 @@ Python project for the Raspberry Pi `ledi` and local development. Open
 `led-matrix-panel.code-workspace` in either the remote or local window.
 
 The intended display consists of four 64 × 64 RGB modules arranged as a
-128 × 128 display. The project is a starting point only: it does not yet
-initialize the matrix or receive Art-Net.
+128 × 128 display. The local simulator renders the same logical resolution with Pillow.
+
+## Local simulator
+
+After the Python setup below, run `.venv/bin/python -m led_matrix` from the
+project directory. The desktop preview requires Tk (`python -m tkinter` can
+check the active interpreter). Press **E** to enter or leave the layout editor.
+
+- Select a window on the preview or in the list. Drag its blinking top-left
+  handle to move it, or the bottom-right handle to resize it in matrix pixels.
+- Toggle visibility with the checkbox beside each layer. Select its name to move it.
+- Select the photo layer and browse for an image to replace the demo landscape.
+- **Save layout** writes `layout.json`. **Reload layout** discards current edits
+  and restores the saved version. Closing the window discards unsaved edits.
+
+Use `--layout PATH` to choose another layout. A missing file starts the demo.
+Window order in the JSON array is back to front. Add another window by copying
+an entry and assigning a unique ID. Each entry has a module (`clock`, `date`, `weather`, `photo`,
+or `ticker`), integer pixel bounds, and a visibility flag. The ticker's
+`content` is its message. Photo paths are relative to the layout file, so
+copy referenced photos alongside the layout when moving it to another device.
+
+The **Properties** pane beside the layer list follows the selection. Drag the selected layer on the preview to reposition it while editing. Missing keys
+use module defaults. Valid edits update the preview immediately. **Revert edits** restores values from when the layer was selected, and **Save layout** writes them to disk. Built-in modules missing from an older layout appear as unchecked layers.
+
+- Photos support **fit** (whole image) and **fill** (center crop), plus centered
+  zoom from 10% to 400%. PNG alpha is respected.
+- Each text window has its own RGB text color and opacity (0–100%), a transparent or solid background, font
+  size in pixels (0 for automatic sizing), and a TrueType/OpenType font file.
+  A bold or italic font file selects that face. Paths are relative to the
+  layout. An unavailable font falls back to the built-in face.
+- Enable **weather** and set latitude and longitude in its properties (default:
+  Tübingen). It displays current temperature in Celsius and a weather icon.
+  The simulator refreshes every 15 minutes, retries after a minute on failure,
+  and keeps the last successful reading for that location until it closes.
+  Before the first reading it shows `--°C`. PNG export fetches once per visible
+  weather layer. Weather data by [Open-Meteo](https://open-meteo.com/).
+- Enable **forecast** for a dated daily minimum/maximum in °C and a weather
+  symbol. Choose today, tomorrow (default), or the following day at the
+  configured coordinates. The provider returns dates in the location's time zone.
+- **analog** draws a circular clock with hour and minute hands and optional seconds.
+- **display** controls the complete output. Its position and bounds are ignored.
+  Select it in the layer list. Switch Output to **test** for four numbered RGB
+  and white quadrants. Brightness applies to both the layout and the test image.
+  Manual sets a fixed percentage. Solar estimates daylight from the UTC instant
+  and coordinates, rising from minimum at −6° solar elevation to maximum at 20°.
+  Lux reads a nonnegative illuminance value from a text file once per second
+  (relative to the layout or absolute, e.g. a sensor's Linux sysfs input).
+  Zero lux selects the minimum; the configured full-lux value selects the maximum.
+  Missing or invalid readings fall back to solar. Sensor integration must supply
+  the file in lux. The simulator and PNG output currently dim RGB pixel values.
+- Clock and date support German or English names. For example, use
+  `%A, %d. %B` for full names or `%a, %d. %b` for abbreviations.
+  Supported tokens include `%Y %y %m %d %H %I %M %S %p` and `%%`.
+- The editor lists front layers first. **Up** and **Down** move the
+  selected window one layer per click. A transparent background reveals lower
+  layers. The saved JSON array retains its back-to-front ordering.
+
+For a single 128 × 128 frame without a GUI, run:
+
+```sh
+.venv/bin/python -m led_matrix --output png --png preview.png
+```
+
+The simulator and PNG output share `render()`, which returns a Pillow RGB
+image. A future matrix output can consume that frame directly. Editor handles
+are drawn separately in the desktop preview.
 
 ## What the previous setup shows
 
@@ -61,7 +126,7 @@ curl -fsSL https://bootstrap.pypa.io/pip/3.9/get-pip.py -o .build/get-pip.py
 ```
 
 Do not overwrite an existing environment without checking it first.
-The starter command only prints the project status; it does not touch GPIO.
+Local preview and PNG export run without GPIO access.
 The VS Code workspace selects `.venv/bin/python` as its default interpreter.
 
 ## Matrix driver

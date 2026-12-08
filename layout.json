@@ -1,0 +1,107 @@
+{
+  "windows": [
+    {
+      "id": "picture",
+      "module": "photo",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 76,
+      "visible": true,
+      "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
+      "settings": {
+        "mode": "fill"
+      }
+    },
+    {
+      "id": "time",
+      "module": "clock",
+      "x": 13,
+      "y": 90,
+      "width": 90,
+      "height": 21,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "background": "transparent"
+      }
+    },
+    {
+      "id": "news",
+      "module": "ticker",
+      "x": 0,
+      "y": 112,
+      "width": 128,
+      "height": 16,
+      "visible": true,
+      "content": "Willkommen zu Hause!",
+      "settings": {
+        "background": "transparent"
+      }
+    },
+    {
+      "id": "calendar",
+      "module": "date",
+      "x": 5,
+      "y": 67,
+      "width": 111,
+      "height": 20,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "background": "transparent"
+      }
+    },
+    {
+      "id": "weather",
+      "module": "weather",
+      "x": 0,
+      "y": 0,
+      "width": 62,
+      "height": 26,
+      "visible": true,
+      "content": "",
+      "settings": {}
+    },
+    {
+      "id": "forecast",
+      "module": "forecast",
+      "x": 2,
+      "y": 33,
+      "width": 120,
+      "height": 21,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "day": "today"
+      }
+    },
+    {
+      "id": "analog",
+      "module": "analog",
+      "x": 57,
+      "y": 31,
+      "width": 71,
+      "height": 67,
+      "visible": false,
+      "content": "",
+      "settings": {}
+    },
+    {
+      "id": "display",
+      "module": "display",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "pattern": "layout",
+        "mode": "solar",
+        "brightness": 78,
+        "minimum": 16
+      }
+    }
+  ]
+}

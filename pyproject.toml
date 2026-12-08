@@ -7,6 +7,7 @@ name = "led-matrix-panel"
 version = "0.1.0"
 description = "Starting point for the ledi RGB matrix project"
 requires-python = ">=3.9"
+dependencies = ["Pillow>=10.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
