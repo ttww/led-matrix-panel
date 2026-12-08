@@ -1,8 +1,8 @@
-# LED Matrix
+# LED Matrix Panel
 
-Python project on the Raspberry Pi `ledi`. Open `/home/pi/led-matrix` using
-VS Code's Remote - SSH extension, or open `led-matrix.code-workspace` in the
-remote window.
+Python project for the Raspberry Pi `ledi` and local development. Open
+`/home/pi/led-matrix-panel` using VS Code's Remote - SSH extension, or open
+`led-matrix-panel.code-workspace` in either the remote or local window.
 
 The intended display consists of four 64 × 64 RGB modules arranged as a
 128 × 128 display. The project is a starting point only: it does not yet
