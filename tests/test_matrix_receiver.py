@@ -1,0 +1,152 @@
+import io
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import types
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from PIL import Image, ImageChops
+
+from led_matrix.hardware import create_matrix, show_frame
+from led_matrix.layout import Layout, Window
+from led_matrix.settings import settings_for
+
+
+class RotationTests(unittest.TestCase):
+    def test_rotation_affects_only_panel_and_respects_visibility(self):
+        image = Image.new("RGB", (2, 2))
+        image.putdata([(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)])
+        window = Window("display", "display", 0, 0, 2, 2, settings={"rotation": "90"})
+        layout = Layout([window])
+
+        class Matrix:
+            def SetImage(self, frame):
+                self.frame = frame
+
+        matrix = Matrix()
+        show_frame(matrix, image, layout, 2, 2)
+        self.assertEqual(matrix.frame.getpixel((0, 0)), (0, 0, 255))
+        self.assertEqual(matrix.frame.getpixel((1, 0)), (255, 0, 0))
+        self.assertEqual(matrix.frame.getpixel((0, 1)), (255, 255, 255))
+        self.assertEqual(matrix.frame.getpixel((1, 1)), (0, 255, 0))
+        self.assertEqual(image.getpixel((0, 0)), (255, 0, 0))
+        window.visible = False
+        show_frame(matrix, image, layout, 2, 2)
+        self.assertIsNone(ImageChops.difference(matrix.frame, image).getbbox())
+
+    def test_rotation_defaults_and_validation(self):
+        self.assertEqual(settings_for("display", {})["rotation"], "0")
+        for value in ("90", "180", "270"):
+            self.assertEqual(settings_for("display", {"rotation": value})["rotation"], value)
+        with self.assertRaises(ValueError):
+            settings_for("display", {"rotation": "45"})
+
+    def test_root_without_invoking_user_is_rejected(self):
+        with patch("os.geteuid", return_value=0), patch.dict(os.environ, {}, clear=True):
+            with patch.dict(sys.modules, {"rgbmatrix": types.SimpleNamespace(
+                    RGBMatrix=object, RGBMatrixOptions=object)}):
+                with self.assertRaisesRegex(RuntimeError, "non-root user"):
+                    create_matrix(64, 64, 2, 2, "regular", 100)
+
+    def test_sudo_drops_to_invoking_user_after_matrix_initialization(self):
+        user = types.SimpleNamespace(pw_name="pi", pw_uid=1000, pw_gid=1000)
+        matrix = Mock()
+        module = types.SimpleNamespace(RGBMatrix=Mock(return_value=matrix),
+                                       RGBMatrixOptions=types.SimpleNamespace)
+        with patch("os.geteuid", return_value=0), \
+                patch.dict(os.environ, {"SUDO_UID": "1000", "SUDO_GID": "1000"}), \
+                patch.dict(sys.modules, {"rgbmatrix": module}), \
+                patch("pwd.getpwuid", return_value=user), \
+                patch("os.initgroups") as groups, patch("os.setgid") as setgid, \
+                patch("os.setuid") as setuid:
+            self.assertIs(create_matrix(64, 64, 2, 2, "regular", 100), matrix)
+        self.assertFalse(module.RGBMatrix.call_args.kwargs["options"].drop_privileges)
+        groups.assert_called_once_with("pi", 1000)
+        setgid.assert_called_once_with(1000)
+        setuid.assert_called_once_with(1000)
+
+
+class MatrixReceiverTests(unittest.TestCase):
+    def test_live_layout_reaches_panel_without_rotating_http_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            fake = directory / "rgbmatrix.py"
+            fake.write_text(
+                "import os\n"
+                "class RGBMatrixOptions: pass\n"
+                "class RGBMatrix:\n"
+                "    def __init__(self, options): pass\n"
+                "    def SetImage(self, frame):\n"
+                "        path = os.environ['FAKE_MATRIX_IMAGE']\n"
+                "        frame.save(path + '.tmp', format='PNG')\n"
+                "        os.replace(path + '.tmp', path)\n"
+                "    def Clear(self): pass\n",
+                encoding="utf-8",
+            )
+            window = Window("display", "display", 0, 0, 128, 128,
+                            settings={"pattern": "test", "rotation": "90"})
+            layout = Layout([window])
+            layout.save(directory / "layout.json")
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            env = dict(os.environ, PYTHONPATH=os.pathsep.join(
+                [str(directory), str(Path(__file__).resolve().parents[1] / "src")]),
+                FAKE_MATRIX_IMAGE=str(directory / "matrix.png"))
+            process = subprocess.Popen(
+                [sys.executable, "-m", "led_matrix", "--output", "matrix",
+                 "--port", str(port)], cwd=directory, env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            )
+            try:
+                def request(method, path, body=None):
+                    conn = HTTPConnection("127.0.0.1", port, timeout=1)
+                    try:
+                        conn.request(method, path, body)
+                        response = conn.getresponse()
+                        return response.status, response.read()
+                    finally:
+                        conn.close()
+
+                def wait_for_frame(rotation):
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        if process.poll() is not None:
+                            self.fail(f"Matrix process exited: {process.stderr.read().decode()}")
+                        try:
+                            status, data = request("GET", "/frame.png")
+                            with Image.open(io.BytesIO(data)) as preview:
+                                with Image.open(directory / "matrix.png") as panel:
+                                    expected = preview.transpose(rotation)
+                                    if status == 200 and ImageChops.difference(
+                                            expected, panel).getbbox() is None:
+                                        return
+                        except (OSError, ValueError):
+                            pass
+                        time.sleep(0.05)
+                    self.fail("Panel frame did not match the live HTTP preview")
+
+                wait_for_frame(Image.Transpose.ROTATE_270)
+                window.settings["rotation"] = "270"
+                status, _ = request("PUT", "/layout", json.dumps({
+                    "windows": [vars(window)]
+                }).encode())
+                self.assertEqual(status, 204)
+                wait_for_frame(Image.Transpose.ROTATE_90)
+            finally:
+                if process.poll() is None:
+                    process.send_signal(signal.SIGINT)
+                stdout, stderr = process.communicate(timeout=10)
+                self.assertEqual(process.returncode, 0, (stdout, stderr))
+
+
+if __name__ == "__main__":
+    unittest.main()

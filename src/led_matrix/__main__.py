@@ -39,7 +39,8 @@ def main():
             if not 1 <= args.brightness <= 100:
                 parser.error("Matrix brightness must be between 1 and 100")
             serve(path, path.parent, args.rows, args.cols, args.chain,
-                  args.parallel, args.hardware_mapping, args.brightness)
+                  args.parallel, args.hardware_mapping, args.brightness,
+                  args.receiver_dir.resolve(), args.port, args.bind)
             return
         layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()
         if args.output == "png":

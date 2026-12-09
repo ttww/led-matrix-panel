@@ -33,6 +33,7 @@ FIELDS = {
                  "day": Field("Forecast day", "tomorrow", ("today", "tomorrow", "day after tomorrow"))},
     "display": {
         "pattern": Field("Output", "layout", ("layout", "test")),
+        "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
         "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),
         "brightness": Field("Brightness / maximum (%)", 100, bounds=(0, 100)),
         "minimum": Field("Automatic minimum (%)", 10, bounds=(0, 100)),

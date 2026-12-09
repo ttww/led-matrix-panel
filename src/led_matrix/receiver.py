@@ -90,14 +90,26 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Receiver(HTTPServer):
-    def __init__(self, directory, port, bind="127.0.0.1"):
+    def __init__(self, directory, port, bind="127.0.0.1",
+                 initial_path=None, initial_directory=None):
         self.directory = directory
         (directory / "assets").mkdir(parents=True, exist_ok=True)
         self.path = directory / "layout.json"
-        self.layout = Layout.load(self.path, MODULES) if self.path.exists() else Layout([])
-        self.frame = render(self.layout, datetime.now().astimezone(), 0, directory)
+        if self.path.exists():
+            layout, frame_directory = Layout.load(self.path, MODULES), directory
+        elif initial_path is not None:
+            layout = Layout.load(initial_path, MODULES) if initial_path.exists() else Layout.demo()
+            frame_directory = initial_directory
+        else:
+            layout, frame_directory = Layout([]), directory
+        self.state = layout, frame_directory
+        self.frame = render(layout, datetime.now().astimezone(), 0, frame_directory)
         super().__init__((bind, port), Handler)
         self.local_only = self.server_address[0].startswith("127.")
+
+    @property
+    def layout(self):
+        return self.state[0]
 
     def get_request(self):
         connection, address = super().get_request()
@@ -114,37 +126,43 @@ class Receiver(HTTPServer):
                     raise ValueError("Missing or invalid asset")
             if "lux_file" in window.get("settings", {}):
                 raise ValueError("The lux source is local to the receiver")
-        if candidate != self.layout:
+        if (candidate, self.directory) != self.state:
             # Exercise the renderer before replacing the running layout.
             render(candidate, datetime.now().astimezone(), 0, self.directory)
-            self.layout = candidate
+            self.state = candidate, self.directory
 
 
-def serve(directory, port, bind="127.0.0.1"):
+def serve(directory, port, bind="127.0.0.1", matrix=None, matrix_size=None,
+          initial_path=None, initial_directory=None):
+    if matrix is not None:
+        from .hardware import show_frame
     weather = WeatherCache()
     forecast = WeatherCache(daily=True)
-    with Receiver(directory, port, bind) as server:
+    with Receiver(directory, port, bind, initial_path, initial_directory) as server:
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         Thread(target=server.serve_forever, daemon=True).start()
         start = time.monotonic()
-        active = server.layout
+        active = server.state
         changed = start
         saved = active
         try:
             while True:
                 now = time.monotonic()
-                if active != server.layout:
-                    active = server.layout
+                if active != server.state:
+                    active = server.state
                     changed = now
                 if saved != active and now - changed >= 2:
                     try:
-                        active.save(server.path)
+                        active[0].save(server.path)
                         saved = active
                     except OSError as exc:
                         print(f"Cannot persist layout: {exc}", flush=True)
                         changed = now
-                server.frame = render(active, datetime.now().astimezone(), now-start,
-                                      directory, weather.get, forecast.get)
+                layout, frame_directory = active
+                server.frame = render(layout, datetime.now().astimezone(), now-start,
+                                      frame_directory, weather.get, forecast.get)
+                if matrix is not None:
+                    show_frame(matrix, server.frame, layout, *matrix_size)
                 time.sleep(0.04)
         except KeyboardInterrupt:
             pass
@@ -152,5 +170,5 @@ def serve(directory, port, bind="127.0.0.1"):
             server.shutdown()
             weather.close()
             forecast.close()
-            if saved != server.layout:
+            if saved != server.state:
                 server.layout.save(server.path)

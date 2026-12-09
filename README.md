@@ -49,6 +49,10 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - **display** controls the complete output. Its position and bounds are ignored.
   Select it in the layer list. Switch Output to **test** for four numbered RGB
   and white quadrants. Brightness applies to both the layout and the test image.
+  **Panel rotation** rotates only the physical output clockwise in 90° steps;
+  the editor and HTTP preview stay upright. Enable the display layer for this
+  setting to take effect. For a panel displaying the image 90° counterclockwise,
+  start with 90° clockwise and verify it on the hardware.
   Manual sets a fixed percentage. Solar estimates daylight from the UTC instant
   and coordinates, rising from minimum at −6° solar elevation to maximum at 20°.
   Lux reads a nonnegative illuminance value from a text file once per second
@@ -74,12 +78,17 @@ Pillow RGB image. Editor handles are drawn separately in the desktop preview.
 
 ## Live sync to ledi
 
-Install this project on both devices. On the Pi, start the headless receiver
-from the repository root (no Tk required).
+Install this project on both devices. On the Pi, start matrix output and its
+receiver together from the repository root (no Tk required):
 
 ```sh
-.venv/bin/python -m led_matrix --output receiver
+sudo .venv/bin/python -m led_matrix --output matrix
 ```
+
+For an HTTP preview without hardware, use `--output receiver` instead. Matrix
+mode initializes GPIO and then drops privileges to the user who invoked sudo
+before starting the receiver. Run it from a non-root account; the receiver
+directory and its contents must be writable by that account.
 
 Start the Mac simulator (F5), press **E** and choose a **Live sync** mode.
 Set the receiver HTTP port (default 8765) and check **Connect**. The editor
@@ -91,7 +100,8 @@ immediately publishes its layout. Uncheck **Connect** before switching targets.
   Disconnecting or closing the editor closes its tunnel.
 - **Direct (LAN)** defaults to `127.0.0.1` for a receiver on the same machine
   or a manually forwarded port. For direct network access, start the receiver
-  with `--output receiver --bind 0.0.0.0` and enter `ledi` or its IPv4 address
+  with `--output matrix --bind 0.0.0.0` (or `--output receiver` for preview only)
+  and enter `ledi` or its IPv4 address
   in the editor. This exposes unauthenticated HTTP reads and writes to anyone
   who can reach the port. Use this mode only on a trusted network.
   Open `http://ledi:8765/` for the direct preview.
@@ -100,8 +110,9 @@ The editor samples edits about ten times per second, retries failed transfers
 and periodically resends the current layout. Use one editor per receiver.
 The receiver writes a separate `.receiver/layout.json` after two seconds of
 inactivity, and reopens it at startup. Use `--receiver-dir` to change that
-directory. **Save layout** saves the local file separately. Disabling sync
-leaves the last received state active. Managed assets remain in the receiver
+directory. If no receiver layout exists, matrix mode starts with `--layout`
+(default `layout.json`) or the demo layout. **Save layout** saves the local file
+separately. Disabling sync leaves the last received state active. Managed assets remain in the receiver
 cache, including files referenced by hidden layers. The lux source stays on
 the receiver at `ambient-lux.txt` inside its directory. Clocks, ticker phase
 and weather updates run independently on each machine.
@@ -110,10 +121,9 @@ The API accepts raw files up to 32 MiB at
 `PUT /assets/<sha256>` (check with `HEAD`), then a JSON snapshot up to
 512 KiB at `PUT /layout`. Use `assets/<sha256>` for font and image paths,
 and omit `lux_file`. Successful writes
-return 204. `GET /frame.png` returns the current RGB frame. The receiver
-presents the frame via HTTP. Start hardware output separately with
-`.venv/bin/python -m led_matrix --output matrix`; the matrix options default to
-four 64 × 64 panels as a 2 × 2 arrangement. Use `--rows`, `--cols`, `--chain`
+return 204. `GET /frame.png` returns the unrotated current RGB frame. Matrix
+mode sends the same frame to the panel, with the selected panel rotation. Its
+options default to four 64 × 64 panels as a 2 × 2 arrangement. Use `--rows`, `--cols`, `--chain`
 and `--parallel` to match verified panel wiring, and `--hardware-mapping` for
 the adapter. The driver claims the GPIO pins, so stop other matrix processes
 first. These defaults are a starting point for later hardware testing, not
@@ -121,7 +131,7 @@ confirmed wiring settings.
 
 ## What the previous setup shows
 
-The Pi is a Raspberry Pi 3 Model B Plus running Debian 11 with Python 3.9.
+The Pi is a Raspberry Pi 3 Model B Plus, now running Debian 13 with Python 3.13.
 The user shell history contains experiments with
 [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix), including
 its demo and image viewer. A copy exists under `/opt/rpi-rgb-led-matrix`, but
@@ -159,8 +169,9 @@ python3 -m venv .venv
 .venv/bin/python -m led_matrix
 ```
 
-Debian may require its `python3-venv` package for the first command. On this
-Pi it was unavailable. For a fresh environment on Python 3.9, the following
+Debian may require its `python3-venv` package for the first command. On the
+Pi's former Debian 11 installation it was unavailable. For a fresh environment
+on Python 3.9, the following
 alternative uses the [official pip bootstrap script](https://bootstrap.pypa.io/pip/3.9/get-pip.py):
 
 ```sh
@@ -177,30 +188,18 @@ The VS Code workspace selects `.venv/bin/python` as its default interpreter.
 
 ## Matrix driver
 
-The `rgbmatrix` binding used by the historical code comes from the
-upstream C++ library, not from a verified PyPI distribution. The current
-upstream Python package requires Python 3.11 or newer, while this Pi has
-Python 3.9. The older upstream revision used on the Pi was built from a
-separate source checkout and installed into this project's virtual environment.
-Importing the binding and checking its native dependencies succeeded without
-using `/opt`. Hardware access and display settings still need separate testing.
-
-To reproduce the driver build in a new environment on this Pi, first create the
-virtual environment above. The build also needs Git, make, a C++ compiler and
-the Python development headers. Then run:
+The `rgbmatrix` binding comes from the upstream C++ library. Install its
+Python 3.11+ package from the pinned upstream revision into the Pi's virtual
+environment. The build needs Git, a C++ compiler, Python development headers
+and internet access:
 
 ```sh
-.venv/bin/python -m pip install wheel "Cython==0.29.37"
-mkdir -p .build
-git clone https://github.com/hzeller/rpi-rgb-led-matrix.git .build/rpi-rgb-led-matrix
-git -C .build/rpi-rgb-led-matrix checkout --detach e2570789feeea77fbe24a36dd7aaefa496e13d3d
-make -C .build/rpi-rgb-led-matrix build-python \
-  PYTHON="$PWD/.venv/bin/python" CYTHON="$PWD/.venv/bin/cython"
-.venv/bin/python -m pip install --no-build-isolation ./.build/rpi-rgb-led-matrix/bindings/python
-.venv/bin/python -c 'import rgbmatrix; print(rgbmatrix.__file__)'
+CMAKE_BUILD_PARALLEL_LEVEL=2 .venv/bin/python -m pip install \
+  'rgbmatrix @ git+https://github.com/hzeller/rpi-rgb-led-matrix.git@faa35bb36e7bccee78dd8b433216f172d4a1a2d2'
+.venv/bin/python -c 'import rgbmatrix.core; print(rgbmatrix.core.__file__)'
 ```
 
-The clone command expects `.build/rpi-rgb-led-matrix` not to exist. Neither
-the source checkout nor the virtual environment is committed. This legacy
-revision is pinned for compatibility, not asserted to be up to date; review
-its maintenance and security before relying on it.
+This was built and imported on the Pi with Python 3.13, independently of
+`/opt`. A binding compiled for an older Python version cannot be reused after a
+Python upgrade; reinstall it in the active environment. Importing the binding
+does not test GPIO access, panel configuration or the display.
