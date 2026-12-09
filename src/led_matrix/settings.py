@@ -27,7 +27,8 @@ TEXT = {
 CALENDAR = {**TEXT, "language": Field("Day and month names", "de", ("de", "en"))}
 LOCATION = Field("Latitude, longitude", "48.52, 9.06")
 FIELDS = {
-    "analog": {"background": BACKGROUND, "color": Field("Hands and dial", "#ffffff"),
+    "analog": {"style": Field("Style", "Classic", ("Classic", "Ocean", "Amber")),
+               "background": BACKGROUND, "color": Field("Hands and dial", "#ffffff"),
                "seconds": Field("Seconds hand", "on", ("on", "off"))},
     "forecast": {**TEXT, "location": LOCATION,
                  "day": Field("Forecast day", "tomorrow", ("today", "tomorrow", "day after tomorrow"))},
@@ -41,7 +42,8 @@ FIELDS = {
         "full_lux": Field("Lux for maximum brightness", 500, bounds=(1, 100000)),
     },
     "weather": {**TEXT, "location": LOCATION},
-    "clock": {**CALENDAR, "format": Field("Time format", "%H:%M")},
+    "clock": {**CALENDAR, "style": Field("Style", "Text", ("Text", "Segment", "Flip")),
+              "format": Field("Time format", "%H:%M")},
     "date": {**CALENDAR, "format": Field("Date format", "%a, %d. %b")},
     "ticker": {**TEXT, "color": Field("Text color", "#ffce71")},
     "photo": {

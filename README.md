@@ -45,7 +45,15 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - Enable **forecast** for a dated daily minimum/maximum in °C and a weather
   symbol. Choose today, tomorrow (default), or the following day at the
   configured coordinates. The provider returns dates in the location's time zone.
-- **analog** draws a circular clock with hour and minute hands and optional seconds.
+- **clock** offers **Text**, **Segment** and **Flip** styles. Segment uses seven
+  segments per digit. Flip uses split flaps with a fixed center seam. Both fit
+  numeric formats such as `%H:%M` and `%H:%M:%S` to the window and honor color
+  and opacity. Formats with letters or other punctuation use the Text style.
+- **analog** offers three **Style** options. **Classic** is the original dial
+  and remains the default for existing layouts. **Ocean** uses four large
+  numerals and turquoise accents. **Amber** uses twelve numerals with gold
+  accents. Each style supports an optional seconds hand. The background setting
+  controls the area around the dial for Ocean and Amber.
 - **display** controls the complete output. Its position and bounds are ignored.
   Select it in the layer list. Switch Output to **test** for four numbered RGB
   and white quadrants. Brightness applies to both the layout and the test image.

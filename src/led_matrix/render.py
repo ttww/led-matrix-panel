@@ -6,6 +6,8 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from .analog_styles import styled_clock
+from .digital_styles import GLYPHS, digital_face
 from .display import output_frame
 from .layout import SIZE
 from .settings import settings_for
@@ -63,6 +65,26 @@ def calendar(tile, window, now, elapsed, directory, settings):
             size -= 1
             face = font(size, path)
     draw_text(tile, (tile.width // 2, tile.height // 2), label, face, "mm", settings)
+
+
+def clock(tile, window, now, elapsed, directory, settings):
+    style = settings["style"]
+    if style == "Text":
+        calendar(tile, window, now, elapsed, directory, settings)
+        return
+    label = calendar_text(now, settings["format"], settings["language"])
+    if not label or any(char not in GLYPHS for char in label):
+        calendar(tile, window, now, elapsed, directory, settings)
+        return
+    color = settings["color"]
+    if color == "#b5fbe3":
+        color = "#ff743a" if style == "Segment" else "#f1f5ed"
+    height = min(settings["size"] or tile.height, tile.height)
+    face = digital_face(label, style, color, (tile.width, height))
+    alpha = face.getchannel("A")
+    if settings["opacity"] != 100:
+        alpha = alpha.point(lambda value: round(value * settings["opacity"] / 100))
+    tile.paste(face, ((tile.width-face.width)//2, (tile.height-face.height)//2), alpha)
 
 
 def ticker(tile, window, now, elapsed, directory, settings):
@@ -157,6 +179,15 @@ def condition_tile(tile, label, code, directory, settings):
 
 
 def analog(tile, window, now, elapsed, directory, settings):
+    if settings["style"] != "Classic":
+        size = min(tile.size)
+        color = settings["color"]
+        if color == "#ffffff":
+            color = "#e4f6fd" if settings["style"] == "Ocean" else "#ffe9bd"
+        face = styled_clock(size, settings["style"], color, settings["seconds"] == "on",
+                            now.hour % 12, now.minute, now.second)
+        tile.paste(face, ((tile.width-size)//2, (tile.height-size)//2), face)
+        return
     draw = ImageDraw.Draw(tile)
     cx, cy = (tile.width-1)/2, (tile.height-1)/2
     radius = min(cx, cy)
@@ -177,7 +208,7 @@ def analog(tile, window, now, elapsed, directory, settings):
         draw.line([(cx, cy), point(now.second/60, 0.88)], fill="#ff594d")
 
 
-MODULES = {"analog": analog, "forecast": forecast, "display": output_frame, "weather": weather, "clock": calendar, "date": calendar, "photo": photo, "ticker": ticker}
+MODULES = {"analog": analog, "forecast": forecast, "display": output_frame, "weather": weather, "clock": clock, "date": calendar, "photo": photo, "ticker": ticker}
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None):
