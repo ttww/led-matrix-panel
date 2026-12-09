@@ -137,6 +137,10 @@ the adapter. The driver claims the GPIO pins, so stop other matrix processes
 first. These defaults are a starting point for later hardware testing, not
 confirmed wiring settings.
 
+Matrix output renders into an off-screen buffer and swaps frames at VSync to
+avoid drawing into the active frame. This may reduce tearing; it does not
+guarantee flicker-free output if panel timing, wiring or power are unsuitable.
+
 ## What the previous setup shows
 
 The Pi is a Raspberry Pi 3 Model B Plus, now running Debian 13 with Python 3.13.

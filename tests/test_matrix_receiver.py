@@ -27,20 +27,25 @@ class RotationTests(unittest.TestCase):
         window = Window("display", "display", 0, 0, 2, 2, settings={"rotation": "90"})
         layout = Layout([window])
 
-        class Matrix:
+        class Canvas:
             def SetImage(self, frame):
                 self.frame = frame
 
-        matrix = Matrix()
-        show_frame(matrix, image, layout, 2, 2)
-        self.assertEqual(matrix.frame.getpixel((0, 0)), (0, 0, 255))
-        self.assertEqual(matrix.frame.getpixel((1, 0)), (255, 0, 0))
-        self.assertEqual(matrix.frame.getpixel((0, 1)), (255, 255, 255))
-        self.assertEqual(matrix.frame.getpixel((1, 1)), (0, 255, 0))
+        canvas = Canvas()
+        next_canvas = Canvas()
+        matrix = Mock()
+        matrix.SwapOnVSync.return_value = next_canvas
+        self.assertIs(show_frame(matrix, canvas, image, layout, 2, 2), next_canvas)
+        matrix.SwapOnVSync.assert_called_once_with(canvas)
+        self.assertEqual(canvas.frame.getpixel((0, 0)), (0, 0, 255))
+        self.assertEqual(canvas.frame.getpixel((1, 0)), (255, 0, 0))
+        self.assertEqual(canvas.frame.getpixel((0, 1)), (255, 255, 255))
+        self.assertEqual(canvas.frame.getpixel((1, 1)), (0, 255, 0))
         self.assertEqual(image.getpixel((0, 0)), (255, 0, 0))
         window.visible = False
-        show_frame(matrix, image, layout, 2, 2)
-        self.assertIsNone(ImageChops.difference(matrix.frame, image).getbbox())
+        show_frame(matrix, next_canvas, image, layout, 2, 2)
+        matrix.SwapOnVSync.assert_called_with(next_canvas)
+        self.assertIsNone(ImageChops.difference(next_canvas.frame, image).getbbox())
 
     def test_rotation_defaults_and_validation(self):
         self.assertEqual(settings_for("display", {})["rotation"], "0")
@@ -82,12 +87,17 @@ class MatrixReceiverTests(unittest.TestCase):
             fake.write_text(
                 "import os\n"
                 "class RGBMatrixOptions: pass\n"
+                "class FrameCanvas:\n"
+                "    def SetImage(self, frame): self.frame = frame.copy()\n"
                 "class RGBMatrix:\n"
-                "    def __init__(self, options): pass\n"
-                "    def SetImage(self, frame):\n"
+                "    def __init__(self, options): self.front = FrameCanvas()\n"
+                "    def CreateFrameCanvas(self): return FrameCanvas()\n"
+                "    def SwapOnVSync(self, canvas):\n"
                 "        path = os.environ['FAKE_MATRIX_IMAGE']\n"
-                "        frame.save(path + '.tmp', format='PNG')\n"
+                "        canvas.frame.save(path + '.tmp', format='PNG')\n"
                 "        os.replace(path + '.tmp', path)\n"
+                "        old, self.front = self.front, canvas\n"
+                "        return old\n"
                 "    def Clear(self): pass\n",
                 encoding="utf-8",
             )

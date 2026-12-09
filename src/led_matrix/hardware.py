@@ -46,7 +46,7 @@ def create_matrix(rows, cols, chain, parallel, hardware_mapping, brightness):
     return matrix
 
 
-def show_frame(matrix, frame, layout, width, height):
+def show_frame(matrix, canvas, frame, layout, width, height):
     rotation = "0"
     for window in layout.windows:
         if window.module == "display" and window.visible:
@@ -58,7 +58,8 @@ def show_frame(matrix, frame, layout, width, height):
         frame = frame.transpose(transforms[rotation])
     if frame.size != (width, height):
         frame = frame.resize((width, height), Image.Resampling.NEAREST)
-    matrix.SetImage(frame)
+    canvas.SetImage(frame)
+    return matrix.SwapOnVSync(canvas)
 
 
 def serve(layout_path, directory, rows=64, cols=64, chain=2, parallel=2,

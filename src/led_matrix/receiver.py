@@ -139,6 +139,7 @@ def serve(directory, port, bind="127.0.0.1", matrix=None, matrix_size=None,
     weather = WeatherCache()
     forecast = WeatherCache(daily=True)
     with Receiver(directory, port, bind, initial_path, initial_directory) as server:
+        canvas = matrix.CreateFrameCanvas() if matrix is not None else None
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         Thread(target=server.serve_forever, daemon=True).start()
         start = time.monotonic()
@@ -162,7 +163,7 @@ def serve(directory, port, bind="127.0.0.1", matrix=None, matrix_size=None,
                 server.frame = render(layout, datetime.now().astimezone(), now-start,
                                       frame_directory, weather.get, forecast.get)
                 if matrix is not None:
-                    show_frame(matrix, server.frame, layout, *matrix_size)
+                    canvas = show_frame(matrix, canvas, server.frame, layout, *matrix_size)
                 time.sleep(0.04)
         except KeyboardInterrupt:
             pass
