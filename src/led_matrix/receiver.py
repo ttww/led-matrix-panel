@@ -1,0 +1,156 @@
+"""Headless display receiver with an HTTP preview."""
+
+import hashlib
+import io
+import json
+import re
+import time
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
+
+from PIL import Image
+
+from .layout import Layout
+from .render import MODULES, render
+from .sync import MAX_ASSET, MAX_LAYOUT, assets
+from .weather import WeatherCache
+
+ASSET = re.compile(r"assets/[0-9a-f]{64}")
+PREVIEW = b"""<!doctype html><title>LED Matrix</title>
+<style>body{background:#161616;display:grid;place-items:center;height:100vh;margin:0}
+img{width:90vmin;image-rendering:pixelated}</style>
+<img alt="Matrix" onload="setTimeout(refresh,100)" onerror="setTimeout(refresh,1000)">
+<script>function refresh(){document.querySelector('img').src='/frame.png?'+Date.now()}refresh()</script>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, data=b"", mime="text/plain"):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if data:
+            self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.partition("?")[0]
+        if path == "/":
+            self.reply(200, PREVIEW, "text/html")
+        elif path == "/frame.png":
+            buffer = io.BytesIO()
+            self.server.frame.save(buffer, format="PNG")
+            self.reply(200, buffer.getvalue(), "image/png")
+        else:
+            self.reply(404)
+
+    def do_HEAD(self):
+        name = self.path[1:]
+        found = ASSET.fullmatch(name) and (self.server.directory / name).is_file()
+        self.reply(204 if found else 404)
+
+    def do_PUT(self):
+        name = self.path[1:]
+        host = self.headers.get("Host", "").partition(":")[0].lower()
+        if self.headers.get("Origin") or (self.server.local_only and host not in ("127.0.0.1", "localhost")):
+            self.reply(403)
+            return
+        if name != "layout" and not ASSET.fullmatch(name):
+            self.reply(404)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "-1"))
+            if not 0 < size <= (MAX_LAYOUT if name == "layout" else MAX_ASSET):
+                self.reply(413)
+                return
+            data = self.rfile.read(size)
+            if len(data) != size:
+                raise ValueError("Incomplete upload")
+            if name == "layout":
+                self.server.accept_layout(data)
+            else:
+                if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
+                    raise ValueError("Asset digest mismatch")
+                path = self.server.directory / name
+                if not path.exists():
+                    temporary = path.with_suffix(".part")
+                    temporary.write_bytes(data)
+                    temporary.replace(path)
+        except (ValueError, RecursionError, Image.DecompressionBombError) as exc:
+            self.reply(400, str(exc).encode())
+            return
+        except OSError as exc:
+            self.reply(500, str(exc).encode())
+            return
+        self.reply(204)
+
+
+class Receiver(HTTPServer):
+    def __init__(self, directory, port, bind="127.0.0.1"):
+        self.directory = directory
+        (directory / "assets").mkdir(parents=True, exist_ok=True)
+        self.path = directory / "layout.json"
+        self.layout = Layout.load(self.path, MODULES) if self.path.exists() else Layout([])
+        self.frame = render(self.layout, datetime.now().astimezone(), 0, directory)
+        super().__init__((bind, port), Handler)
+        self.local_only = self.server_address[0].startswith("127.")
+
+    def get_request(self):
+        connection, address = super().get_request()
+        connection.settimeout(10)
+        return connection, address
+
+    def accept_layout(self, data):
+        snapshot = json.loads(data)
+        candidate = Layout.from_dict(snapshot, MODULES)
+        for window in snapshot["windows"]:
+            for owner, key in assets(window):
+                name = owner[key]
+                if not ASSET.fullmatch(name) or not (self.directory / name).is_file():
+                    raise ValueError("Missing or invalid asset")
+            if "lux_file" in window.get("settings", {}):
+                raise ValueError("The lux source is local to the receiver")
+        if candidate != self.layout:
+            # Exercise the renderer before replacing the running layout.
+            render(candidate, datetime.now().astimezone(), 0, self.directory)
+            self.layout = candidate
+
+
+def serve(directory, port, bind="127.0.0.1"):
+    weather = WeatherCache()
+    forecast = WeatherCache(daily=True)
+    with Receiver(directory, port, bind) as server:
+        print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
+        Thread(target=server.serve_forever, daemon=True).start()
+        start = time.monotonic()
+        active = server.layout
+        changed = start
+        saved = active
+        try:
+            while True:
+                now = time.monotonic()
+                if active != server.layout:
+                    active = server.layout
+                    changed = now
+                if saved != active and now - changed >= 2:
+                    try:
+                        active.save(server.path)
+                        saved = active
+                    except OSError as exc:
+                        print(f"Cannot persist layout: {exc}", flush=True)
+                        changed = now
+                server.frame = render(active, datetime.now().astimezone(), now-start,
+                                      directory, weather.get, forecast.get)
+                time.sleep(0.04)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.shutdown()
+            weather.close()
+            forecast.close()
+            if saved != server.layout:
+                server.layout.save(server.path)

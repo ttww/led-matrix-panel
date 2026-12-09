@@ -8,6 +8,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 
+from .sync import Publisher
 from .weather import WeatherCache
 from .layout import Layout, SIZE
 from .settings import FIELDS, settings_for
@@ -15,7 +16,7 @@ from .render import MODULES, render
 
 
 class Simulator:
-    def __init__(self, root, layout, path, scale):
+    def __init__(self, root, layout, path, scale, port=8765):
         self.root, self.layout, self.path, self.scale = root, layout, path, scale
         self.weather = WeatherCache()
         self.forecast = WeatherCache(daily=True)
@@ -40,6 +41,29 @@ class Simulator:
                               ("Down", lambda: self.reorder(-1)),
                               ("Save layout", self.save), ("Reload layout", self.reload)]:
             ttk.Button(self.panel, text=label, command=action).pack(fill="x", pady=2)
+        self.publisher = None
+        self.sync_mode = tk.StringVar(root, value="Direct (LAN)")
+        self.sync_host = tk.StringVar(root, value="127.0.0.1")
+        self.sync_port = tk.StringVar(root, value=str(port))
+        self.targets = {"Direct (LAN)": "127.0.0.1", "SSH tunnel": "pi@ledi"}
+        self.current_mode = self.sync_mode.get()
+        connection = ttk.LabelFrame(self.panel, text="Live sync", padding=5)
+        connection.pack(fill="x", pady=5)
+        self.mode_box = ttk.Combobox(connection, textvariable=self.sync_mode, width=16,
+                                     values=list(self.targets), state="readonly")
+        self.mode_box.pack(fill="x")
+        self.mode_box.bind("<<ComboboxSelected>>", self.change_mode)
+        ttk.Label(connection, text="Host").pack(anchor="w")
+        self.host_entry = ttk.Entry(connection, textvariable=self.sync_host, width=18)
+        self.host_entry.pack(fill="x")
+        ttk.Label(connection, text="Port").pack(anchor="w")
+        self.port_entry = ttk.Entry(connection, textvariable=self.sync_port, width=18)
+        self.port_entry.pack(fill="x")
+        self.sync_enabled = tk.BooleanVar(root, value=False)
+        ttk.Checkbutton(connection, text="Connect", variable=self.sync_enabled,
+                        command=self.toggle_sync).pack(pady=4)
+        self.sync_status = ttk.Label(connection, text="Disconnected", wraplength=165)
+        self.sync_status.pack()
         self.status = ttk.Label(root, text="E   Edit layout")
         self.status.grid(row=1, column=0, columnspan=3, sticky="w")
         root.bind("<KeyPress-e>", self.toggle_editor)
@@ -251,12 +275,39 @@ class Simulator:
         self.motion(event)
         self.drag = None
 
+    def change_mode(self, event):
+        self.targets[self.current_mode] = self.sync_host.get()
+        self.current_mode = self.sync_mode.get()
+        self.sync_host.set(self.targets[self.current_mode])
+
+    def toggle_sync(self):
+        if self.sync_enabled.get():
+            try:
+                port = int(self.sync_port.get())
+                self.publisher = Publisher(self.path.parent, port, self.sync_host.get().strip(),
+                                           ssh=self.sync_mode.get() == "SSH tunnel")
+            except ValueError as exc:
+                self.sync_enabled.set(False)
+                self.sync_status.configure(text=f"Error • {exc}")
+                return
+        else:
+            if self.publisher:
+                self.publisher.close()
+            self.publisher = None
+            self.sync_status.configure(text="Disconnected")
+        for control in (self.mode_box, self.host_entry, self.port_entry):
+            control.state(["disabled"] if self.publisher else ["!disabled"])
+
     def close(self):
+        if self.publisher:
+            self.publisher.close()
         self.weather.close()
         self.forecast.close()
         self.root.destroy()
 
     def tick(self):
+        if self.publisher:
+            self.sync_status.configure(text=self.publisher.update(self.layout))
         elapsed = time.monotonic() - self.started
         frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent, self.weather.get, self.forecast.get)
         side = SIZE*self.scale

@@ -52,7 +52,10 @@ class Layout:
 
     @classmethod
     def load(cls, path, modules):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")), modules)
+
+    @classmethod
+    def from_dict(cls, data, modules):
         if not isinstance(data, dict) or not isinstance(data.get("windows"), list):
             raise ValueError("Expected a windows array")
         windows = []

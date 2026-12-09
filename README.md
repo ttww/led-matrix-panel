@@ -73,6 +73,48 @@ The simulator and PNG output share `render()`, which returns a Pillow RGB
 image. A future matrix output can consume that frame directly. Editor handles
 are drawn separately in the desktop preview.
 
+## Live sync to ledi
+
+Install this project on both devices. On the Pi, start the headless receiver
+from the repository root (no Tk required).
+
+```sh
+.venv/bin/python -m led_matrix --output receiver
+```
+
+Start the Mac simulator (F5), press **E** and choose a **Live sync** mode.
+Set the receiver HTTP port (default 8765) and check **Connect**. The editor
+immediately publishes its layout. Uncheck **Connect** before switching targets.
+
+- **SSH tunnel** defaults to `pi@ledi`. The editor starts OpenSSH using your
+  SSH configuration and key or agent. Verify that `ssh pi@ledi` works without
+  prompts first. The connected status shows the local preview address.
+  Disconnecting or closing the editor closes its tunnel.
+- **Direct (LAN)** defaults to `127.0.0.1` for a receiver on the same machine
+  or a manually forwarded port. For direct network access, start the receiver
+  with `--output receiver --bind 0.0.0.0` and enter `ledi` or its IPv4 address
+  in the editor. This exposes unauthenticated HTTP reads and writes to anyone
+  who can reach the port. Use this mode only on a trusted network.
+  Open `http://ledi:8765/` for the direct preview.
+
+The editor samples edits about ten times per second, retries failed transfers
+and periodically resends the current layout. Use one editor per receiver.
+The receiver writes a separate `.receiver/layout.json` after two seconds of
+inactivity, and reopens it at startup. Use `--receiver-dir` to change that
+directory. **Save layout** saves the local file separately. Disabling sync
+leaves the last received state active. Managed assets remain in the receiver
+cache, including files referenced by hidden layers. The lux source stays on
+the receiver at `ambient-lux.txt` inside its directory. Clocks, ticker phase
+and weather updates run independently on each machine.
+
+The API accepts raw files up to 32 MiB at
+`PUT /assets/<sha256>` (check with `HEAD`), then a JSON snapshot up to
+512 KiB at `PUT /layout`. Use `assets/<sha256>` for font and image paths,
+and omit `lux_file`. Successful writes
+return 204. `GET /frame.png` returns the current RGB frame. The receiver
+currently presents the frame via HTTP. Physical GPIO output still requires
+the matrix driver integration.
+
 ## What the previous setup shows
 
 The Pi is a Raspberry Pi 3 Model B Plus running Debian 11 with Python 3.9.
