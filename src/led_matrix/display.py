@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageEnhance
 
+from .settings import SOLID_TEST_COLORS
 from .weather import coordinates
 
 
@@ -42,7 +43,10 @@ def read_lux(path, second):
 
 
 def output_frame(frame, now, directory, settings):
-    if settings["pattern"] == "test":
+    pattern = settings["pattern"]
+    if pattern in SOLID_TEST_COLORS:
+        frame = Image.new("RGB", frame.size, SOLID_TEST_COLORS[pattern])
+    elif pattern == "test":
         frame = Image.new("RGB", frame.size)
         draw = ImageDraw.Draw(frame)
         half = frame.width // 2

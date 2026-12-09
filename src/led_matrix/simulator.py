@@ -1,20 +1,22 @@
 """Desktop preview and pixel-aligned layout editor."""
 
+import logging
 import os
 import time
 import tkinter as tk
 from datetime import datetime
-from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
+from tkinter import colorchooser, filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 
-from .sync import Publisher
+from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
 from .layout import Layout, SIZE
 from .settings import ALPHA_MODULES, CLOCK_PARTS, COLOR_FIELDS, FIELDS, rgba_color, settings_for
 from .analog_styles import analog_colors
 from .render import MODULES, clock_foreground, render
 
+from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
 
 class Simulator:
     def __init__(self, root, layout, path, scale, port=8765):
@@ -36,7 +38,9 @@ class Simulator:
         ttk.Label(self.panel, text="Layers • front first").pack()
         self.rows = ttk.Frame(self.panel)
         self.rows.pack(fill="x")
-        self.properties = ttk.LabelFrame(root, text="Properties", padding=6)
+        self.properties = ttk.LabelFrame(root, text="Properties", padding=8)
+        self.properties.columnconfigure(3, weight=1)
+        root.columnconfigure(2, weight=1)
         self.traces = []
         self.active_id = tk.StringVar(root)
         for label, action in [("Up", lambda: self.reorder(1)),
@@ -44,11 +48,14 @@ class Simulator:
                               ("Save layout", self.save), ("Reload layout", self.reload)]:
             ttk.Button(self.panel, text=label, command=action).pack(fill="x", pady=2)
         self.publisher = None
-        self.sync_mode = tk.StringVar(root, value="Direct (LAN)")
-        self.sync_host = tk.StringVar(root, value="127.0.0.1")
-        self.sync_port = tk.StringVar(root, value=str(port))
-        self.targets = {"Direct (LAN)": "127.0.0.1", "SSH tunnel": "pi@ledi"}
-        self.current_mode = self.sync_mode.get()
+        self.sync_preferences_path = path.with_name(".live-sync.json")
+        preferences = load_preferences(self.sync_preferences_path, port)
+        self.sync_mode = tk.StringVar(root, value=preferences["mode"])
+        self.sync_host = tk.StringVar(root, value=preferences["host"])
+        self.sync_port = tk.StringVar(root, value=str(preferences["port"]))
+        self.targets = dict(SYNC_TARGETS)
+        self.current_mode = preferences["mode"]
+        self.targets[self.current_mode] = preferences["host"]
         connection = ttk.LabelFrame(self.panel, text="Live sync", padding=5)
         connection.pack(fill="x", pady=5)
         self.mode_box = ttk.Combobox(connection, textvariable=self.sync_mode, width=16,
@@ -61,7 +68,9 @@ class Simulator:
         ttk.Label(connection, text="Port").pack(anchor="w")
         self.port_entry = ttk.Entry(connection, textvariable=self.sync_port, width=18)
         self.port_entry.pack(fill="x")
-        self.sync_enabled = tk.BooleanVar(root, value=False)
+        for entry in (self.host_entry, self.port_entry):
+            entry.bind("<FocusOut>", self.save_sync_preferences)
+        self.sync_enabled = tk.BooleanVar(root, value=preferences["enabled"])
         ttk.Checkbutton(connection, text="Connect", variable=self.sync_enabled,
                         command=self.toggle_sync).pack(pady=4)
         self.sync_status = ttk.Label(connection, text="Disconnected", wraplength=165)
@@ -73,6 +82,8 @@ class Simulator:
         self.canvas.bind("<B1-Motion>", self.motion)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.refresh_list()
+        if self.sync_enabled.get():
+            self.toggle_sync(persist=False)
         self.tick()
 
     def refresh_list(self):
@@ -92,10 +103,14 @@ class Simulator:
         for row, w in enumerate(reversed(self.layout.windows)):
             visible = tk.BooleanVar(self.rows, value=w.visible)
             ttk.Checkbutton(self.rows, variable=visible,
-                            command=lambda window=w, var=visible: setattr(window, "visible", var.get())
+                            command=lambda window=w, var=visible: self.toggle_layer(window, var.get())
                             ).grid(row=row, column=0)
             ttk.Radiobutton(self.rows, text=w.id, value=w.id, variable=self.active_id,
                             command=lambda window=w: self.select(window)).grid(row=row, column=1, sticky="w")
+
+    def toggle_layer(self, window, visible):
+        window.visible = visible
+        self.select(window)
 
     def select(self, window):
         if self.selected is window and self.properties.winfo_children():
@@ -111,7 +126,7 @@ class Simulator:
         self.drag = None
         if self.edit:
             self.panel.grid(row=0, column=1, sticky="n")
-            self.properties.grid(row=0, column=2, sticky="nw")
+            self.properties.grid(row=0, column=2, sticky="new")
             if self.selected is None:
                 self.select(next((w for w in reversed(self.layout.windows) if w.visible),
                                  self.layout.windows[-1]))
@@ -145,6 +160,8 @@ class Simulator:
         current = settings_for(w.module, w.settings)
         inputs = {}
         field_widgets = {}
+        unit_labels = {}
+        opacity_controls = {}
 
         def browse_font(var):
             filename = filedialog.askopenfilename(parent=self.root, title="Choose font",
@@ -167,40 +184,64 @@ class Simulator:
             if color:
                 var.set(f"{color}{alpha:02x}" if w.module in ALPHA_MODULES else color)
 
-        def pick_opacity(key, var):
-            red, green, blue, alpha = active_color(key)
-            percent = simpledialog.askinteger("Opacity", fields[key].label,
-                                              initialvalue=round(alpha * 100 / 255),
-                                              minvalue=0, maxvalue=100, parent=self.root)
-            if percent is not None:
-                var.set(f"#{red:02x}{green:02x}{blue:02x}{round(percent * 255 / 100):02x}")
+        def set_opacity(key, var, percent):
+            red, green, blue, _ = active_color(key)
+            alpha = round(float(percent) * 255 / 100)
+            var.set(f"#{red:02x}{green:02x}{blue:02x}{alpha:02x}")
+
+        def refresh_opacity():
+            for key, (position, readout) in opacity_controls.items():
+                percent = round(active_color(key)[3] * 100 / 255)
+                if position.get() != percent:
+                    position.set(percent)
+                readout.configure(text=f"{percent} %")
 
         row = 0
         for key, field in fields.items():
             compact = w.module in ALPHA_MODULES and key in COLOR_FIELDS
             label = ttk.Label(pane, text=field.label if not compact or key != "background" else "Background")
             label.grid(row=row, column=0, columnspan=1 if compact else 3, sticky="w", padx=4)
-            var = inputs[key] = tk.StringVar(pane, value=current[key])
+            value = current[key]
+            if key == "font_preset" and value == FONT_LEGACY:
+                value = FONT_CUSTOM if current["font"] else FONT_BUILTIN
+            var = inputs[key] = tk.StringVar(pane, value=value)
             if field.choices:
-                control = ttk.Combobox(pane, textvariable=var, values=field.choices,
+                control = ttk.Combobox(pane, textvariable=var, values=FONT_CHOICES if key == "font_preset" else field.choices,
                                        state="readonly")
             elif field.bounds:
-                control = ttk.Spinbox(pane, textvariable=var, from_=field.bounds[0],
-                                      to=field.bounds[1], increment=10 if key == "zoom" else 1)
+                control = tk.Scale(pane, variable=var, from_=field.bounds[0], to=field.bounds[1],
+                                   orient="horizontal", resolution=1, showvalue=False,
+                                   length=220, highlightthickness=0)
             else:
                 control = ttk.Entry(pane, textvariable=var, width=12 if compact else 20)
-            control.grid(row=row if compact else row+1, column=1 if compact else 0, padx=4, pady=3, sticky="ew")
+            control.grid(row=row if compact else row+1, column=1 if compact else 0,
+                         columnspan=3 if field.bounds else 1, padx=4, pady=3, sticky="ew")
             field_widgets[key] = [label, control]
+            if field.bounds:
+                readout = ttk.Label(pane, text=f"{value} {field.unit}", width=10)
+                readout.grid(row=row+1, column=3, sticky="w", padx=4)
+                unit_labels[key] = readout
             if key == "font":
-                ttk.Button(pane, text="Browse…", command=lambda v=var: browse_font(v)).grid(row=row+1, column=1)
+                browse = ttk.Button(pane, text="Browse…", command=lambda v=var: browse_font(v))
+                browse.grid(row=row+1, column=1)
+                field_widgets[key].append(browse)
             if key in COLOR_FIELDS:
                 picker = ttk.Button(pane, text="Color…", command=lambda k=key, v=var: pick_color(k, v))
                 picker.grid(row=row if compact else row+1, column=2 if compact else 1)
                 field_widgets[key].append(picker)
             if compact:
-                opacity = ttk.Button(pane, text="Opacity…",
-                                     command=lambda k=key, v=var: pick_opacity(k, v))
-                opacity.grid(row=row, column=3)
+                opacity = ttk.Frame(pane)
+                opacity.grid(row=row, column=3, sticky="ew", padx=(4, 0))
+                opacity.columnconfigure(0, weight=1)
+                position = tk.IntVar(opacity)
+                slider = tk.Scale(opacity, variable=position, from_=0, to=100,
+                                  orient="horizontal", resolution=1, showvalue=False,
+                                  length=105, highlightthickness=0,
+                                  command=lambda percent, k=key, v=var: set_opacity(k, v, percent))
+                slider.grid(row=0, column=0, sticky="ew")
+                readout = ttk.Label(opacity, width=6)
+                readout.grid(row=0, column=1, sticky="e")
+                opacity_controls[key] = (position, readout)
                 field_widgets[key].append(opacity)
             elif key == "background":
                 ttk.Button(pane, text="Transparent", command=lambda v=var: v.set("transparent")).grid(row=row+1, column=2)
@@ -243,6 +284,17 @@ class Simulator:
 
         show_palette()
 
+        def show_custom_font():
+            if "font_preset" in inputs:
+                for widget in field_widgets["font"]:
+                    if inputs["font_preset"].get() == FONT_CUSTOM:
+                        widget.grid()
+                    else:
+                        widget.grid_remove()
+
+        show_custom_font()
+        refresh_opacity()
+
         def preview(key):
             field = fields[key]
             try:
@@ -254,8 +306,14 @@ class Simulator:
             else:
                 w.settings = candidate
                 errors.pop(key, None)
+                if key in unit_labels:
+                    unit_labels[key].configure(text=f"{value} {field.unit}")
+                if key in opacity_controls or key == "style":
+                    refresh_opacity()
                 if key == "style":
                     show_palette()
+                if key == "font_preset":
+                    show_custom_font()
             feedback.configure(text=next(iter(errors.values()), ""))
 
         for key, var in inputs.items():
@@ -325,8 +383,25 @@ class Simulator:
         self.targets[self.current_mode] = self.sync_host.get()
         self.current_mode = self.sync_mode.get()
         self.sync_host.set(self.targets[self.current_mode])
+        self.save_sync_preferences()
 
-    def toggle_sync(self):
+    def save_sync_preferences(self, event=None):
+        host = self.sync_host.get().strip()
+        try:
+            port = int(self.sync_port.get())
+        except ValueError:
+            return
+        if not host or not 1 <= port <= 65535:
+            return
+        try:
+            save_preferences(self.sync_preferences_path, {
+                "mode": self.sync_mode.get(), "host": host, "port": port,
+                "enabled": self.sync_enabled.get(),
+            })
+        except OSError as exc:
+            logging.getLogger(__name__).warning("Could not save Live sync preferences: %s", exc)
+
+    def toggle_sync(self, persist=True):
         if self.sync_enabled.get():
             try:
                 port = int(self.sync_port.get())
@@ -335,6 +410,8 @@ class Simulator:
             except ValueError as exc:
                 self.sync_enabled.set(False)
                 self.sync_status.configure(text=f"Error • {exc}")
+                if persist:
+                    self.save_sync_preferences()
                 return
         else:
             if self.publisher:
@@ -343,8 +420,11 @@ class Simulator:
             self.sync_status.configure(text="Disconnected")
         for control in (self.mode_box, self.host_entry, self.port_entry):
             control.state(["disabled"] if self.publisher else ["!disabled"])
+        if persist:
+            self.save_sync_preferences()
 
     def close(self):
+        self.save_sync_preferences()
         if self.publisher:
             self.publisher.close()
         self.weather.close()

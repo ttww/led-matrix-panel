@@ -29,13 +29,14 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                  "commit", "-qm", "Initial")
         self.write_executable(
-            "ssh", '#!/bin/sh\nshift 5\nHOME="$FAKE_REMOTE_HOME" exec sh -c "$1"\n'
+            "ssh", '#!/bin/sh\n[ "$5" = pi@ledi.local ] || exit 1\n'
+            'shift 5\nHOME="$FAKE_REMOTE_HOME" exec sh -c "$1"\n'
         )
         self.write_executable(
             "rsync",
             "#!/usr/bin/env python3\n"
             "import os, sys\n"
-            "prefix = 'pi@ledi:led-matrix-panel/'\n"
+            "prefix = 'pi@ledi.local:led-matrix-panel/'\n"
             "args = [os.path.join(os.environ['FAKE_REMOTE_HOME'], 'led-matrix-panel', "
             "arg[len(prefix):]) if arg.startswith(prefix) else arg for arg in sys.argv[1:]]\n"
             "os.execv(os.environ['REAL_RSYNC'], [os.environ['REAL_RSYNC'], *args])\n",
@@ -87,6 +88,9 @@ class DeploymentScriptsTest(unittest.TestCase):
         layout = self.prepare_copy()
         result = self.run_script("copy_to_ledi.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Destination: pi@ledi.local:~/led-matrix-panel", result.stdout)
+        self.assertIn("Prepared 2 referenced image(s) and font(s).", result.stdout)
+        self.assertIn("[5/5] Synchronizing the adjusted layout", result.stdout)
         copied = json.loads((self.remote / "layout.json").read_text(encoding="utf-8"))
         self.assertEqual(json.loads((self.local / "layout.json").read_text()), layout)
         self.assertEqual((self.remote / copied["windows"][0]["content"]).read_bytes(),
@@ -117,6 +121,8 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertEqual(tracked.read_text(), "unstaged")
         result = self.run_script("reset_ledi_to_git.sh", input="RESET\n")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Current HEAD:", result.stdout)
+        self.assertIn("Restoring tracked files to HEAD on ledi.local", result.stdout)
         self.assertEqual(tracked.read_text(), "original")
         self.assertEqual(untracked.read_text(), "keep")
 

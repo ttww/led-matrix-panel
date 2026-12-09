@@ -4,7 +4,7 @@ import math
 import re
 from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 from .analog_styles import STYLED_PARTS, analog_colors, paint, styled_clock
 from .digital_styles import GLYPHS, digital_face
@@ -12,17 +12,9 @@ from .display import output_frame
 from .layout import SIZE
 from .life import life
 from .settings import ALPHA_MODULES, CLOCK_PALETTES, rgba_color, settings_for
+from .tesseract import tesseract
+from .typography import DOWNSCALE_FILTERS, downsample, font, font_path, text_draw
 from .weather import coordinates
-
-
-@lru_cache(maxsize=64)
-def font(size, path=None):
-    if path:
-        try:
-            return ImageFont.truetype(str(path), size)
-        except OSError:
-            pass
-    return ImageFont.load_default(size=size)
 
 
 NAMES = {
@@ -49,23 +41,51 @@ def calendar_text(now, pattern, language):
     return re.sub(r"%[%aAbBdHmMSYyIp]", expand, pattern)
 
 
-def draw_text(tile, xy, text, face, anchor, settings):
-    mask = Image.new("L", tile.size)
-    ImageDraw.Draw(mask).text(xy, text, font=face, anchor=anchor,
-                              fill=round(255 * settings["opacity"] / 100))
-    tile.paste(settings["color"], (0, 0, *tile.size), mask)
+def draw_label(draw, xy, text, face, fill, anchor, show_separators):
+    draw.text(xy, text, font=face, anchor=anchor, fill=fill)
+    if show_separators or ":" not in text:
+        return
+
+    # Clear the separator glyphs in the mask while keeping every glyph's advance.
+    lines = text.split("\n")
+    x, y = xy
+    step = face.getbbox("A", mode=draw.fontmode)[3] + 4
+    if anchor == "mm":
+        width = max(face.getlength(line, mode=draw.fontmode) for line in lines)
+        x -= int(width / 2)
+        y -= (len(lines) - 1) * step / 2
+    left, top, right, bottom = face.getbbox(":", mode=draw.fontmode, anchor="l" + anchor[1])
+    advance = face.getlength(":", mode=draw.fontmode)
+    for line in lines:
+        for index, char in enumerate(line):
+            if char == ":":
+                offset = face.getlength(line[:index+1], mode=draw.fontmode) - advance
+                colon_x = round(x + offset)
+                if right > left and bottom > top:
+                    draw.rectangle((colon_x+left, round(y)+top, colon_x+right-1, round(y)+bottom-1), fill=0)
+        y += step
+
+
+def draw_text(tile, xy, text, size, path, anchor, settings):
+    samples = settings["render_scale"]
+    mask = Image.new("L", (tile.width*samples, tile.height*samples))
+    draw = text_draw(mask, settings["antialias"] == "Smooth")
+    draw_label(draw, tuple(coord*samples for coord in xy), text, font(size*samples, path),
+               round(255 * settings["opacity"] / 100), anchor,
+               settings.get("show_separators", True))
+    tile.paste(settings["color"], (0, 0, *tile.size), downsample(mask, tile.size, settings["resample"]))
 
 
 def calendar(tile, window, now, elapsed, directory, settings):
     label = calendar_text(now, settings["format"], settings["language"])
-    path = directory / settings["font"] if settings["font"] else None
+    path = font_path(settings, directory)
     size = settings["size"] or tile.height
     face = font(size, path)
     if not settings["size"]:
         while size > 1 and face.getlength(label) > tile.width:
             size -= 1
             face = font(size, path)
-    draw_text(tile, (tile.width // 2, tile.height // 2), label, face, "mm", settings)
+    draw_text(tile, (tile.width // 2, tile.height // 2), label, size, path, "mm", settings)
 
 
 def clock_foreground(settings):
@@ -76,16 +96,17 @@ def clock_foreground(settings):
 
 
 @lru_cache(maxsize=64)
-def fitted_clock_text(label, path, size):
-    face = font(128, path)
+def fitted_clock_text(label, path, size, samples, resample, show_separators):
+    width, height_limit = size
+    face = font(height_limit * samples, path)
     left, top, right, bottom = face.getbbox(label)
     if left == right or top == bottom:
         return None
     mask = Image.new("L", (right-left, bottom-top))
-    ImageDraw.Draw(mask).text((-left, -top), label, font=face, fill=255)
-    width, height_limit = size
+    draw_label(text_draw(mask, True), (-left, -top), label, face, 255, "la", show_separators)
     height = min(height_limit, max(1, round(mask.height * width / mask.width)))
-    return mask.resize((width, height), Image.Resampling.LANCZOS)
+    mask = mask.resize((width*samples, height*samples), Image.Resampling.BICUBIC)
+    return downsample(mask, (width, height), resample)
 
 
 def clock(tile, window, now, elapsed, directory, settings):
@@ -93,16 +114,21 @@ def clock(tile, window, now, elapsed, directory, settings):
     label = calendar_text(now, settings["format"], settings["language"])
     if not label:
         return
+    show_separators = settings["blink_separators"] == "off" or now.microsecond < 500_000
     if style == "Text" or any(char not in GLYPHS for char in label):
-        text_settings = dict(settings)
+        text_settings = {**settings, "show_separators": show_separators}
         *rgb, alpha = rgba_color(settings["color"])
         text_settings["color"] = tuple(rgb)
         text_settings["opacity"] = round(settings["opacity"] * alpha / 255)
         if settings["size"] or "\n" in label:
             calendar(tile, window, now, elapsed, directory, text_settings)
             return
-        path = directory / settings["font"] if settings["font"] else None
-        mask = fitted_clock_text(label, path, tile.size)
+        path = font_path(settings, directory)
+        if settings["antialias"] == "Pixel":
+            calendar(tile, window, now, elapsed, directory, text_settings)
+            return
+        mask = fitted_clock_text(label, path, tile.size, settings["render_scale"],
+                                 settings["resample"], show_separators)
         if mask is not None:
             opacity = text_settings["opacity"]
             if opacity != 100:
@@ -112,7 +138,9 @@ def clock(tile, window, now, elapsed, directory, settings):
         return
     height = min(settings["size"] or tile.height, tile.height)
     palette = tuple(rgba_color(settings[key]) for key in CLOCK_PALETTES[style])
-    face = digital_face(label, style, clock_foreground(settings), (tile.width, height), palette)
+    face = digital_face(label, style, clock_foreground(settings), (tile.width, height), palette,
+                        settings["render_scale"], settings["antialias"] == "Smooth",
+                        font_path(settings, directory), settings["resample"], show_separators)
     alpha = face.getchannel("A")
     if settings["opacity"] != 100:
         alpha = alpha.point(lambda value: round(value * settings["opacity"] / 100))
@@ -120,12 +148,13 @@ def clock(tile, window, now, elapsed, directory, settings):
 
 
 def ticker(tile, window, now, elapsed, directory, settings):
-    path = directory / settings["font"] if settings["font"] else None
-    face = font(settings["size"] or min(15, tile.height), path)
+    path = font_path(settings, directory)
+    size = settings["size"] or min(15, tile.height)
+    face = font(size, path)
     draw = ImageDraw.Draw(tile)
     span = int(draw.textlength(window.content, font=face)) + tile.width
     x = tile.width - int(elapsed * 24 + tile.width) % span
-    draw_text(tile, (x, tile.height // 2), window.content, face, "lm", settings)
+    draw_text(tile, (x, tile.height // 2), window.content, size, path, "lm", settings)
 
 
 def landscape():
@@ -179,48 +208,63 @@ def forecast(tile, window, now, elapsed, directory, settings, reading=None):
     condition_tile(tile, label, code, directory, settings)
 
 
-def condition_tile(tile, label, code, directory, settings):
-    icon = Image.new("RGBA", (16, 16))
+@lru_cache(maxsize=32)
+def weather_icon(side, samples, code, resample):
+    size = side * samples
+    icon = Image.new("RGBA", (size, size))
     pen = ImageDraw.Draw(icon)
+    scale = size / 16
+
+    def coords(*values):
+        return tuple(round(value * scale) for value in values)
+
+    line_width = max(1, round(scale))
     if code in (0, 1, 2):
-        pen.ellipse((2, 1, 11, 10), fill="#ffce55")
-    if code is not None and code != 0:
-        pen.ellipse((5, 4, 12, 11), fill="#cedce8")
-        pen.rounded_rectangle((1, 7, 15, 11), radius=2, fill="#cedce8")
+        pen.ellipse(coords(2, 1, 11, 10), fill="#ffce55")
+    if code != 0:
+        pen.ellipse(coords(5, 4, 12, 11), fill="#cedce8")
+        pen.rounded_rectangle(coords(1, 7, 15, 11), radius=round(2*scale), fill="#cedce8")
         if code in (45, 48):
-            pen.line((2, 14, 13, 14), fill="#b3bcc0")
+            pen.line(coords(2, 14, 13, 14), fill="#b3bcc0", width=line_width)
         elif code >= 95:
-            pen.polygon([(8, 9), (12, 9), (7, 15), (8, 12), (5, 12)], fill="#ffd74d")
+            pen.polygon([coords(8, 9), coords(12, 9), coords(7, 15), coords(8, 12), coords(5, 12)],
+                        fill="#ffd74d")
         elif code in (71, 73, 75, 77, 85, 86):
             for x in (4, 8, 12):
-                pen.point((x, 14), fill="white")
+                pen.rectangle(coords(x, 14, x+1, 15), fill="white")
         elif code >= 51:
             for x in (4, 8, 12):
-                pen.line((x, 12, x-1, 14), fill="#5bbafa")
+                pen.line(coords(x, 12, x-1, 14), fill="#5bbafa", width=line_width)
+    return downsample(icon, (side, side), resample)
+
+
+def condition_tile(tile, label, code, directory, settings):
     side = min(tile.height, tile.width // 3)
     if side and code is not None:
-        icon = icon.resize((side, side), Image.Resampling.NEAREST)
+        icon = weather_icon(side, settings["render_scale"], code, settings["resample"])
         tile.paste(icon, (0, (tile.height-side)//2), icon)
-    path = directory / settings["font"] if settings["font"] else None
+    path = font_path(settings, directory)
     size = settings["size"] or max(1, min(tile.height, (tile.width-side)//3))
     if not settings["size"]:
         while size > 1 and font(size, path).getlength(label) > tile.width-side:
             size -= 1
     draw_text(tile, ((tile.width+side)//2, tile.height//2), label,
-              font(size, path), "mm", settings)
+              size, path, "mm", settings)
 
 
 def analog(tile, window, now, elapsed, directory, settings):
     colors = analog_colors(settings)
+    samples = settings["render_scale"]
     if settings["style"] != "Classic":
         size = min(tile.size)
         palette = tuple(colors[key] for key in STYLED_PARTS)
         face = styled_clock(size, settings["style"], palette, settings["seconds"] == "on",
-                            now.hour % 12, now.minute, now.second)
+                            now.hour % 12, now.minute, now.second, samples,
+                            settings["antialias"] == "Smooth", font_path(settings, directory), settings["resample"])
         tile.paste(face, ((tile.width-size)//2, (tile.height-size)//2), face)
         return
-    image = Image.new("RGBA", tile.size)
-    cx, cy = (tile.width-1)/2, (tile.height-1)/2
+    image = Image.new("RGBA", (tile.width*samples, tile.height*samples))
+    cx, cy = (image.width-1)/2, (image.height-1)/2
     radius = min(cx, cy)
 
     def point(turn, length):
@@ -229,41 +273,48 @@ def analog(tile, window, now, elapsed, directory, settings):
                 round(cy - radius * length * math.cos(angle)))
 
     paint(image, lambda draw: draw.ellipse(
-        (cx-radius, cy-radius, cx+radius, cy+radius), outline=colors["color"]
+        (cx-radius, cy-radius, cx+radius, cy+radius), fill=colors["face_color"], outline=colors["color"], width=samples
     ))
 
     def marks(draw):
         for hour in range(12):
-            draw.line([point(hour/12, 0.83), point(hour/12, 1)], fill=colors["hour_mark_color"])
+            draw.line([point(hour/12, 0.83), point(hour/12, 1)], fill=colors["hour_mark_color"], width=samples)
 
     paint(image, marks)
     minute = now.minute + now.second/60
     paint(image, lambda draw: draw.line([(cx, cy), point((now.hour + minute/60)/12, 0.53)],
-                                        fill=colors["hour_color"], width=2))
+                                        fill=colors["hour_color"], width=2*samples))
     paint(image, lambda draw: draw.line([(cx, cy), point(minute/60, 0.80)],
-                                        fill=colors["minute_color"]))
+                                        fill=colors["minute_color"], width=samples))
     if settings["seconds"] == "on":
         paint(image, lambda draw: draw.line([(cx, cy), point(now.second/60, 0.88)],
-                                            fill=colors["second_color"]))
+                                            fill=colors["second_color"], width=samples))
+    image = downsample(image, tile.size, settings["resample"])
     tile.paste(image, (0, 0), image)
 
 
-MODULES = {"life": life, "analog": analog, "forecast": forecast, "display": output_frame, "weather": weather, "clock": clock, "date": calendar, "photo": photo, "ticker": ticker}
+MODULES = {"tesseract": tesseract, "life": life, "analog": analog, "forecast": forecast, "display": output_frame, "weather": weather, "clock": clock, "date": calendar, "photo": photo, "ticker": ticker}
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *, life_states=None):
     frame = Image.new("RGB", (SIZE, SIZE))
-    display = None
+    display = next((settings_for("display", window.settings)
+                    for window in reversed(layout.windows)
+                    if window.visible and window.module == "display"), None)
+    resample = DOWNSCALE_FILTERS[display["downscale_filter"] if display else "BOX"]
     if life_states:
         ids = {w.id for w in layout.windows if w.module == "life"}
         for removed in life_states.keys() - ids:
             del life_states[removed]
+    if display and display["pattern"] != "layout":
+        return output_frame(frame, now, directory, display)
     for window in layout.windows:
-        if window.visible:
+        if window.visible and window.module != "display":
             settings = settings_for(window.module, window.settings)
-            if window.module == "display":
-                display = settings
-                continue
+            if "antialias" in settings:
+                settings["resample"] = resample
+                resolution = int(display["render_resolution"]) if display else 512
+                settings["render_scale"] = resolution // SIZE if settings["antialias"] == "Smooth" else 1
             size = (window.width, window.height)
             if window.module in ALPHA_MODULES:
                 tile = frame.crop((window.x, window.y, window.x + size[0], window.y + size[1]))

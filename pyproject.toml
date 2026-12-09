@@ -11,3 +11,6 @@ dependencies = ["Pillow>=10.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+led_matrix = ["fonts/*/*.ttf", "fonts/*/OFL.txt"]

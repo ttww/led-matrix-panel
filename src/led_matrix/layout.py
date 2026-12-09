@@ -46,6 +46,7 @@ class Layout:
             Window("calendar", "date", 4, 88, 120, 16, settings={"background": "transparent"}),
             Window("forecast", "forecast", 4, 56, 120, 22, visible=False),
             Window("analog", "analog", 4, 32, 54, 54, visible=False),
+            Window("tesseract", "tesseract", 0, 0, SIZE, SIZE, visible=False),
             Window("life", "life", 0, 0, SIZE, SIZE, visible=False),
             Window("display", "display", 0, 0, SIZE, SIZE, visible=False),
             Window("news", "ticker", 0, 110, 128, 16, content="Willkommen zu Hause!"),

@@ -32,10 +32,24 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 
 - Photos support **fit** (whole image) and **fill** (center crop), plus centered
   zoom from 10% to 400%. PNG alpha is respected.
-- Each text window has its own RGB text color and opacity (0–100%), a transparent or solid background, font
-  size in pixels (0 for automatic sizing), and a TrueType/OpenType font file.
-  A bold or italic font file selects that face. Paths are relative to the
-  layout. An unavailable font falls back to the built-in face.
+- Choose a font from the **Font** dropdown for text layers, Flip clock digits, and Ocean or
+  Amber dial numerals. **Silkscreen** and **Press Start 2P** are pixel-style
+  fonts. **Barlow Condensed** fits narrow layouts and **IBM Plex Mono** has
+  fixed-width characters. Their OFL notices are next to the files in
+  `src/led_matrix/fonts/`. For a custom TrueType or OpenType font choose
+  **Custom file** and browse for a file. Paths are relative to the layout.
+  An unavailable custom font falls back to the built-in face.
+- Set **Antialiasing** to **Pixel** to draw hard-edged text and shapes directly
+  at panel resolution, or to **Smooth** to enable smoothing. For pixel fonts,
+  start with an explicit size such as 8 or 16 px. The Text clock uses native
+  font proportions in Pixel mode.
+- Set **Display → Overrender resolution** to **128**, **256** or **512**
+  (default). Smooth layers render at 1×, 2× or 4× and return to 128×128 for
+  composition. At 128, Smooth text still uses grayscale font rasterization.
+  Pixel layers, Life, photos and test patterns bypass overrendering.
+  **Display → Downscale filter** selects BOX (default), Bilinear, Hamming,
+  Bicubic, Lanczos or Nearest for the final reduction of overrendered layers.
+  The visible Display layer controls the resolution, including in live sync.
 - Enable **weather** and set latitude and longitude in its properties (default:
   Tübingen). It displays current temperature in Celsius and a weather icon.
   The simulator refreshes every 15 minutes, retries after a minute on failure,
@@ -45,16 +59,25 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - Enable **forecast** for a dated daily minimum/maximum in °C and a weather
   symbol. Choose today, tomorrow (default), or the following day at the
   configured coordinates. The provider returns dates in the location's time zone.
+- Enable **tesseract** for a rotating 4D hypercube projected onto the display.
+  Its full-screen layer starts disabled. Properties controls the rotation
+  speed, line width and the colors and opacity of both cubes, their connecting
+  edges and the background. Smooth edges use the Display overrender resolution.
 - **life** simulates Conway's Game of Life. Enable the Life layer in the
   editor. The default layer fills the display and starts disabled. Dying cells
   fade out over 850 ms. Gliders and other patterns are added every five seconds,
   with immediate seeding when the board is empty. Set the cell size, generation
   interval, seed interval, glow duration and colors in Properties.
+- Numeric properties use sliders with their units shown beside them. Color
+  rows that support alpha have an inline opacity slider. Set **Dial face** to
+  color the inside of any analog style, independently of the layer background.
 - **clock** offers **Text**, **Segment** and **Flip** styles. When **Font size**
   is set to 0, the display uses the full width of its window. Segment and Flip
   use the available width and limit their height to the window or the selected
   size. Flip uses smooth digit outlines. Numeric formats such as `%H:%M` and
   `%H:%M:%S` support both styles. Other formats use Text.
+- **Blink separators** controls the digital clock colons. By default they
+  blink once per second. Turn it off for steady separators.
 - Clock color rows have independent **Color** and **Opacity** controls.
   Segment has an inactive-segment color. Flip has separate colors for the upper
   flap, lower flap and seam. Analog styles expose the colors of their dial
@@ -67,7 +90,10 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   controls the area around the dial for Ocean and Amber.
 - **display** controls the complete output. Its position and bounds are ignored.
   Select it in the layer list. Switch Output to **test** for four numbered RGB
-  and white quadrants. Brightness applies to both the layout and the test image.
+  and white quadrants, or select **test white**, **test red**, **test green**,
+  or **test blue** for a solid full-screen image. Test patterns bypass layer
+  rendering and still use the display brightness settings. Select **manual**
+  brightness to keep the test image constant.
   **Panel rotation** rotates only the physical output clockwise in 90° steps;
   the editor and HTTP preview stay upright. Enable the display layer for this
   setting to take effect. For a panel displaying the image 90° counterclockwise,
@@ -99,7 +125,8 @@ Pillow RGB image. Editor handles are drawn separately in the desktop preview.
 
 From the local checkout, run `./copy_to_ledi.sh` to copy the current Python
 source, `pyproject.toml`, `.gitignore` and `layout.json` to
-`pi@ledi:~/led-matrix-panel`.
+`pi@ledi.local:~/led-matrix-panel`. Both scripts define `DEST_HOST` near the
+top if the destination host needs to change.
 This includes uncommitted local changes. It requires Python 3, SSH and rsync
 locally, rsync on ledi, prompt-free SSH authentication, and an existing Git
 checkout on ledi. Photo and font
@@ -136,7 +163,11 @@ directory and its contents must be writable by that account.
 
 Start the Mac simulator (F5), press **E** and choose a **Live sync** mode.
 Set the receiver HTTP port (default 8765) and check **Connect**. The editor
-immediately publishes its layout. Uncheck **Connect** before switching targets.
+immediately publishes its layout. The simulator saves the last mode, host,
+port and **Connect** checkbox in a local `.live-sync.json` beside the layout.
+When **Connect** was checked, the simulator reconnects and publishes the loaded
+layout on startup. Uncheck **Connect** before switching targets or to disable
+autoconnect.
 
 - **SSH tunnel** defaults to `pi@ledi`. The editor starts OpenSSH using your
   SSH configuration and key or agent. Verify that `ssh pi@ledi` works without
