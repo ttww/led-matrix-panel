@@ -11,12 +11,18 @@ from .render import MODULES, render
 def main():
     parser = argparse.ArgumentParser(description="Preview the 128 × 128 house display")
     parser.add_argument("--layout", type=Path, default=Path("layout.json"))
-    parser.add_argument("--output", choices=["window", "png", "receiver"], default="window")
+    parser.add_argument("--output", choices=["window", "png", "receiver", "matrix"], default="window")
     parser.add_argument("--png", type=Path, default=Path("preview.png"))
     parser.add_argument("--scale", type=int, choices=range(2, 13), default=5)
     parser.add_argument("--port", type=int, default=8765, help="Receiver HTTP port")
     parser.add_argument("--bind", default="127.0.0.1", help="Receiver listen address")
     parser.add_argument("--receiver-dir", type=Path, default=Path(".receiver"))
+    parser.add_argument("--rows", type=int, default=64, help="Physical panel rows")
+    parser.add_argument("--cols", type=int, default=64, help="Physical panel columns")
+    parser.add_argument("--chain", type=int, default=2, help="Panels chained per parallel output")
+    parser.add_argument("--parallel", type=int, default=2, help="Parallel panel outputs")
+    parser.add_argument("--hardware-mapping", default="regular", help="Matrix HAT GPIO mapping")
+    parser.add_argument("--brightness", type=int, default=100, help="Matrix brightness (1-100)")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Expected a port between 1 and 65535")
@@ -26,11 +32,20 @@ def main():
             from .receiver import serve
             serve(args.receiver_dir.resolve(), args.port, args.bind)
             return
+        if args.output == "matrix":
+            from .hardware import serve
+            if min(args.rows, args.cols, args.chain, args.parallel) < 1:
+                parser.error("Matrix dimensions, chain and parallel must be positive")
+            if not 1 <= args.brightness <= 100:
+                parser.error("Matrix brightness must be between 1 and 100")
+            serve(path, path.parent, args.rows, args.cols, args.chain,
+                  args.parallel, args.hardware_mapping, args.brightness)
+            return
         layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()
         if args.output == "png":
             render(layout, datetime.now().astimezone(), 0, path.parent, fetch, partial(fetch, daily=True)).save(args.png, format="PNG")
             return
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, RuntimeError) as exc:
         parser.exit(1, f"{exc}\n")
 
     try:

@@ -69,9 +69,8 @@ For a single 128 × 128 frame without a GUI, run:
 .venv/bin/python -m led_matrix --output png --png preview.png
 ```
 
-The simulator and PNG output share `render()`, which returns a Pillow RGB
-image. A future matrix output can consume that frame directly. Editor handles
-are drawn separately in the desktop preview.
+The simulator, PNG output and matrix driver share `render()`, which returns a
+Pillow RGB image. Editor handles are drawn separately in the desktop preview.
 
 ## Live sync to ledi
 
@@ -112,8 +111,13 @@ The API accepts raw files up to 32 MiB at
 512 KiB at `PUT /layout`. Use `assets/<sha256>` for font and image paths,
 and omit `lux_file`. Successful writes
 return 204. `GET /frame.png` returns the current RGB frame. The receiver
-currently presents the frame via HTTP. Physical GPIO output still requires
-the matrix driver integration.
+presents the frame via HTTP. Start hardware output separately with
+`.venv/bin/python -m led_matrix --output matrix`; the matrix options default to
+four 64 × 64 panels as a 2 × 2 arrangement. Use `--rows`, `--cols`, `--chain`
+and `--parallel` to match verified panel wiring, and `--hardware-mapping` for
+the adapter. The driver claims the GPIO pins, so stop other matrix processes
+first. These defaults are a starting point for later hardware testing, not
+confirmed wiring settings.
 
 ## What the previous setup shows
 
