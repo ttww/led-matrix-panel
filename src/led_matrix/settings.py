@@ -26,10 +26,56 @@ TEXT = {
 }
 CALENDAR = {**TEXT, "language": Field("Day and month names", "de", ("de", "en"))}
 LOCATION = Field("Latitude, longitude", "48.52, 9.06")
+CLOCK_PALETTES = {
+    "Segment": {"inactive_color": Field("Inactive segments", "#18100c")},
+    "Flip": {
+        "upper_color": Field("Upper flap", "#303c4b"),
+        "lower_color": Field("Lower flap", "#1b242e"),
+        "seam_color": Field("Flap seam", "#080d13"),
+    },
+}
+ANALOG_HANDS = {
+    "hour_color": Field("Hour hand", "auto"),
+    "minute_color": Field("Minute hand", "auto"),
+    "second_color": Field("Seconds hand color", "auto"),
+    "hour_mark_color": Field("Hour marks", "auto"),
+}
+ANALOG_DIAL = {
+    "face_color": Field("Dial face", "auto"),
+    "minute_mark_color": Field("Minute marks", "auto"),
+    "accent_mark_color": Field("Accent marks", "auto"),
+    "numeral_color": Field("Numerals", "auto"),
+    "hub_color": Field("Center cap", "auto"),
+    "hub_pin_color": Field("Center pin", "auto"),
+}
+CLOCK_PARTS = {
+    "clock": CLOCK_PALETTES,
+    "analog": {"Ocean": ANALOG_DIAL, "Amber": ANALOG_DIAL},
+}
+ALPHA_MODULES = {*CLOCK_PARTS, "life"}
+COLOR_FIELDS = {"color", "background", "trail_color", *ANALOG_HANDS, *ANALOG_DIAL} | {
+    key for palette in CLOCK_PALETTES.values() for key in palette
+}
+
+
+def rgba_color(value):
+    return (0, 0, 0, 0) if value == "transparent" else ImageColor.getcolor(value, "RGBA")
+
+
 FIELDS = {
+    "life": {
+        "background": BACKGROUND,
+        "color": Field("Live cells", "#66f5c2"),
+        "trail_color": Field("Afterglow", "#427ddd"),
+        "cell_size": Field("Cell size (px)", 1, bounds=(1, 8)),
+        "step_ms": Field("Generation interval (ms)", 110, bounds=(40, 2000)),
+        "glow_ms": Field("Afterglow duration (ms)", 850, bounds=(0, 10000)),
+        "seed_interval": Field("New pattern interval (s)", 5, bounds=(1, 120)),
+    },
     "analog": {"style": Field("Style", "Classic", ("Classic", "Ocean", "Amber")),
-               "background": BACKGROUND, "color": Field("Hands and dial", "#ffffff"),
-               "seconds": Field("Seconds hand", "on", ("on", "off"))},
+               "background": BACKGROUND, "color": Field("Dial rim / base color", "#ffffff"),
+               "seconds": Field("Seconds hand", "on", ("on", "off")),
+               **ANALOG_HANDS, **ANALOG_DIAL},
     "forecast": {**TEXT, "location": LOCATION,
                  "day": Field("Forecast day", "tomorrow", ("today", "tomorrow", "day after tomorrow"))},
     "display": {
@@ -42,8 +88,9 @@ FIELDS = {
         "full_lux": Field("Lux for maximum brightness", 500, bounds=(1, 100000)),
     },
     "weather": {**TEXT, "location": LOCATION},
-    "clock": {**CALENDAR, "style": Field("Style", "Text", ("Text", "Segment", "Flip")),
-              "format": Field("Time format", "%H:%M")},
+    "clock": {"style": Field("Style", "Text", ("Text", "Segment", "Flip")), **CALENDAR,
+              "format": Field("Time format", "%H:%M"),
+              **CLOCK_PALETTES["Segment"], **CLOCK_PALETTES["Flip"]},
     "date": {**CALENDAR, "format": Field("Date format", "%a, %d. %b")},
     "ticker": {**TEXT, "color": Field("Text color", "#ffce71")},
     "photo": {
@@ -67,8 +114,12 @@ def settings_for(module, overrides):
             raise ValueError(f"{field.label}: choose from {', '.join(field.choices)}")
         if field.bounds and not field.bounds[0] <= value <= field.bounds[1]:
             raise ValueError(f"{field.label}: expected {field.bounds[0]} to {field.bounds[1]}")
-        if key in ("background", "color") and not (key == "background" and value == "transparent"):
-            if len(ImageColor.getrgb(value)) != 3:
+        if key in COLOR_FIELDS:
+            if value == "auto" and field.default == "auto":
+                pass
+            elif module in ALPHA_MODULES:
+                rgba_color(value)
+            elif not (key == "background" and value == "transparent") and len(ImageColor.getrgb(value)) != 3:
                 raise ValueError(f"{field.label}: expected an RGB color")
         if key == "location":
             coordinates(value)

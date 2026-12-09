@@ -45,10 +45,21 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - Enable **forecast** for a dated daily minimum/maximum in °C and a weather
   symbol. Choose today, tomorrow (default), or the following day at the
   configured coordinates. The provider returns dates in the location's time zone.
-- **clock** offers **Text**, **Segment** and **Flip** styles. Segment uses seven
-  segments per digit. Flip uses split flaps with a fixed center seam. Both fit
-  numeric formats such as `%H:%M` and `%H:%M:%S` to the window and honor color
-  and opacity. Formats with letters or other punctuation use the Text style.
+- **life** simulates Conway's Game of Life. Enable the Life layer in the
+  editor. The default layer fills the display and starts disabled. Dying cells
+  fade out over 850 ms. Gliders and other patterns are added every five seconds,
+  with immediate seeding when the board is empty. Set the cell size, generation
+  interval, seed interval, glow duration and colors in Properties.
+- **clock** offers **Text**, **Segment** and **Flip** styles. When **Font size**
+  is set to 0, the display uses the full width of its window. Segment and Flip
+  use the available width and limit their height to the window or the selected
+  size. Flip uses smooth digit outlines. Numeric formats such as `%H:%M` and
+  `%H:%M:%S` support both styles. Other formats use Text.
+- Clock color rows have independent **Color** and **Opacity** controls.
+  Segment has an inactive-segment color. Flip has separate colors for the upper
+  flap, lower flap and seam. Analog styles expose the colors of their dial
+  parts and hands. Enter `#RRGGBBAA` for a color with alpha, or `transparent`
+  to hide a part. Analog color fields that show `auto` use the style palette.
 - **analog** offers three **Style** options. **Classic** is the original dial
   and remains the default for existing layouts. **Ocean** uses four large
   numerals and turquoise accents. **Amber** uses twelve numerals with gold
@@ -83,6 +94,31 @@ For a single 128 × 128 frame without a GUI, run:
 
 The simulator, PNG output and matrix driver share `render()`, which returns a
 Pillow RGB image. Editor handles are drawn separately in the desktop preview.
+
+## Copy and restore the ledi checkout
+
+From the local checkout, run `./copy_to_ledi.sh` to copy the current Python
+source, `pyproject.toml`, `.gitignore` and `layout.json` to
+`pi@ledi:~/led-matrix-panel`.
+This includes uncommitted local changes. It requires Python 3, SSH and rsync
+locally, rsync on ledi, prompt-free SSH authentication, and an existing Git
+checkout on ledi. Photo and font
+files referenced by the layout (including files outside the checkout) are
+copied to `.ledi-assets/`; only the copied layout is rewritten. Missing
+referenced files stop the copy, even for hidden layers. The scripts do not
+delete obsolete remote files or assets. Restart the application to load code
+changes. Install or reinstall the project on ledi if dependencies change.
+
+The copied `layout.json` is the fallback layout. An existing
+`.receiver/layout.json` takes precedence in matrix mode; copying does not
+replace receiver state or the virtual environment.
+
+Run `./reset_ledi_to_git.sh` locally to inspect and, after typing `RESET`,
+discard staged and unstaged tracked changes in the ledi checkout, restoring
+its current local `HEAD`. It does not fetch or pull. Untracked and ignored
+files are retained, so an untracked file can still block a future `git pull`;
+inspect and resolve such files separately. The reset does not remove copied
+assets or receiver state.
 
 ## Live sync to ledi
 

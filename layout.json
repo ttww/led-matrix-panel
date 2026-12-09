@@ -1,13 +1,31 @@
 {
   "windows": [
     {
+      "id": "life",
+      "module": "life",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "step_ms": 40,
+        "glow_ms": 1000,
+        "seed_interval": 1,
+        "cell_size": 1,
+        "trail_color": "#00d95bff",
+        "color": "#6cec00ff"
+      }
+    },
+    {
       "id": "picture",
       "module": "photo",
       "x": 0,
       "y": 0,
       "width": 128,
       "height": 76,
-      "visible": true,
+      "visible": false,
       "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
       "settings": {
         "mode": "fill"
@@ -16,27 +34,15 @@
     {
       "id": "time",
       "module": "clock",
-      "x": 13,
-      "y": 90,
-      "width": 90,
-      "height": 21,
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 58,
       "visible": true,
       "content": "",
       "settings": {
-        "background": "transparent"
-      }
-    },
-    {
-      "id": "news",
-      "module": "ticker",
-      "x": 0,
-      "y": 112,
-      "width": 128,
-      "height": 16,
-      "visible": true,
-      "content": "Willkommen zu Hause!",
-      "settings": {
-        "background": "transparent"
+        "background": "transparent",
+        "style": "Segment"
       }
     },
     {
@@ -46,7 +52,7 @@
       "y": 67,
       "width": 111,
       "height": 20,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {
         "background": "transparent"
@@ -59,7 +65,7 @@
       "y": 0,
       "width": 62,
       "height": 26,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {}
     },
@@ -70,7 +76,7 @@
       "y": 33,
       "width": 120,
       "height": 21,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {
         "day": "today"
@@ -79,13 +85,29 @@
     {
       "id": "analog",
       "module": "analog",
-      "x": 57,
-      "y": 31,
-      "width": 71,
-      "height": 67,
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
       "visible": false,
       "content": "",
-      "settings": {}
+      "settings": {
+        "style": "Amber",
+        "background": "transparent"
+      }
+    },
+    {
+      "id": "news",
+      "module": "ticker",
+      "x": 0,
+      "y": 83,
+      "width": 128,
+      "height": 16,
+      "visible": false,
+      "content": "Test Hallo",
+      "settings": {
+        "background": "transparent"
+      }
     },
     {
       "id": "display",
@@ -94,13 +116,14 @@
       "y": 0,
       "width": 128,
       "height": 128,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {
         "pattern": "layout",
         "mode": "solar",
         "brightness": 78,
-        "minimum": 16
+        "minimum": 16,
+        "rotation": "270"
       }
     }
   ]

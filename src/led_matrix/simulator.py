@@ -4,15 +4,16 @@ import os
 import time
 import tkinter as tk
 from datetime import datetime
-from tkinter import colorchooser, filedialog, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageTk
 
 from .sync import Publisher
 from .weather import WeatherCache
 from .layout import Layout, SIZE
-from .settings import FIELDS, settings_for
-from .render import MODULES, render
+from .settings import ALPHA_MODULES, CLOCK_PARTS, COLOR_FIELDS, FIELDS, rgba_color, settings_for
+from .analog_styles import analog_colors
+from .render import MODULES, clock_foreground, render
 
 
 class Simulator:
@@ -20,6 +21,7 @@ class Simulator:
         self.root, self.layout, self.path, self.scale = root, layout, path, scale
         self.weather = WeatherCache()
         self.forecast = WeatherCache(daily=True)
+        self.life_states = {}
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.started = time.monotonic()
         self.edit = False
@@ -142,6 +144,7 @@ class Simulator:
         fields = FIELDS[w.module]
         current = settings_for(w.module, w.settings)
         inputs = {}
+        field_widgets = {}
 
         def browse_font(var):
             filename = filedialog.askopenfilename(parent=self.root, title="Choose font",
@@ -150,14 +153,33 @@ class Simulator:
             if filename:
                 var.set(os.path.relpath(filename, self.path.parent))
 
-        def pick_color(var):
-            color = colorchooser.askcolor(parent=self.root)[1]
-            if color:
-                var.set(color)
+        def active_color(key):
+            values = settings_for(w.module, w.settings)
+            if w.module == "analog" and key != "background":
+                return analog_colors(values)[key]
+            if w.module == "clock" and key == "color":
+                return clock_foreground(values)
+            return rgba_color(values[key])
 
-        for row, (key, field) in enumerate(fields.items()):
-            row *= 2
-            ttk.Label(pane, text=field.label).grid(row=row, column=0, columnspan=3, sticky="w", padx=4)
+        def pick_color(key, var):
+            red, green, blue, alpha = active_color(key)
+            color = colorchooser.askcolor(color=f"#{red:02x}{green:02x}{blue:02x}", parent=self.root)[1]
+            if color:
+                var.set(f"{color}{alpha:02x}" if w.module in ALPHA_MODULES else color)
+
+        def pick_opacity(key, var):
+            red, green, blue, alpha = active_color(key)
+            percent = simpledialog.askinteger("Opacity", fields[key].label,
+                                              initialvalue=round(alpha * 100 / 255),
+                                              minvalue=0, maxvalue=100, parent=self.root)
+            if percent is not None:
+                var.set(f"#{red:02x}{green:02x}{blue:02x}{round(percent * 255 / 100):02x}")
+
+        row = 0
+        for key, field in fields.items():
+            compact = w.module in ALPHA_MODULES and key in COLOR_FIELDS
+            label = ttk.Label(pane, text=field.label if not compact or key != "background" else "Background")
+            label.grid(row=row, column=0, columnspan=1 if compact else 3, sticky="w", padx=4)
             var = inputs[key] = tk.StringVar(pane, value=current[key])
             if field.choices:
                 control = ttk.Combobox(pane, textvariable=var, values=field.choices,
@@ -166,18 +188,26 @@ class Simulator:
                 control = ttk.Spinbox(pane, textvariable=var, from_=field.bounds[0],
                                       to=field.bounds[1], increment=10 if key == "zoom" else 1)
             else:
-                control = ttk.Entry(pane, textvariable=var)
-            control.grid(row=row+1, column=0, padx=4, pady=3, sticky="ew")
+                control = ttk.Entry(pane, textvariable=var, width=12 if compact else 20)
+            control.grid(row=row if compact else row+1, column=1 if compact else 0, padx=4, pady=3, sticky="ew")
+            field_widgets[key] = [label, control]
             if key == "font":
                 ttk.Button(pane, text="Browse…", command=lambda v=var: browse_font(v)).grid(row=row+1, column=1)
-            if key in ("background", "color"):
-                ttk.Button(pane, text="Color…", command=lambda v=var: pick_color(v)).grid(row=row+1, column=1)
-            if key == "background":
+            if key in COLOR_FIELDS:
+                picker = ttk.Button(pane, text="Color…", command=lambda k=key, v=var: pick_color(k, v))
+                picker.grid(row=row if compact else row+1, column=2 if compact else 1)
+                field_widgets[key].append(picker)
+            if compact:
+                opacity = ttk.Button(pane, text="Opacity…",
+                                     command=lambda k=key, v=var: pick_opacity(k, v))
+                opacity.grid(row=row, column=3)
+                field_widgets[key].append(opacity)
+            elif key == "background":
                 ttk.Button(pane, text="Transparent", command=lambda v=var: v.set("transparent")).grid(row=row+1, column=2)
+            row += 1 if compact else 2
 
         content = tk.StringVar(pane, value=w.content)
         if w.module in ("ticker", "photo"):
-            row = 2*len(fields)
             label = "Message" if w.module == "ticker" else "Image file"
             ttk.Label(pane, text=label).grid(row=row, column=0, sticky="w", padx=6)
             ttk.Entry(pane, textvariable=content).grid(row=row+1, column=0, sticky="ew", padx=4)
@@ -191,13 +221,27 @@ class Simulator:
         original_settings, original_content = w.settings, w.content
         errors = {}
         feedback = ttk.Label(pane)
-        feedback.grid(row=2*len(fields)+2, column=0, columnspan=4, sticky="w", padx=6)
+        feedback.grid(row=row+2, column=0, columnspan=4, sticky="w", padx=6)
 
         def revert():
             w.settings, w.content = original_settings, original_content
             self.configure(w)
 
-        ttk.Button(pane, text="Revert edits", command=revert).grid(row=2*len(fields)+3, column=1)
+        ttk.Button(pane, text="Revert edits", command=revert).grid(row=row+3, column=1)
+
+        def show_palette():
+            palettes = CLOCK_PARTS.get(w.module)
+            if palettes is None:
+                return
+            active = palettes.get(inputs["style"].get(), {})
+            for key in {key for palette in palettes.values() for key in palette}:
+                for widget in field_widgets[key]:
+                    if key in active:
+                        widget.grid()
+                    else:
+                        widget.grid_remove()
+
+        show_palette()
 
         def preview(key):
             field = fields[key]
@@ -210,6 +254,8 @@ class Simulator:
             else:
                 w.settings = candidate
                 errors.pop(key, None)
+                if key == "style":
+                    show_palette()
             feedback.configure(text=next(iter(errors.values()), ""))
 
         for key, var in inputs.items():
@@ -309,7 +355,7 @@ class Simulator:
         if self.publisher:
             self.sync_status.configure(text=self.publisher.update(self.layout))
         elapsed = time.monotonic() - self.started
-        frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent, self.weather.get, self.forecast.get)
+        frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent, self.weather.get, self.forecast.get, life_states=self.life_states)
         side = SIZE*self.scale
         self.image = ImageTk.PhotoImage(frame.resize((side, side), Image.Resampling.NEAREST))
         self.canvas.itemconfigure(self.image_id, image=self.image)

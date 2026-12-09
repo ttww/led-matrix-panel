@@ -4,76 +4,119 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont
 
-# Segment bounds are half-open so neighboring bars never share pixels.
+# Adjacent bevels leave a narrow diagonal gap around each joint.
 SEGMENTS = (
-    (4, 0, 12, 3), (13, 4, 16, 12), (13, 16, 16, 24),
-    (4, 25, 12, 28), (0, 16, 3, 24), (0, 4, 3, 12),
-    (4, 13, 12, 15),
+    (2.1, 0, 13.9, 3), (13, 2.1, 16, 13.4), (13, 14.6, 16, 25.9),
+    (2.1, 25, 13.9, 28), (0, 14.6, 3, 25.9), (0, 2.1, 3, 13.4),
+    (2.1, 12.5, 13.9, 15.5),
 )
 DIGITS = ("012345", "12", "01643", "01236", "5612",
           "05623", "054326", "012", "0123456", "012356")
 GLYPHS = "0123456789:"
 
 
-def segment_face(label, color, size):
-    width = sum(8 if char == ":" else 19 for char in label)
-    if label[-1] != ":":
-        width -= 3
-    height = 28
-    scale = min(size[0] / width, size[1] / height, 1.5)
-    image = Image.new("RGBA", (max(1, round(width * scale)), max(1, round(height * scale))))
+def segment_face(label, color, size, inactive):
+    width = sum(8 if char == ":" else 19 for char in label) - (3 if label[-1] != ":" else 0)
+    sx = size[0] / width
+    height = max(1, min(size[1], round(28 * sx)))
+    # Draw subpixel tips, then average coverage without ringing at the edges.
+    samples = 4
+    image = Image.new("RGBA", (size[0] * samples, height * samples))
     draw = ImageDraw.Draw(image)
+    sx *= samples
+    sy = height * samples / 28
 
-    def bar(x0, y0, x1, y1, fill):
-        left, top, right, bottom = (round(edge * scale) for edge in (x0, y0, x1, y1))
-        if left < right and top < bottom:
-            draw.rectangle((left, top, right-1, bottom-1), fill=fill)
+    def shape(points, fill):
+        draw.polygon([(round(x * sx), round(y * sy)) for x, y in points], fill=fill)
+
+    def bar(left, top, right, bottom, fill):
+        if right-left > bottom-top:
+            middle = (top+bottom)/2
+            bevel = (bottom-top)/2
+            points = ((left, middle), (left+bevel, top), (right-bevel, top),
+                      (right, middle), (right-bevel, bottom), (left+bevel, bottom))
+        else:
+            middle = (left+right)/2
+            bevel = (right-left)/2
+            points = ((middle, top), (right, top+bevel), (right, bottom-bevel),
+                      (middle, bottom), (left, bottom-bevel), (left, top+bevel))
+        shape(points, fill)
 
     x = 0
     for char in label:
         if char == ":":
             for y in (8, 17):
-                bar(x+1, y, x+4, y+3, color)
+                shape(((x+2, y), (x+5, y), (x+5, y+3), (x+2, y+3)), color)
             x += 8
             continue
         enabled = DIGITS[int(char)]
         for index, (left, top, right, bottom) in enumerate(SEGMENTS):
-            fill = color if str(index) in enabled else "#18100c"
+            fill = color if str(index) in enabled else inactive
             bar(x+left, top, x+right, bottom, fill)
         x += 19
 
+    return image.resize((size[0], height), Image.Resampling.BOX)
+
+
+@lru_cache(maxsize=64)
+def flap_glyph(char, width, height):
+    face = ImageFont.load_default(size=64)
+    left, top, right, bottom = face.getbbox(char, stroke_width=2)
+    mask = Image.new("L", (right-left, bottom-top))
+    ImageDraw.Draw(mask).text((-left, -top), char, font=face, fill=255, stroke_width=2)
+    return mask.resize((width, height), Image.Resampling.LANCZOS)
+
+
+def flip_face(label, color, size, upper, lower, seam):
+    width = sum(11 if char == ":" else 27 for char in label) - (3 if label[-1] != ":" else 0)
+    sx = size[0] / width
+    height = max(1, min(size[1], round(44 * sx)))
+    image = Image.new("RGBA", (size[0], height))
+    draw = ImageDraw.Draw(image)
+    middle = height // 2
+
+    x = 0
+    for char in label:
+        left = round(x * sx)
+        if char == ":":
+            dot = max(1, min(round(3*sx), round(3*height/44)))
+            center = round((x+5) * sx)
+            for y in (16, 28):
+                top = round(y * height / 44) - dot // 2
+                draw.rectangle((center-dot//2, top, center-dot//2+dot-1, top+dot-1), fill=color)
+            x += 11
+            continue
+
+        right = round((x + 24) * sx)
+        x += 27
+        if right <= left:
+            continue
+        card_width = right - left
+        radius = min(round(3*sx), card_width // 2, height // 2)
+        card_mask = Image.new("L", (card_width, height))
+        ImageDraw.Draw(card_mask).rounded_rectangle(
+            (0, 0, card_width-1, height-1), radius=radius, fill=255
+        )
+        card = Image.new("RGBA", card_mask.size, upper)
+        if middle:
+            card.paste(lower, (0, middle, card_width, height))
+            card.paste(seam, (0, middle, card_width, middle+1))
+        card.paste((0, 0, 0, 0), (0, 0, card_width, height), card_mask.point(lambda v: 255-v))
+
+        glyph_height = max(1, round(height * .70))
+        glyph_width = max(1, min(round(card_width * .66), round(glyph_height * .8)))
+        if char == "1":
+            glyph_width = max(1, round(glyph_width * .65))
+        glyph = Image.new("RGBA", (glyph_width, glyph_height), color)
+        mask = flap_glyph(char, glyph_width, glyph_height)
+        glyph.putalpha(mask.point(lambda value: value * color[3] // 255))
+        card.alpha_composite(glyph, ((card_width-glyph_width)//2, (height-glyph_height)//2))
+        image.paste(card, (left, 0))
     return image
 
 
 @lru_cache(maxsize=64)
-def digital_face(label, style, color, size):
+def digital_face(label, style, color, size, palette):
     if style == "Segment":
-        return segment_face(label, color, size)
-
-    width = sum(11 if char == ":" else 27 for char in label) - 2
-    height = 50
-    image = Image.new("RGBA", (width, height))
-    draw = ImageDraw.Draw(image)
-    face = ImageFont.load_default(size=34)
-    x = 0
-
-    for char in label:
-        if char == ":":
-            for y in (16, 29):
-                draw.rectangle((x+3, y, x+6, y+3), fill=color)
-            x += 11
-            continue
-        draw.rounded_rectangle((x, 0, x+24, 49), radius=3,
-                               fill="#26313d", outline="#4a5564")
-        draw.rounded_rectangle((x+1, 25, x+23, 48), radius=2, fill="#1b242e")
-        left, top, right, bottom = face.getbbox(char, stroke_width=1)
-        draw.text((x+12-(left+right)/2, 24.5-(top+bottom)/2), char,
-                  font=face, fill=color, stroke_width=1)
-        draw.line((x, 24, x+24, 24), fill="#05090d", width=2)
-        for hinge in (x, x+22):
-            draw.rectangle((hinge, 21, hinge+2, 27), fill="#5a6975")
-        x += 27
-
-    scale = min(size[0] / width, size[1] / height, 1)
-    output_size = (max(1, round(width * scale)), max(1, round(height * scale)))
-    return image.resize(output_size, Image.Resampling.LANCZOS)
+        return segment_face(label, color, size, *palette)
+    return flip_face(label, color, size, *palette)

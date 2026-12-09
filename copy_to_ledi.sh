@@ -1,0 +1,50 @@
+#!/bin/sh
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+
+python3 - "$root" "$stage" <<'PY'
+import hashlib
+import json
+import shutil
+import sys
+from pathlib import Path
+
+root, stage = map(Path, sys.argv[1:])
+layout = json.loads((root / "layout.json").read_text(encoding="utf-8"))
+assets_dir = stage / ".ledi-assets"
+assets_dir.mkdir()
+for window in layout["windows"]:
+    references = []
+    if window["module"] == "photo" and window.get("content"):
+        references.append((window, "content"))
+    settings = window.get("settings", {})
+    if settings.get("font"):
+        references.append((settings, "font"))
+    for owner, key in references:
+        source = root / owner[key]
+        if not source.is_file():
+            raise FileNotFoundError(f"Referenced {key} file not found: {source}")
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        destination = assets_dir / digest
+        shutil.copyfile(source, destination)
+        owner[key] = f".ledi-assets/{digest}"
+(stage / "layout.json").write_text(
+    json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+)
+PY
+
+ssh -o BatchMode=yes -o ConnectTimeout=10 pi@ledi 'git -C "$HOME/led-matrix-panel" rev-parse --is-inside-work-tree >/dev/null && mkdir -p "$HOME/led-matrix-panel/src/led_matrix" "$HOME/led-matrix-panel/.ledi-assets"'
+rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
+    --exclude='__pycache__/' --include='*/' --include='*.py' --exclude='*' \
+    "$root/src/led_matrix/" pi@ledi:led-matrix-panel/src/led_matrix/
+rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
+    "$root/pyproject.toml" "$root/.gitignore" pi@ledi:led-matrix-panel/
+rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
+    "$stage/.ledi-assets/" pi@ledi:led-matrix-panel/.ledi-assets/
+rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
+    "$stage/layout.json" pi@ledi:led-matrix-panel/layout.json
+printf '%s\n' 'Copy complete. Restart the application on ledi to load changed Python files.'
