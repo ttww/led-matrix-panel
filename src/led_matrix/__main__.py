@@ -23,6 +23,11 @@ def main():
     parser.add_argument("--parallel", type=int, default=2, help="Parallel panel outputs")
     parser.add_argument("--hardware-mapping", default="regular", help="Matrix HAT GPIO mapping")
     parser.add_argument("--brightness", type=int, default=100, help="Matrix brightness (1-100)")
+    parser.add_argument("--gpio-slowdown", type=int, choices=range(0, 5), help="Slow down GPIO writes (0-4); try 2-4 on a fast Pi")
+    parser.add_argument("--pwm-bits", type=int, choices=range(1, 12), help="Colour depth in bits (1-11); lower is more stable")
+    parser.add_argument("--pwm-lsb-ns", type=int, help="PWM least significant bit pulse in ns; higher is more stable")
+    parser.add_argument("--refresh-limit", type=int, help="Limit the refresh rate in Hz (0 = unlimited)")
+    parser.add_argument("--no-hardware-pulse", action="store_true", help="Disable hardware pulsing (needed if the sound module is loaded)")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Expected a port between 1 and 65535")
@@ -38,9 +43,13 @@ def main():
                 parser.error("Matrix dimensions, chain and parallel must be positive")
             if not 1 <= args.brightness <= 100:
                 parser.error("Matrix brightness must be between 1 and 100")
+            tuning = {"gpio_slowdown": args.gpio_slowdown, "pwm_bits": args.pwm_bits,
+                      "pwm_lsb_nanoseconds": args.pwm_lsb_ns,
+                      "limit_refresh_rate_hz": args.refresh_limit,
+                      "disable_hardware_pulsing": True if args.no_hardware_pulse else None}
             serve(path, path.parent, args.rows, args.cols, args.chain,
                   args.parallel, args.hardware_mapping, args.brightness,
-                  args.receiver_dir.resolve(), args.port, args.bind)
+                  args.receiver_dir.resolve(), args.port, args.bind, tuning)
             return
         layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()
         if args.output == "png":

@@ -141,6 +141,15 @@ Matrix output renders into an off-screen buffer and swaps frames at VSync to
 avoid drawing into the active frame. This may reduce tearing; it does not
 guarantee flicker-free output if panel timing, wiring or power are unsuitable.
 
+If moving streaks or noise remain, tune the driver timing (all optional, library
+defaults otherwise): `--gpio-slowdown 2` (up to 4), `--pwm-bits 8`,
+`--pwm-lsb-ns 200`, `--refresh-limit 120` and `--no-hardware-pulse`. Change one
+option at a time, for example:
+
+```sh
+sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdown 3
+```
+
 ## What the previous setup shows
 
 The Pi is a Raspberry Pi 3 Model B Plus, now running Debian 13 with Python 3.13.
