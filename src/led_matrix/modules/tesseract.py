@@ -5,8 +5,9 @@ from math import cos, radians, sin
 
 from PIL import Image, ImageDraw
 
-from .settings import rgba_color
-from .typography import downsample
+from ..layer_types import ANTIALIAS, BACKGROUND, Field, Module, color_field, rgba_color
+from ..layout import SIZE, Window
+from ..typography import downsample
 
 VERTICES = tuple(product((-1, 1), repeat=4))
 EDGES = tuple(
@@ -37,8 +38,9 @@ def project(angle):
     return points
 
 
-def tesseract(tile, window, now, elapsed, directory, settings):
-    samples = settings["render_scale"]
+def tesseract(tile, window, settings, context):
+    elapsed = context.elapsed
+    samples = context.samples
     layer = Image.new("RGBA", (tile.width*samples, tile.height*samples))
     draw = ImageDraw.Draw(layer)
     center_x, center_y = (layer.width-1)/2, (layer.height-1)/2
@@ -56,5 +58,21 @@ def tesseract(tile, window, now, elapsed, directory, settings):
         color = colors[2 if bridge else int(VERTICES[a][3] > 0)]
         if color[3]:
             draw.line((xy[a], xy[b]), fill=color, width=settings["line_width"]*samples)
-    layer = downsample(layer, tile.size, settings["resample"])
+    layer = downsample(layer, tile.size, context.resample)
     tile.paste(layer, (0, 0), layer)
+
+
+TESSERACT = Module(
+    Window("tesseract", "tesseract", 0, 0, SIZE, SIZE, visible=False),
+    {
+        "antialias": ANTIALIAS,
+        "background": BACKGROUND,
+        "color": color_field("First cube edges", "#54efd8"),
+        "second_edge_color": color_field("Second cube edges", "#816eff"),
+        "bridge_color": color_field("Connecting edges", "#ffd387"),
+        "speed": Field("Rotation speed", 38, bounds=(0, 180), unit="°/s"),
+        "line_width": Field("Line width", 1, bounds=(1, 4), unit="px"),
+    },
+    tesseract,
+    alpha_colors=True,
+)

@@ -11,11 +11,11 @@ from PIL import Image, ImageTk
 
 from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
-from .eyes import eye_color
 from .layout import Layout, SIZE
-from .settings import CLOCK_PARTS, COLOR_FIELDS, FIELDS, rgba_color, settings_for, supports_alpha
-from .analog_styles import analog_colors
-from .render import MODULES, clock_foreground, render
+from .layer_types import rgba_color
+from .registry import MODULES
+from .render import render
+from .settings import settings_for
 
 from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
 
@@ -24,7 +24,7 @@ class Simulator:
         self.root, self.layout, self.path, self.scale = root, layout, path, scale
         self.weather = WeatherCache()
         self.forecast = WeatherCache(daily=True)
-        self.life_states = {}
+        self.layer_states = {}
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.started = time.monotonic()
         self.edit = False
@@ -157,7 +157,8 @@ class Simulator:
         if w is None:
             ttk.Label(pane, text="Select a layer").grid()
             return
-        fields = FIELDS[w.module]
+        module = MODULES[w.module]
+        fields = module.fields
         current = settings_for(w.module, w.settings)
         inputs = {}
         field_widgets = {}
@@ -173,19 +174,15 @@ class Simulator:
 
         def active_color(key):
             values = settings_for(w.module, w.settings)
-            if w.module == "analog" and key != "background":
-                return analog_colors(values)[key]
-            if w.module == "clock" and key == "color":
-                return clock_foreground(values)
-            if w.module == "eyes" and key == "color":
-                return eye_color(values)
+            if module.editor_color:
+                return module.editor_color(values, key)
             return rgba_color(values[key])
 
         def pick_color(key, var):
             red, green, blue, alpha = active_color(key)
             color = colorchooser.askcolor(color=f"#{red:02x}{green:02x}{blue:02x}", parent=self.root)[1]
             if color:
-                var.set(f"{color}{alpha:02x}" if supports_alpha(w.module, key) else color)
+                var.set(f"{color}{alpha:02x}" if module.supports_alpha(key) else color)
 
         def set_opacity(key, var, percent):
             red, green, blue, _ = active_color(key)
@@ -202,7 +199,7 @@ class Simulator:
         row = 0
         for key, field in fields.items():
             checkbox = isinstance(field.default, bool)
-            compact = supports_alpha(w.module, key)
+            compact = module.supports_alpha(key)
             label = ttk.Label(pane, text=field.label)
             label.grid(row=row, column=0, columnspan=1 if compact else 3, sticky="w", padx=4)
             value = current[key]
@@ -235,7 +232,7 @@ class Simulator:
                 browse = ttk.Button(pane, text="Browse…", command=lambda v=var: browse_font(v))
                 browse.grid(row=row+1, column=1)
                 field_widgets[key].append(browse)
-            if key in COLOR_FIELDS:
+            if field.is_color:
                 picker = ttk.Button(pane, text="Color…", command=lambda k=key, v=var: pick_color(k, v))
                 picker.grid(row=row if compact else row+1, column=2 if compact else 1)
                 field_widgets[key].append(picker)
@@ -279,7 +276,7 @@ class Simulator:
         ttk.Button(pane, text="Revert edits", command=revert).grid(row=row+3, column=1)
 
         def show_palette():
-            palettes = CLOCK_PARTS.get(w.module)
+            palettes = module.style_fields
             if palettes is None:
                 return
             active = palettes.get(inputs["style"].get(), {})
@@ -443,7 +440,8 @@ class Simulator:
         if self.publisher:
             self.sync_status.configure(text=self.publisher.update(self.layout))
         elapsed = time.monotonic() - self.started
-        frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent, self.weather.get, self.forecast.get, life_states=self.life_states)
+        frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent,
+                       self.weather.get, self.forecast.get, layer_states=self.layer_states)
         side = SIZE*self.scale
         self.image = ImageTk.PhotoImage(frame.resize((side, side), Image.Resampling.NEAREST))
         self.canvas.itemconfigure(self.image_id, image=self.image)

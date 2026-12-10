@@ -1,12 +1,11 @@
 """Portable display layout. Window order is back to front."""
 
 import json
+from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import List
-
-from .settings import settings_for
 
 SIZE = 128
 
@@ -39,19 +38,9 @@ class Layout:
 
     @classmethod
     def demo(cls):
-        return cls([
-            Window("picture", "photo", 4, 33, 120, 71),
-            Window("time", "clock", 16, 3, 96, 27),
-            Window("weather", "weather", 64, 34, 60, 20),
-            Window("calendar", "date", 4, 88, 120, 16, settings={"background": "transparent"}),
-            Window("forecast", "forecast", 4, 56, 120, 22, visible=False),
-            Window("analog", "analog", 4, 32, 54, 54, visible=False),
-            Window("eyes", "eyes", 0, 0, SIZE, SIZE, visible=False),
-            Window("tesseract", "tesseract", 0, 0, SIZE, SIZE, visible=False),
-            Window("life", "life", 0, 0, SIZE, SIZE, visible=False),
-            Window("display", "display", 0, 0, SIZE, SIZE, visible=False),
-            Window("news", "ticker", 0, 110, 128, 16, content="Willkommen zu Hause!"),
-        ])
+        from .registry import MODULES
+
+        return cls([deepcopy(module.window) for module in MODULES.values()])
 
     @classmethod
     def load(cls, path, modules):
@@ -59,6 +48,8 @@ class Layout:
 
     @classmethod
     def from_dict(cls, data, modules):
+        from .settings import settings_for
+
         if not isinstance(data, dict) or not isinstance(data.get("windows"), list):
             raise ValueError("Expected a windows array")
         windows = []

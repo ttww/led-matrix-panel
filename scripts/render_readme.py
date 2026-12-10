@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from led_matrix.layout import Layout, Window
-from led_matrix.life import Life
+from led_matrix.modules.life import Life
 from led_matrix.render import render
 
 ROOT = Path(__file__).resolve().parents[1]

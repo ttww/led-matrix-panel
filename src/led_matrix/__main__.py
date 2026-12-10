@@ -5,7 +5,8 @@ from pathlib import Path
 
 from .weather import fetch
 from .layout import Layout
-from .render import MODULES, render
+from .registry import MODULES
+from .render import render
 
 
 def main():

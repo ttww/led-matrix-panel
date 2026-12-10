@@ -276,3 +276,15 @@ Reinstall the binding in the active environment after upgrading Python.
 Importing the binding does not test GPIO access or panel configuration. Verify
 the panel dimensions, wiring, orientation, GPIO mapping, scan mode and power
 supply before starting hardware output.
+
+
+## Adding a display module
+
+Add the layer file in `src/led_matrix/modules/` and declare a `Module` with its
+default window, editable fields, and a `render(tile, window, settings, context)`
+function. Register it in `src/led_matrix/registry.py`.
+The registry supplies the layout validator, demo
+layout, editor and compositor. The render context provides time, asset location
+and sampling settings. Weather data is supplied by the existing cache, and
+stateful layers can keep per-window state in the context. Keep existing module
+IDs and setting keys stable for saved layouts and Live Sync.

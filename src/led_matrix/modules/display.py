@@ -7,9 +7,18 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageEnhance
 
-from .settings import SOLID_TEST_COLORS
-from .weather import coordinates
+from ..layer_types import Field, LOCATION, Module
+from ..layout import SIZE, Window
+from ..typography import DOWNSCALE_FILTERS
+from ..weather import coordinates
 
+
+SOLID_TEST_COLORS = {
+    "test white": (255, 255, 255),
+    "test red": (255, 0, 0),
+    "test green": (0, 255, 0),
+    "test blue": (0, 0, 255),
+}
 
 def sunlight(now, location):
     """Estimate daylight using the NOAA solar-position equations in UTC."""
@@ -66,3 +75,20 @@ def output_frame(frame, now, directory, settings):
         floor = min(settings["minimum"], level)
         level = floor + fraction * (level - floor)
     return frame if level == 100 else ImageEnhance.Brightness(frame).enhance(level / 100)
+
+
+DISPLAY = Module(
+    Window("display", "display", 0, 0, SIZE, SIZE, visible=False),
+    {
+        "render_resolution": Field("Overrender resolution", "512", ("128", "256", "512")),
+        "downscale_filter": Field("Downscale filter", "BOX", tuple(DOWNSCALE_FILTERS)),
+        "pattern": Field("Output", "layout", ("layout", "test", *SOLID_TEST_COLORS)),
+        "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
+        "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),
+        "brightness": Field("Brightness / maximum", 100, bounds=(0, 100), unit="%"),
+        "minimum": Field("Automatic minimum", 10, bounds=(0, 100), unit="%"),
+        "location": LOCATION, "lux_file": Field("Lux sensor file", "ambient-lux.txt"),
+        "full_lux": Field("Illuminance for maximum brightness", 500, bounds=(1, 100000), unit="lx"),
+    },
+    None,
+)

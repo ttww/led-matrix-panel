@@ -5,7 +5,8 @@ import random
 
 from PIL import Image, ImageDraw
 
-from .settings import rgba_color
+from ..layer_types import BACKGROUND, Field, Module, color_field, rgba_color
+from ..layout import SIZE, Window
 
 
 NEIGHBORS = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy)
@@ -113,7 +114,9 @@ class Life:
         tile.paste(layer, (0, 0), layer)
 
 
-def life(tile, window, now, elapsed, directory, settings, states=None):
+def life(tile, window, settings, context):
+    elapsed = context.elapsed
+    states = context.states
     cell_size = min(settings["cell_size"], *tile.size)
     size = tile.width // cell_size, tile.height // cell_size
     state = states.get(window.id) if states is not None else None
@@ -123,3 +126,20 @@ def life(tile, window, now, elapsed, directory, settings, states=None):
             states[window.id] = state
     state.advance(elapsed, settings)
     state.draw(tile, elapsed, {**settings, "cell_size": cell_size})
+
+
+LIFE = Module(
+    Window("life", "life", 0, 0, SIZE, SIZE, visible=False),
+    {
+        "background": BACKGROUND,
+        "color": color_field("Live cells", "#66f5c2"),
+        "trail_color": color_field("Afterglow", "#427ddd"),
+        "cell_size": Field("Cell size", 1, bounds=(1, 8), unit="px"),
+        "step_ms": Field("Generation interval", 110, bounds=(40, 2000), unit="ms"),
+        "glow_ms": Field("Afterglow duration", 850, bounds=(0, 10000), unit="ms"),
+        "seed_interval": Field("New pattern interval", 5, bounds=(1, 120), unit="s"),
+    },
+    life,
+    alpha_colors=True,
+    stateful=True,
+)

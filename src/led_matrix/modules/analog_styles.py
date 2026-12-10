@@ -5,8 +5,9 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from .settings import rgba_color
-from .typography import downsample, font, text_draw
+from ..layer_types import ANTIALIAS, BACKGROUND, FONT_FIELDS, Field, Module, color_field, rgba_color
+from ..layout import Window
+from ..typography import downsample, font, font_path, text_draw
 
 CENTER = 64
 
@@ -124,3 +125,81 @@ def styled_clock(size, style, palette, seconds, hour, minute, second, samples, s
     paint(image, lambda draw: dot(draw, scale, point(scale, 0, 0), 4.2, hub))
     paint(image, lambda draw: dot(draw, scale, point(scale, 0, 0), 1.9, pin))
     return downsample(image, (size, size), resample)
+
+
+ANALOG_HANDS = {
+    "face_color": color_field("Dial face", "auto"),
+    "hour_color": color_field("Hour hand", "auto"),
+    "minute_color": color_field("Minute hand", "auto"),
+    "second_color": color_field("Seconds hand color", "auto"),
+    "hour_mark_color": color_field("Hour marks", "auto"),
+}
+ANALOG_DIAL = {
+    "minute_mark_color": color_field("Minute marks", "auto"),
+    "accent_mark_color": color_field("Accent marks", "auto"),
+    "numeral_color": color_field("Numerals", "auto"),
+    "hub_color": color_field("Center cap", "auto"),
+    "hub_pin_color": color_field("Center pin", "auto"),
+}
+
+
+def analog(tile, window, settings, context):
+    now = context.now
+    colors = analog_colors(settings)
+    samples = context.samples
+    if settings["style"] != "Classic":
+        size = min(tile.size)
+        palette = tuple(colors[key] for key in STYLED_PARTS)
+        face = styled_clock(size, settings["style"], palette, settings["seconds"] == "on",
+                            now.hour % 12, now.minute, now.second, samples,
+                            settings["antialias"] == "Smooth", font_path(settings, context.directory), context.resample)
+        tile.paste(face, ((tile.width-size)//2, (tile.height-size)//2), face)
+        return
+    image = Image.new("RGBA", (tile.width*samples, tile.height*samples))
+    cx, cy = (image.width-1)/2, (image.height-1)/2
+    radius = min(cx, cy)
+
+    def point(turn, length):
+        angle = math.tau * turn
+        return (round(cx + radius * length * math.sin(angle)),
+                round(cy - radius * length * math.cos(angle)))
+
+    paint(image, lambda draw: draw.ellipse(
+        (cx-radius, cy-radius, cx+radius, cy+radius), fill=colors["face_color"], outline=colors["color"], width=samples
+    ))
+
+    def marks(draw):
+        for hour in range(12):
+            draw.line([point(hour/12, 0.83), point(hour/12, 1)], fill=colors["hour_mark_color"], width=samples)
+
+    paint(image, marks)
+    minute = now.minute + now.second/60
+    paint(image, lambda draw: draw.line([(cx, cy), point((now.hour + minute/60)/12, 0.53)],
+                                        fill=colors["hour_color"], width=2*samples))
+    paint(image, lambda draw: draw.line([(cx, cy), point(minute/60, 0.80)],
+                                        fill=colors["minute_color"], width=samples))
+    if settings["seconds"] == "on":
+        paint(image, lambda draw: draw.line([(cx, cy), point(now.second/60, 0.88)],
+                                            fill=colors["second_color"], width=samples))
+    image = downsample(image, tile.size, context.resample)
+    tile.paste(image, (0, 0), image)
+
+
+ANALOG = Module(
+    Window("analog", "analog", 4, 32, 54, 54, visible=False),
+    {
+        "style": Field("Style", "Classic", ("Classic", "Ocean", "Amber")),
+        "background": BACKGROUND,
+        "color": color_field("Dial rim / base color", "#ffffff"),
+        "seconds": Field("Seconds hand", "on", ("on", "off")),
+        "antialias": ANTIALIAS,
+        **FONT_FIELDS,
+        **ANALOG_HANDS,
+        **ANALOG_DIAL,
+    },
+    analog,
+    alpha_colors=True,
+    style_fields={"Ocean": ANALOG_DIAL, "Amber": ANALOG_DIAL},
+    editor_color=lambda settings, key: (analog_colors(settings)[key] if key != "background"
+                                        else rgba_color(settings[key])),
+)

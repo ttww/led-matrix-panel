@@ -4,7 +4,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from .typography import downsample, font, text_draw
+from ..typography import downsample, font, text_draw
 
 # Adjacent bevels leave a narrow diagonal gap around each joint.
 SEGMENTS = (

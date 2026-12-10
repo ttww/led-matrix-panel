@@ -6,8 +6,9 @@ from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw
 
-from .settings import rgba_color
-from .typography import downsample
+from ..layer_types import ANTIALIAS, BACKGROUND, Field, Module, color_field, rgba_color
+from ..layout import SIZE, Window
+from ..typography import downsample
 
 LOOK_INTERVAL = 2.4
 BLINK_INTERVAL = 4.8
@@ -263,8 +264,9 @@ def eye_image(size, style, look_x, look_y, openness, accent, height_percent, fac
     return image
 
 
-def eyes(tile, window, now, elapsed, directory, settings):
-    samples = settings["render_scale"]
+def eyes(tile, window, settings, context):
+    elapsed = context.elapsed
+    samples = context.samples
     count = int(settings["count"])
     view_width = tile.width * samples
     view_height = tile.height * samples
@@ -287,5 +289,23 @@ def eyes(tile, window, now, elapsed, directory, settings):
         else:
             fitted_eye = eye
         layer.paste(fitted_eye, (round(position*view_width - width/2), 0))
-    layer = downsample(layer, tile.size, settings["resample"])
+    layer = downsample(layer, tile.size, context.resample)
     tile.paste(layer, (0, 0), layer)
+
+
+EYES = Module(
+    Window("eyes", "eyes", 0, 0, SIZE, SIZE, visible=False),
+    {
+        "style": Field("Style", "Echt", ("Echt", "Künstlich", "Katzenaugen", "Roboter", "Lady-Like", "Mordor", "Schneckenaugen")),
+        "count": Field("Eye count", "2", ("1", "2")),
+        "eye_height": Field("Eye height (0 = automatic)", 0, bounds=(0, 100), unit="%"),
+        "blink": Field("Blink", True),
+        "movement": Field("Random gaze", True),
+        "antialias": ANTIALIAS,
+        "color": color_field("Iris / accent", "auto"),
+        "background": BACKGROUND,
+    },
+    eyes,
+    alpha_colors=True,
+    editor_color=lambda settings, key: eye_color(settings) if key == "color" else rgba_color(settings[key]),
+)
