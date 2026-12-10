@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from led_matrix.layout import Layout, Window
 from led_matrix.modules.life import Life
+from led_matrix.modules.seasonal import SCENES
 from led_matrix.render import render
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,18 @@ def figure(entries, filename, columns=3):
         image.paste(pixels.resize((side, side), Image.Resampling.NEAREST), (x, y))
         draw.text((x, y+side+14), label, font=font, fill="#cad0d5")
     image.save(OUT / filename, optimize=True)
+
+
+def seasonal_preview():
+    layouts = [full("seasonal", style=style) for style in SCENES]
+    frames = []
+    for step in range(52):
+        image = Image.new("RGB", (len(layouts) * 128, 128))
+        for index, layout in enumerate(layouts):
+            image.paste(frame(layout, step / 10 + 1), (index * 128, 0))
+        frames.append(image)
+    frames[0].save(OUT / "seasonal.gif", save_all=True, append_images=frames[1:],
+                   duration=100, loop=0)
 
 
 def main():
@@ -76,6 +89,7 @@ def main():
     entries += [(frame(full("clock", style=style)), f"Digital / {style}")
                 for style in ("Text", "Segment", "Flip")]
     figure(entries, "clock-styles.png")
+    seasonal_preview()
 
 
 if __name__ == "__main__":

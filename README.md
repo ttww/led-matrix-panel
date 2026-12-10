@@ -47,6 +47,8 @@ Conway's Game of Life. Layers have configurable position, size, order and colors
 
 ![Conway's Game of Life, artificial eyes and natural eyes](previews/readme/possibilities.png)
 
+![Animated Christmas, Easter, spring, New Year's Eve and Halloween scenes](previews/readme/seasonal.gif)
+
 Figures show native 128 × 128 simulator frames enlarged using nearest-neighbor
 scaling. Weather values are fixed examples. Regenerate the figures with:
 
@@ -127,6 +129,11 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   Its full-screen layer starts disabled. Properties controls the rotation
   speed, line width and the colors and opacity of both cubes, their connecting
   edges and the background. Smooth edges use the Display overrender resolution.
+- Enable **saisonmotive** and choose **Style** to switch between Christmas, Easter,
+  spring, New Year's Eve and Halloween. **Animation** freezes the scene when
+  unchecked. **Animation speed** controls the motion relative to normal speed.
+  The artwork is drawn at 128 × 128, scales to fit smaller windows and uses
+  the layer background around the square scene.
 - **life** simulates Conway's Game of Life. Enable the Life layer in the
   editor. The default layer fills the display and starts disabled. Dying cells
   fade out over 850 ms. Gliders and other patterns are added every five seconds,
