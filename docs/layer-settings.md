@@ -1,0 +1,175 @@
+# Layer settings
+
+Use these keys inside a window's `settings` object in `PUT /layout`.
+All settings are optional. Send JSON values with the type shown by the
+default. The receiver rejects unknown keys and out-of-range values.
+
+Colors accept Pillow color strings. Fields marked **RGBA** also accept
+`#RRGGBBAA` and `transparent`. A font path used by a custom font must refer
+to an uploaded asset. Display's `lux_file` is receiver-local.
+Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180).
+
+## photo
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `background` | `"#000000"` | RGBA color |
+| `mode` | `"fit"` | `"fit"`, `"fill"` |
+| `zoom` | `100` | Integer 10–400 % |
+
+## clock
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `style` | `"Text"` | `"Text"`, `"Segment"`, `"Flip"` |
+| `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
+| `font` | `""` | Custom font path or empty string |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `background` | `"#000000"` | RGBA color |
+| `opacity` | `100` | Integer 0–100 % |
+| `size` | `0` | Integer 0–128 px |
+| `color` | `"#b5fbe3"` | RGBA color |
+| `language` | `"de"` | `"de"`, `"en"` |
+| `format` | `"%H:%M"` | String |
+| `blink_separators` | `"on"` | `"on"`, `"off"` |
+| `inactive_color` | `"#18100c"` | RGBA color |
+| `dim` | `0` | Integer 0–100 % |
+| `upper_color` | `"#303c4b"` | RGBA color |
+| `lower_color` | `"#1b242e"` | RGBA color |
+| `seam_color` | `"#080d13"` | RGBA color |
+
+## weather
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
+| `font` | `""` | Custom font path or empty string |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `background` | `"#000000"` | RGBA color |
+| `opacity` | `100` | Integer 0–100 % |
+| `size` | `0` | Integer 0–128 px |
+| `color` | `"#b5fbe3"` | RGB color |
+| `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
+
+## date
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
+| `font` | `""` | Custom font path or empty string |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `background` | `"#000000"` | RGBA color |
+| `opacity` | `100` | Integer 0–100 % |
+| `size` | `0` | Integer 0–128 px |
+| `color` | `"#b5fbe3"` | RGB color |
+| `language` | `"de"` | `"de"`, `"en"` |
+| `format` | `"%a, %d. %b"` | String |
+
+## forecast
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
+| `font` | `""` | Custom font path or empty string |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `background` | `"#000000"` | RGBA color |
+| `opacity` | `100` | Integer 0–100 % |
+| `size` | `0` | Integer 0–128 px |
+| `color` | `"#b5fbe3"` | RGB color |
+| `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
+| `day` | `"tomorrow"` | `"today"`, `"tomorrow"`, `"day after tomorrow"` |
+
+## analog
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `style` | `"Classic"` | `"Classic"`, `"Ocean"`, `"Amber"` |
+| `background` | `"#000000"` | RGBA color |
+| `color` | `"#ffffff"` | RGBA color |
+| `seconds` | `"on"` | `"on"`, `"off"` |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
+| `font` | `""` | Custom font path or empty string |
+| `face_color` | `"auto"` | RGBA color or `auto` |
+| `hour_color` | `"auto"` | RGBA color or `auto` |
+| `minute_color` | `"auto"` | RGBA color or `auto` |
+| `second_color` | `"auto"` | RGBA color or `auto` |
+| `hour_mark_color` | `"auto"` | RGBA color or `auto` |
+| `minute_mark_color` | `"auto"` | RGBA color or `auto` |
+| `accent_mark_color` | `"auto"` | RGBA color or `auto` |
+| `numeral_color` | `"auto"` | RGBA color or `auto` |
+| `hub_color` | `"auto"` | RGBA color or `auto` |
+| `hub_pin_color` | `"auto"` | RGBA color or `auto` |
+
+## eyes
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `style` | `"Echt"` | `"Echt"`, `"Künstlich"`, `"Katzenaugen"`, `"Roboter"`, `"Lady-Like"`, `"Mordor"`, `"Schneckenaugen"` |
+| `count` | `"2"` | `"1"`, `"2"` |
+| `eye_height` | `0` | Integer 0–100 % |
+| `blink` | `true` | Boolean |
+| `movement` | `true` | Boolean |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `color` | `"auto"` | RGBA color or `auto` |
+| `background` | `"#000000"` | RGBA color |
+
+## tesseract
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `background` | `"#000000"` | RGBA color |
+| `color` | `"#54efd8"` | RGBA color |
+| `second_edge_color` | `"#816eff"` | RGBA color |
+| `bridge_color` | `"#ffd387"` | RGBA color |
+| `speed` | `38` | Integer 0–180 °/s |
+| `line_width` | `1` | Integer 1–4 px |
+
+## life
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `background` | `"#000000"` | RGBA color |
+| `color` | `"#66f5c2"` | RGBA color |
+| `trail_color` | `"#427ddd"` | RGBA color |
+| `cell_size` | `1` | Integer 1–8 px |
+| `step_ms` | `110` | Integer 40–2000 ms |
+| `glow_ms` | `850` | Integer 0–10000 ms |
+| `seed_interval` | `5` | Integer 1–120 s |
+
+## display
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `render_resolution` | `"512"` | `"128"`, `"256"`, `"512"` |
+| `downscale_filter` | `"BOX"` | `"BOX"`, `"BILINEAR"`, `"HAMMING"`, `"BICUBIC"`, `"LANCZOS"`, `"NEAREST"` |
+| `pattern` | `"layout"` | `"layout"`, `"test"`, `"test white"`, `"test red"`, `"test green"`, `"test blue"` |
+| `rotation` | `"0"` | `"0"`, `"90"`, `"180"`, `"270"` |
+| `mode` | `"manual"` | `"manual"`, `"solar"`, `"lux"` |
+| `brightness` | `100` | Integer 0–100 % |
+| `minimum` | `10` | Integer 0–100 % |
+| `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
+| `lux_file` | `"ambient-lux.txt"` | Receiver-local path. Omit from HTTP requests |
+| `full_lux` | `500` | Integer 1–100000 lx |
+
+## ticker
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
+| `font` | `""` | Custom font path or empty string |
+| `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
+| `background` | `"#000000"` | RGBA color |
+| `opacity` | `100` | Integer 0–100 % |
+| `size` | `0` | Integer 0–128 px |
+| `color` | `"#ffce71"` | RGB color |
+
+## seasonal
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `style` | `"Weihnachten"` | `"Weihnachten"`, `"Ostern"`, `"Frühling"`, `"Silvester"`, `"Halloween"`, `"Weihnachtsmannschlitten"`, `"Weihnachtszimmer"`, `"Retro Runner"` |
+| `animate` | `true` | Boolean |
+| `speed` | `100` | Integer 25–200 % |
+| `background` | `"#000000"` | RGBA color |

@@ -4,6 +4,7 @@ import logging
 import os
 import time
 import tkinter as tk
+import webbrowser
 from copy import deepcopy
 from datetime import datetime
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
@@ -13,9 +14,11 @@ from PIL import Image, ImageTk
 from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
 from .layout import Layout, SIZE
+from .hardware_panel import HardwarePanel
 from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
 from .registry import MODULES
+from .receiver import BrowserPreview
 from .render import render
 from .settings import settings_for
 
@@ -34,6 +37,8 @@ class Simulator:
         self.edit = False
         self.drag = None
         self.selected = None
+        self.hardware_panel = None
+        self.browser_preview = None
         root.title("House display")
         self.canvas = tk.Canvas(root, width=SIZE*scale, height=SIZE*scale,
                                 highlightthickness=0, background="black")
@@ -47,6 +52,7 @@ class Simulator:
         self.set_box.bind("<<ComboboxSelected>>", self.switch_set)
         ttk.Button(self.set_bar, text="New copy…", command=self.copy_set).pack(side="left", padx=4)
         ttk.Button(self.set_bar, text="Rename…", command=self.rename_set).pack(side="left")
+        ttk.Button(self.set_bar, text="Hardware…", command=self.open_hardware).pack(side="left", padx=(4, 0))
         self.refresh_sets()
         self.panel = ttk.Frame(root, padding=10)
         ttk.Label(self.panel, text="Layers • front first").pack()
@@ -89,8 +95,14 @@ class Simulator:
                         command=self.toggle_sync).pack(pady=4)
         self.sync_status = ttk.Label(connection, text="Disconnected", wraplength=165)
         self.sync_status.pack()
-        self.status = ttk.Label(root, text="E   Edit layout")
-        self.status.grid(row=2, column=0, columnspan=3, sticky="w")
+        self.receiver_browser = ttk.Button(connection, text="Receiver browser…",
+                                           command=self.open_receiver_browser, state="disabled")
+        self.receiver_browser.pack(fill="x", pady=(4, 0))
+        footer = ttk.Frame(root)
+        footer.grid(row=2, column=0, columnspan=3, sticky="ew")
+        self.status = ttk.Label(footer, text="E   Edit layout")
+        self.status.pack(side="left")
+        ttk.Button(footer, text="Local browser…", command=self.open_local_browser).pack(side="right")
         root.bind("<KeyPress-e>", self.toggle_editor)
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.motion)
@@ -483,6 +495,41 @@ class Simulator:
         self.sync_host.set(self.targets[self.current_mode])
         self.save_sync_preferences()
 
+    def open_hardware(self):
+        if self.hardware_panel is not None and self.hardware_panel.winfo_exists():
+            self.hardware_panel.lift()
+            return
+        host = (self.sync_host.get().strip() if self.sync_mode.get() == "Direct (LAN)"
+                else self.targets["Direct (LAN)"])
+        try:
+            port = int(self.sync_port.get())
+            if not 1 <= port <= 65535:
+                raise ValueError
+        except ValueError:
+            port = 8765
+        self.hardware_panel = HardwarePanel(self.root, host, port, self.path.with_name(".hardware-ui.json"))
+
+    def open_local_browser(self):
+        try:
+            if self.browser_preview is None:
+                self.browser_preview = BrowserPreview(self.frame)
+            self.open_browser(self.browser_preview.url)
+        except OSError as exc:
+            messagebox.showerror("Local browser preview", str(exc), parent=self.root)
+
+    def open_receiver_browser(self):
+        url = self.publisher.preview_url if self.publisher else None
+        if url:
+            self.open_browser(url)
+
+    def open_browser(self, url):
+        try:
+            if webbrowser.open_new_tab(url):
+                return
+        except (OSError, webbrowser.Error):
+            pass
+        messagebox.showinfo("Browser preview", url, parent=self.root)
+
     def save_sync_preferences(self, event=None):
         host = self.sync_host.get().strip()
         try:
@@ -516,6 +563,7 @@ class Simulator:
                 self.publisher.close()
             self.publisher = None
             self.sync_status.configure(text="Disconnected")
+            self.receiver_browser.configure(state="disabled")
         for control in (self.mode_box, self.host_entry, self.port_entry):
             control.state(["disabled"] if self.publisher else ["!disabled"])
         if persist:
@@ -523,8 +571,12 @@ class Simulator:
 
     def close(self):
         self.save_sync_preferences()
+        if self.hardware_panel is not None and self.hardware_panel.winfo_exists():
+            self.hardware_panel.close()
         if self.publisher:
             self.publisher.close()
+        if self.browser_preview:
+            self.browser_preview.close()
         self.weather.close()
         self.forecast.close()
         self.root.destroy()
@@ -532,9 +584,13 @@ class Simulator:
     def tick(self):
         if self.publisher:
             self.sync_status.configure(text=self.publisher.update(self.layout))
+            self.receiver_browser.configure(state="normal" if self.publisher.preview_url else "disabled")
         elapsed = time.monotonic() - self.started
         frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent,
                        self.weather.get, self.forecast.get, layer_states=self.layer_states)
+        self.frame = frame
+        if self.browser_preview:
+            self.browser_preview.frame = frame
         side = SIZE*self.scale
         self.image = ImageTk.PhotoImage(frame.resize((side, side), Image.Resampling.NEAREST))
         self.canvas.itemconfigure(self.image_id, image=self.image)

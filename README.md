@@ -9,6 +9,15 @@ The default hardware configuration is four 64 × 64 RGB modules arranged in a
 2 × 2 grid. The simulator and hardware output use the same rendering code.
 Local preview and PNG export do not require a Raspberry Pi.
 
+## Documentation
+
+- [Operating modes](docs/operation.md) covers local preview, Live Sync to a Pi,
+  and standalone matrix operation, with a diagram and setup for each.
+- [HTTP API](docs/http-api.md) lists the preview, asset, layout, and hardware
+  endpoints, with request examples and response codes.
+- [Layer settings](docs/layer-settings.md) lists each module's accepted settings,
+  value ranges, and defaults.
+
 ## Live preview: editor and hardware
 
 A layout combining animated eyes, a Segment clock, date, current weather and
@@ -88,6 +97,11 @@ the seasonal layer to play these effects; the photo layer displays still images.
 
 Run `.venv/bin/python -m led_matrix` from the project directory after
 [installation](#installation). Press **E** to enter or leave the layout editor.
+**Local browser…** opens the current editor frame on a local browser port.
+**Receiver browser…** in the Live Sync panel opens the connected receiver.
+See the [three operating modes](docs/operation.md) for diagrams and setup.
+Open [**Hardware…**](#hardware-profiles-and-systemd) beside the layout set
+controls to configure the Pi's matrix driver.
 
 The editor shows the display preview, layer list and properties of the selected
 layer. The following screenshots use example layouts with live sync disconnected.
@@ -243,10 +257,10 @@ receiver together from the repository root (no Tk required):
 sudo .venv/bin/python -m led_matrix --output matrix
 ```
 
-For an HTTP preview without hardware, use `--output receiver` instead. Matrix
-mode initializes GPIO and then drops privileges to the user who invoked sudo
-before starting the receiver. Run it from a non-root account; the receiver
-directory and its contents must be writable by that account.
+For a separate HTTP receiver without hardware, use `--output receiver`.
+Matrix mode starts the HTTP receiver with the invoking user's privileges and
+initializes GPIO in a separate driver process. The receiver directory and
+its contents must be writable by that account.
 
 Start the desktop simulator with `.venv/bin/python -m led_matrix`, press **E**
 and choose a **Live sync** mode.
@@ -282,13 +296,11 @@ cache, including files referenced by hidden layers. The lux source stays on
 the receiver at `ambient-lux.txt` inside its directory. Clocks, ticker phase
 and weather updates run independently on each machine.
 
-The API accepts raw files up to 32 MiB at
-`PUT /assets/<sha256>` (check with `HEAD`), then a JSON snapshot up to
-512 KiB at `PUT /layout`. Use `assets/<sha256>` for font and image paths,
-and omit `lux_file`. Successful writes
-return 204. `GET /frame.png` returns the unrotated current RGB frame. Matrix
-mode sends the same frame to the panel, with the selected panel rotation. Its
-options default to four 64 × 64 panels as a 2 × 2 arrangement. Use `--rows`, `--cols`, `--chain`
+The [HTTP API reference](docs/http-api.md) lists all preview, asset, layout and
+hardware endpoints, with request formats, examples and status codes.
+Matrix mode sends the rendered frame to the panel with the selected panel
+rotation. Its options default to four 64 × 64 panels as a 2 × 2 arrangement.
+Use `--rows`, `--cols`, `--chain`
 and `--parallel` to match verified panel wiring, and `--hardware-mapping` for
 the adapter. The driver claims the GPIO pins, so stop other matrix processes
 first. These defaults are a starting point for later hardware testing, not
@@ -306,6 +318,99 @@ option at a time, for example:
 ```sh
 sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdown 3
 ```
+
+## Hardware profiles and systemd
+
+In the desktop editor, press **E** and choose **Hardware…** beside the layout
+set controls. The panel loads the last selected Pi automatically. Enter a
+different receiver address such as `ledi.local:8765` and click **Load** to
+connect to it. On reopening, the
+editor restores its cached values and any unapplied changes from
+`.hardware-ui.json` beside the layout. Click **Save and restart driver** to
+store those changes on the Pi. Hover over a field or label to see the equivalent command-line option
+and a short explanation. The source column shows the value passed on the
+command line or the default. **Profile** marks a saved override and **Edited**
+marks a pending change. **Reset** on a row removes its override so the
+command-line value or default takes effect after saving. Choose
+**Save and restart driver** to apply changes. The JSON file stores overrides only.
+The profile belongs to that Pi and stays independent of the selected layout set.
+
+![Hardware panel with the startup defaults before loading the Pi profile](previews/readme/hardware-panel.png)
+
+The screenshot shows an earlier version of the panel. The target field is now
+**Receiver host:port**.
+
+The panel uses the same HTTP port as Live sync and the preview. In matrix mode,
+`GET /hardware` returns the effective profile and its sources. To apply a
+profile, send its overrides as a JSON object to `PUT /hardware`. There is no
+login or API key. The regular manual start command
+`sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0`
+enables hardware control automatically on the Pi and saves its hardware
+overrides in `/var/lib/led-matrix-manual-<UID>/hardware.json`. Restart the
+manual process once after updating. For existing systemd installs,
+update the installed application and unit, run `sudo systemctl daemon-reload`,
+then restart the service once to enable the endpoint.
+
+Matrix mode runs a supervisor, an unprivileged HTTP receiver and a separate
+LED driver process. The receiver continuously renders and publishes the latest
+frame. Changing the hardware profile restarts the driver alone. Live sync and
+the HTTP preview keep running while the panel briefly goes dark.
+
+Use `--hardware-config PATH` to load a JSON profile. The sample
+[`hardware.json`](deploy/systemd/hardware.json) matches the four 64 × 64
+panels on two chains. Values in the file override the equivalent command-line
+settings. Optional keys are `pixel_mapper_config`, `multiplexing`,
+`row_address_type`, `scan_mode`, `panel_type`, `gpio_slowdown`, `pwm_bits`,
+`pwm_lsb_nanoseconds`, `limit_refresh_rate_hz` and `disable_hardware_pulsing`.
+The driver reports the mapped canvas size in the log. Layouts continue to use
+a 128 × 128 coordinate space and are scaled to the physical canvas.
+
+For a manual launch, send `SIGHUP` to the matrix supervisor after editing the
+profile. Under systemd, use `systemctl reload` as shown below. The reload request
+is asynchronous. Check the log for **Hardware profile applied** or for a
+failure message. A rejected profile leaves the previous configuration active.
+If the worker cannot initialize with the new profile, the supervisor tries
+the previous configuration again.
+
+### Install the systemd service on the Pi
+
+The unit expects a root-owned application and virtual environment at
+`/opt/led-matrix-panel`. Run these commands on the Pi from the project
+checkout. Stop any manually launched matrix process before enabling the unit.
+
+```sh
+sudo install -d /opt/led-matrix-panel
+sudo rsync -a --chown=root:root --exclude=.git --exclude=.venv \
+  --exclude=.receiver ./ /opt/led-matrix-panel/
+sudo python3 -m venv /opt/led-matrix-panel/.venv
+sudo /opt/led-matrix-panel/.venv/bin/python -m pip install /opt/led-matrix-panel
+```
+
+Install the [matrix driver](#matrix-driver) into that virtual environment as
+well, using its absolute Python path and `sudo`. Then install the unit and
+profile. Replace `pi` throughout with the intended non-root account.
+
+```sh
+sudo install -d /etc/led-matrix
+sudo install -m 0644 deploy/systemd/hardware.json /etc/led-matrix/pi.json
+sudo install -m 0644 deploy/systemd/led-matrix@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now led-matrix@pi.service
+journalctl -u led-matrix@pi.service -f
+```
+
+The service listens on port 8765 on all IPv4 interfaces. Select **Direct (LAN)**
+in the editor and enter the Pi's address. Layouts and uploaded assets
+persist under `/var/lib/led-matrix-pi/receiver`. To carry over an existing
+live layout and its assets, copy the old receiver directory's contents into
+that location and give the service account ownership before starting the unit.
+
+```sh
+sudoedit /etc/led-matrix/pi.json
+sudo systemctl reload led-matrix@pi.service
+```
+
+Restart the service after updating the application or changing the unit.
 
 ## Matrix driver
 

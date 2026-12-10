@@ -10,3 +10,4 @@ dist/
 .ledi-assets/
 
 .live-sync.json
+.hardware-ui.json

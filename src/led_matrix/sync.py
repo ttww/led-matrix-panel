@@ -82,6 +82,13 @@ class Publisher:
         self.last = None
         self.heartbeat = 0
 
+    @property
+    def preview_url(self):
+        if not self.heartbeat:
+            return None
+        host, port = (("127.0.0.1", self.local_port) if self.ssh else (self.host, self.port))
+        return f"http://{host}:{port}/"
+
     def open_tunnel(self):
         if self.tunnel is not None and self.tunnel.poll() is None:
             return

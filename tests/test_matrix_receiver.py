@@ -1,4 +1,5 @@
 import io
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import signal
@@ -16,6 +17,7 @@ from unittest.mock import Mock, patch
 from PIL import Image, ImageChops
 
 from led_matrix.hardware import create_matrix, show_frame
+from led_matrix.hardware_control import http_request
 from led_matrix.layout import Layout, Window
 from led_matrix.settings import settings_for
 
@@ -85,12 +87,17 @@ class MatrixReceiverTests(unittest.TestCase):
             directory = Path(tmp)
             fake = directory / "rgbmatrix.py"
             fake.write_text(
-                "import os\n"
+                "import os, time\n"
                 "class RGBMatrixOptions: pass\n"
                 "class FrameCanvas:\n"
                 "    def SetImage(self, frame): self.frame = frame.copy()\n"
                 "class RGBMatrix:\n"
-                "    def __init__(self, options): self.front = FrameCanvas()\n"
+                "    def __init__(self, options):\n"
+                "        self.front = FrameCanvas()\n"
+                "        with open('driver-started', 'w') as stream: stream.write(str(os.getpid()))\n"
+                "        if options.hardware_mapping == 'broken': raise RuntimeError('invalid mapping')\n"
+                "        if options.cols == 32: time.sleep(0.5)\n"
+                "        with open('driver-ready', 'w') as stream: stream.write(str(os.getpid()))\n"
                 "    def CreateFrameCanvas(self): return FrameCanvas()\n"
                 "    def SwapOnVSync(self, canvas):\n"
                 "        path = os.environ['FAKE_MATRIX_IMAGE']\n"
@@ -105,6 +112,8 @@ class MatrixReceiverTests(unittest.TestCase):
                             settings={"pattern": "test", "rotation": "90"})
             layout = Layout([window])
             layout.save(directory / "layout.json")
+            profile = directory / "hardware.json"
+            profile.write_text("{}", encoding="utf-8")
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
@@ -113,7 +122,8 @@ class MatrixReceiverTests(unittest.TestCase):
                 FAKE_MATRIX_IMAGE=str(directory / "matrix.png"))
             process = subprocess.Popen(
                 [sys.executable, "-m", "led_matrix", "--output", "matrix",
-                 "--port", str(port)], cwd=directory, env=env,
+                 "--port", str(port), "--hardware-config", str(profile),
+                 "--cols", "64", "--gpio-slowdown", "3"], cwd=directory, env=env,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
             try:
@@ -126,7 +136,7 @@ class MatrixReceiverTests(unittest.TestCase):
                     finally:
                         conn.close()
 
-                def wait_for_frame(rotation):
+                def wait_for_frame(rotation, size=(128, 128)):
                     deadline = time.monotonic() + 10
                     while time.monotonic() < deadline:
                         if process.poll() is not None:
@@ -135,9 +145,9 @@ class MatrixReceiverTests(unittest.TestCase):
                             status, data = request("GET", "/frame.png")
                             with Image.open(io.BytesIO(data)) as preview:
                                 with Image.open(directory / "matrix.png") as panel:
-                                    expected = preview.transpose(rotation)
+                                    expected = preview.transpose(rotation).resize(size, Image.Resampling.NEAREST)
                                     if status == 200 and ImageChops.difference(
-                                            expected, panel).getbbox() is None:
+                                            expected, panel).getbbox() is None and panel.size == size:
                                         return
                         except (OSError, ValueError):
                             pass
@@ -150,6 +160,55 @@ class MatrixReceiverTests(unittest.TestCase):
                     "windows": [vars(window)]
                 }).encode())
                 self.assertEqual(status, 204)
+                wait_for_frame(Image.Transpose.ROTATE_90)
+
+                def wait_for_pid_change(filename, previous):
+                    deadline = time.monotonic() + 10
+                    while time.monotonic() < deadline:
+                        pid = (directory / filename).read_text(encoding="utf-8")
+                        if pid and pid != previous:
+                            return pid
+                        time.sleep(0.01)
+                    self.fail("Driver did not restart")
+
+                initial = (directory / "driver-ready").read_text(encoding="utf-8")
+                target = f"127.0.0.1:{port}"
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    applying = pool.submit(http_request, target, {"action": "apply", "profile": {"cols": 32}})
+                    restarted = wait_for_pid_change("driver-started", initial)
+                    self.assertFalse(applying.done())
+                    self.assertEqual(request("GET", "/frame.png")[0], 200)
+                    self.assertEqual(request("PUT", "/layout", json.dumps({
+                        "windows": [vars(window)]
+                    }).encode())[0], 204)
+                    self.assertEqual(applying.result()["profile"]["cols"], 32)
+                wait_for_frame(Image.Transpose.ROTATE_90, (64, 128))
+                self.assertEqual((directory / "driver-ready").read_text(encoding="utf-8"), restarted)
+
+                profile.write_text('{"hardware_mapping":"broken"}', encoding="utf-8")
+                process.send_signal(signal.SIGHUP)
+                wait_for_pid_change("driver-ready", restarted)
+                wait_for_frame(Image.Transpose.ROTATE_90, (64, 128))
+                self.assertEqual(request("GET", "/frame.png")[0], 200)
+
+                state = http_request(target, {"action": "read"})
+                self.assertEqual(state["profile"]["cols"], 32)
+                self.assertEqual(state["cli"], {"cols": 64, "gpio_slowdown": 3})
+                self.assertEqual(state["defaults"]["rows"], 64)
+                self.assertNotIn("rows", state["cli"])
+                self.assertEqual(state["overrides"], {"cols": 32})
+                self.assertEqual(request("PUT", "/hardware", b'{"cols":0}')[0], 400)
+                with self.assertRaisesRegex(RuntimeError, "did not initialize"):
+                    http_request(target, {"action": "apply", "profile": {"hardware_mapping": "broken"}})
+                self.assertEqual(json.loads(profile.read_text(encoding="utf-8")),
+                                 {"hardware_mapping": "broken"})
+                applied = {"brightness": 70}
+                state = http_request(target, {"action": "apply", "profile": applied})
+                self.assertEqual(state["profile"]["brightness"], 70)
+                self.assertEqual(state["profile"]["cols"], 64)
+                self.assertEqual(state["profile"]["gpio_slowdown"], 3)
+                self.assertEqual(state["overrides"], applied)
+                self.assertEqual(json.loads(profile.read_text(encoding="utf-8")), applied)
                 wait_for_frame(Image.Transpose.ROTATE_90)
             finally:
                 if process.poll() is None:

@@ -18,17 +18,24 @@ def main():
     parser.add_argument("--port", type=int, default=8765, help="Receiver HTTP port")
     parser.add_argument("--bind", default="127.0.0.1", help="Receiver listen address")
     parser.add_argument("--receiver-dir", type=Path, default=Path(".receiver"))
-    parser.add_argument("--rows", type=int, default=64, help="Physical panel rows")
-    parser.add_argument("--cols", type=int, default=64, help="Physical panel columns")
-    parser.add_argument("--chain", type=int, default=2, help="Panels chained per parallel output")
-    parser.add_argument("--parallel", type=int, default=2, help="Parallel panel outputs")
-    parser.add_argument("--hardware-mapping", default="regular", help="Matrix HAT GPIO mapping")
-    parser.add_argument("--brightness", type=int, default=100, help="Matrix brightness (1-100)")
-    parser.add_argument("--gpio-slowdown", type=int, choices=range(0, 5), help="Slow down GPIO writes (0-4); try 2-4 on a fast Pi")
+    parser.add_argument("--rows", type=int, help="Physical panel rows (default: 64)")
+    parser.add_argument("--cols", type=int, help="Physical panel columns (default: 64)")
+    parser.add_argument("--chain", type=int, help="Panels chained per parallel output (default: 2)")
+    parser.add_argument("--parallel", type=int, help="Parallel panel outputs (default: 2)")
+    parser.add_argument("--hardware-mapping", help="Matrix HAT GPIO mapping (default: regular)")
+    parser.add_argument("--pixel-mapper-config", help="Map the wired panels into a logical display")
+    parser.add_argument("--panel-type", help="Panel chipset initialization")
+    parser.add_argument("--multiplexing", type=int, help="Panel multiplexing mapping")
+    parser.add_argument("--row-address-type", type=int, help="Panel row addressing protocol")
+    parser.add_argument("--scan-mode", type=int, choices=(0, 1), help="Progressive or interlaced scan")
+    parser.add_argument("--brightness", type=int, help="Matrix brightness (1-100, default: 100)")
+    parser.add_argument("--gpio-slowdown", type=int, help="Slow down GPIO writes; try 2-4 on a fast Pi")
     parser.add_argument("--pwm-bits", type=int, choices=range(1, 12), help="Colour depth in bits (1-11); lower is more stable")
     parser.add_argument("--pwm-lsb-ns", type=int, help="PWM least significant bit pulse in ns; higher is more stable")
     parser.add_argument("--refresh-limit", type=int, help="Limit the refresh rate in Hz (0 = unlimited)")
     parser.add_argument("--no-hardware-pulse", action="store_true", help="Disable hardware pulsing (needed if the sound module is loaded)")
+    parser.add_argument("--hardware-config", type=Path, help="Matrix hardware JSON reloaded on SIGHUP")
+    parser.add_argument("--run-as", help="Non-root account for a privileged matrix launch")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Expected a port between 1 and 65535")
@@ -39,18 +46,23 @@ def main():
             serve(args.receiver_dir.resolve(), args.port, args.bind)
             return
         if args.output == "matrix":
-            from .hardware import serve
-            if min(args.rows, args.cols, args.chain, args.parallel) < 1:
-                parser.error("Matrix dimensions, chain and parallel must be positive")
-            if not 1 <= args.brightness <= 100:
-                parser.error("Matrix brightness must be between 1 and 100")
-            tuning = {"gpio_slowdown": args.gpio_slowdown, "pwm_bits": args.pwm_bits,
-                      "pwm_lsb_nanoseconds": args.pwm_lsb_ns,
-                      "limit_refresh_rate_hz": args.refresh_limit,
-                      "disable_hardware_pulsing": True if args.no_hardware_pulse else None}
-            serve(path, path.parent, args.rows, args.cols, args.chain,
-                  args.parallel, args.hardware_mapping, args.brightness,
-                  args.receiver_dir.resolve(), args.port, args.bind, tuning)
+            from .matrix_service import serve_matrix
+
+            cli_options = {
+                "rows": args.rows, "cols": args.cols, "chain": args.chain,
+                "parallel": args.parallel, "hardware_mapping": args.hardware_mapping,
+                "pixel_mapper_config": args.pixel_mapper_config, "panel_type": args.panel_type,
+                "multiplexing": args.multiplexing, "row_address_type": args.row_address_type,
+                "scan_mode": args.scan_mode,
+                "brightness": args.brightness, "gpio_slowdown": args.gpio_slowdown,
+                "pwm_bits": args.pwm_bits, "pwm_lsb_nanoseconds": args.pwm_lsb_ns,
+                "limit_refresh_rate_hz": args.refresh_limit,
+                "disable_hardware_pulsing": True if args.no_hardware_pulse else None,
+            }
+            cli_options = {name: value for name, value in cli_options.items() if value is not None}
+            config = args.hardware_config.resolve() if args.hardware_config else None
+            serve_matrix(path, args.receiver_dir.resolve(), args.port, args.bind,
+                         cli_options, config, args.run_as)
             return
         if args.output == "png":
             layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()

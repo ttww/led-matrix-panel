@@ -6,12 +6,13 @@ import json
 import re
 import time
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock, Thread
 
 from PIL import Image
 
 from .layout import Layout
+from .hardware_control import MAX_REQUEST
 from .registry import MODULES
 from .render import render
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
@@ -25,7 +26,7 @@ img{width:90vmin;image-rendering:pixelated}</style>
 <script>function refresh(){document.querySelector('img').src='/frame.png?'+Date.now()}refresh()</script>"""
 
 
-class Handler(BaseHTTPRequestHandler):
+class PreviewHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
@@ -49,15 +50,71 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(404)
 
+
+class BrowserPreview(ThreadingHTTPServer):
+    """Expose the editor's current frame over a read-only loopback port."""
+
+    def __init__(self, frame):
+        self.frame = frame
+        super().__init__(("127.0.0.1", 0), PreviewHandler)
+        Thread(target=self.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.server_port}/"
+
+    def close(self):
+        self.shutdown()
+        self.server_close()
+
+
+class Handler(PreviewHandler):
+    def do_GET(self):
+        if self.path.partition("?")[0] == "/hardware":
+            self.hardware_request("read")
+        else:
+            super().do_GET()
+
     def do_HEAD(self):
         name = self.path[1:]
         found = ASSET.fullmatch(name) and (self.server.directory / name).is_file()
         self.reply(204 if found else 404)
 
+    def control_allowed(self):
+        host = self.headers.get("Host", "").partition(":")[0].lower()
+        return not self.headers.get("Origin") and (
+            not self.server.local_only or host in ("127.0.0.1", "localhost"))
+
+    def hardware_request(self, action):
+        if self.server.hardware is None:
+            self.reply(404)
+            return
+        if not self.control_allowed():
+            self.reply(403)
+            return
+        profile = None
+        if action == "apply":
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 < size <= MAX_REQUEST:
+                    self.reply(413)
+                    return
+                data = self.rfile.read(size)
+                if len(data) != size:
+                    raise ValueError("Incomplete hardware profile")
+                profile = json.loads(data)
+            except (ValueError, RecursionError) as exc:
+                self.reply(400, json.dumps({"error": str(exc)}).encode(), "application/json")
+                return
+        status, response = self.server.hardware.request(action, profile)
+        self.reply(status, json.dumps(response).encode(), "application/json")
+
     def do_PUT(self):
         name = self.path[1:]
-        host = self.headers.get("Host", "").partition(":")[0].lower()
-        if self.headers.get("Origin") or (self.server.local_only and host not in ("127.0.0.1", "localhost")):
+        if name == "hardware":
+            self.hardware_request("apply")
+            return
+        if not self.control_allowed():
             self.reply(403)
             return
         if name != "layout" and not ASSET.fullmatch(name):
@@ -71,16 +128,17 @@ class Handler(BaseHTTPRequestHandler):
             data = self.rfile.read(size)
             if len(data) != size:
                 raise ValueError("Incomplete upload")
-            if name == "layout":
-                self.server.accept_layout(data)
-            else:
-                if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
-                    raise ValueError("Asset digest mismatch")
-                path = self.server.directory / name
-                if not path.exists():
-                    temporary = path.with_suffix(".part")
-                    temporary.write_bytes(data)
-                    temporary.replace(path)
+            with self.server.layout_lock:
+                if name == "layout":
+                    self.server.accept_layout(data)
+                else:
+                    if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
+                        raise ValueError("Asset digest mismatch")
+                    path = self.server.directory / name
+                    if not path.exists():
+                        temporary = path.with_suffix(".part")
+                        temporary.write_bytes(data)
+                        temporary.replace(path)
         except (ValueError, RecursionError, Image.DecompressionBombError) as exc:
             self.reply(400, str(exc).encode())
             return
@@ -90,10 +148,12 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(204)
 
 
-class Receiver(HTTPServer):
+class Receiver(ThreadingHTTPServer):
     def __init__(self, directory, port, bind="127.0.0.1",
-                 initial_path=None, initial_directory=None):
+                 initial_path=None, initial_directory=None, hardware=None):
         self.directory = directory
+        self.hardware = hardware
+        self.layout_lock = Lock()
         (directory / "assets").mkdir(parents=True, exist_ok=True)
         self.path = directory / "layout.json"
         if self.path.exists():
@@ -133,15 +193,12 @@ class Receiver(HTTPServer):
             self.state = candidate, self.directory
 
 
-def serve(directory, port, bind="127.0.0.1", matrix=None, matrix_size=None,
-          initial_path=None, initial_directory=None):
-    if matrix is not None:
-        from .hardware import show_frame
+def serve(directory, port, bind="127.0.0.1", frame_output=None,
+          initial_path=None, initial_directory=None, hardware=None):
     weather = WeatherCache()
     forecast = WeatherCache(daily=True)
     layer_states = {}
-    with Receiver(directory, port, bind, initial_path, initial_directory) as server:
-        canvas = matrix.CreateFrameCanvas() if matrix is not None else None
+    with Receiver(directory, port, bind, initial_path, initial_directory, hardware) as server:
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         Thread(target=server.serve_forever, daemon=True).start()
         start = time.monotonic()
@@ -164,8 +221,8 @@ def serve(directory, port, bind="127.0.0.1", matrix=None, matrix_size=None,
                 layout, frame_directory = active
                 server.frame = render(layout, datetime.now().astimezone(), now-start,
                                       frame_directory, weather.get, forecast.get, layer_states=layer_states)
-                if matrix is not None:
-                    canvas = show_frame(matrix, canvas, server.frame, layout, *matrix_size)
+                if frame_output is not None:
+                    frame_output(server.frame, layout)
                 time.sleep(0.04)
         except KeyboardInterrupt:
             pass

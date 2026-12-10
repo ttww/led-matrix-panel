@@ -8,22 +8,34 @@ from PIL import Image
 from .settings import settings_for
 
 
-def create_matrix(rows, cols, chain, parallel, hardware_mapping, brightness, tuning=None):
+def matrix_user(run_as=None):
+    if os.geteuid() != 0:
+        if run_as is not None:
+            raise RuntimeError("--run-as requires a privileged launcher")
+        return None
+    try:
+        if run_as is None:
+            uid = int(os.environ["SUDO_UID"])
+            gid = int(os.environ["SUDO_GID"])
+            user = pwd.getpwuid(uid)
+            if user.pw_gid != gid:
+                raise ValueError("Invalid invoking group")
+        else:
+            user = pwd.getpwnam(run_as)
+        if user.pw_uid == 0:
+            raise ValueError("Expected a non-root account")
+        return user
+    except (KeyError, ValueError, OverflowError) as exc:
+        raise RuntimeError("Start matrix mode with sudo from a non-root user account or specify --run-as") from exc
+
+
+def create_matrix(rows, cols, chain, parallel, hardware_mapping, brightness, tuning=None, run_as=None):
     try:
         from rgbmatrix import RGBMatrix, RGBMatrixOptions
     except ImportError as exc:
         raise RuntimeError("Hardware output requires the rgbmatrix Python binding") from exc
 
-    user = None
-    if os.geteuid() == 0:
-        try:
-            uid = int(os.environ["SUDO_UID"])
-            gid = int(os.environ["SUDO_GID"])
-            user = pwd.getpwuid(uid)
-            if uid == 0 or user.pw_gid != gid:
-                raise ValueError("Invalid invoking user")
-        except (KeyError, ValueError, OverflowError) as exc:
-            raise RuntimeError("Start matrix mode with sudo from a non-root user account") from exc
+    user = matrix_user(run_as)
 
     options = RGBMatrixOptions()
     options.rows = rows
@@ -50,11 +62,19 @@ def create_matrix(rows, cols, chain, parallel, hardware_mapping, brightness, tun
     return matrix
 
 
-def show_frame(matrix, canvas, frame, layout, width, height):
+def panel_rotation(layout):
     rotation = "0"
     for window in layout.windows:
         if window.module == "display" and window.visible:
             rotation = settings_for("display", window.settings)["rotation"]
+    return rotation
+
+
+def show_frame(matrix, canvas, frame, layout, width, height):
+    return swap_frame(matrix, canvas, frame, panel_rotation(layout), width, height)
+
+
+def swap_frame(matrix, canvas, frame, rotation, width, height):
     transforms = {"90": Image.Transpose.ROTATE_270,
                   "180": Image.Transpose.ROTATE_180,
                   "270": Image.Transpose.ROTATE_90}
@@ -64,17 +84,3 @@ def show_frame(matrix, canvas, frame, layout, width, height):
         frame = frame.resize((width, height), Image.Resampling.NEAREST)
     canvas.SetImage(frame)
     return matrix.SwapOnVSync(canvas)
-
-
-def serve(layout_path, directory, rows=64, cols=64, chain=2, parallel=2,
-          hardware_mapping="regular", brightness=100, receiver_dir=None,
-          port=8765, bind="127.0.0.1", tuning=None):
-    from .receiver import serve as serve_receiver
-
-    matrix = create_matrix(rows, cols, chain, parallel, hardware_mapping, brightness, tuning)
-    try:
-        serve_receiver(receiver_dir or directory / ".receiver", port, bind, matrix=matrix,
-                       matrix_size=(cols * chain, rows * parallel),
-                       initial_path=layout_path, initial_directory=directory)
-    finally:
-        matrix.Clear()

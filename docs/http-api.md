@@ -1,0 +1,139 @@
+# HTTP API
+
+In receiver and matrix modes the default address is `http://127.0.0.1:8765`.
+Use `--port` to change the port and `--bind 0.0.0.0` to listen on the LAN.
+The editor's **Local browser…** button exposes only the first two routes on
+a temporary loopback port. Matrix mode additionally exposes the hardware
+routes on the same port as layout sync.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| `GET /` | None | `200` HTML browser preview |
+| `GET /frame.png` | None | `200` PNG, logical 128 × 128 RGB frame |
+| `HEAD /assets/<sha256>` | None | `204` if the asset is cached, `404` if missing |
+| `PUT /assets/<sha256>` | Raw file, up to 32 MiB | `204` |
+| `PUT /layout` | UTF-8 JSON snapshot, up to 512 KiB | `204` |
+| `GET /hardware` | None, matrix mode | `200` JSON hardware state |
+| `PUT /hardware` | UTF-8 JSON overrides, up to 8 KiB including control framing | `200` JSON hardware state |
+
+The server sends `Cache-Control: no-store`. The built-in browser page
+polls `/frame.png` about every 100 ms and retries after a second if the image
+fails to load. The PNG shows the renderer's output before physical-panel
+rotation or scaling. The API has no login or API key. Requests to hardware
+routes and write requests with an `Origin` header return `403`. On receivers
+bound to loopback, those routes require a `Host` of `localhost` or
+`127.0.0.1`, optionally with the port.
+
+## Upload assets and publish a layout
+
+An asset name is the lowercase 64-character hexadecimal SHA-256 digest of the
+raw file. Upload assets before referring to them in the layout. The receiver
+checks that the bytes match the digest and retains the asset under
+`<receiver-dir>/assets/<sha256>`. Reuploading the same bytes is safe.
+The desktop publisher checks photos and custom fonts before upload.
+
+```sh
+BASE=http://127.0.0.1:8765
+digest=$(sha256sum photo.png | cut -d ' ' -f 1)
+curl --head "$BASE/assets/$digest"
+curl --fail-with-body --request PUT --data-binary @photo.png "$BASE/assets/$digest"
+```
+
+A layout replaces the full active layout. Its top-level `windows` array is
+ordered back to front. The API exchanges the active layout only. The editor's
+named sets remain in its own layout file.
+
+| Window field | Type | Meaning |
+| --- | --- | --- |
+| `id` | String | Unique nonempty layer ID |
+| `module` | String | Built-in module ID |
+| `x`, `y` | Integer | Top-left coordinates, at least zero |
+| `width`, `height` | Integer | At least one pixel. The layer must fit within 128 × 128 |
+| `visible` | Boolean | Optional, defaults to `true` |
+| `content` | String | Optional, defaults to empty. Photo asset path or ticker text |
+| `settings` | Object | Optional. Per-module settings with defaults for omitted fields |
+
+Use `assets/<sha256>` for a photo's `content` and a custom font's
+`settings.font`. Send existing asset paths even for hidden layers. Omit
+`lux_file` from Display settings because the receiver selects its own lux source.
+An empty `windows` array clears the display. See
+[Layer settings](layer-settings.md) for allowed keys, types, choices and defaults.
+
+```sh
+curl --fail-with-body --request PUT "$BASE/layout" \
+  --header 'Content-Type: application/json' --data '{
+  "windows": [
+    {"id":"clock","module":"clock","x":0,"y":0,"width":128,"height":40}
+  ]
+}'
+```
+
+The receiver verifies the layout before replacing its running state. It writes
+the accepted layout to `<receiver-dir>/layout.json` after two seconds without
+layout changes or on graceful shutdown. The default receiver directory is
+`.receiver/` unless you pass `--receiver-dir`.
+
+## Read or change hardware
+
+Both hardware methods return a JSON object with four maps:
+
+| Map | Contents |
+| --- | --- |
+| `profile` | Effective options passed to the driver |
+| `cli` | Explicit matrix command-line options |
+| `defaults` | The application's built-in matrix defaults |
+| `overrides` | Options from the saved hardware profile |
+
+`PUT /hardware` replaces the override map with the supplied object.
+Omitting a key removes its override. An empty object restores all startup
+values. The precedence is profile overrides, explicit command-line options,
+application defaults, then the driver defaults. The receiver stays online
+during reinitialization. A driver startup failure leaves the old profile
+selected and the supervisor attempts to restore its driver.
+
+```sh
+curl --fail-with-body "$BASE/hardware"
+curl --fail-with-body --request PUT "$BASE/hardware" \
+  --header 'Content-Type: application/json' --data '{"brightness":60}'
+```
+
+| JSON key | Command-line flag | Type or accepted range |
+| --- | --- | --- |
+| `rows` | `--rows` | Integer 1–255, defaults to 64 |
+| `cols` | `--cols` | Integer 1–65,535, defaults to 64 |
+| `chain` | `--chain` | Integer 1–255, defaults to 2 |
+| `parallel` | `--parallel` | Integer 1–3, defaults to 2 |
+| `hardware_mapping` | `--hardware-mapping` | String, defaults to `regular` |
+| `brightness` | `--brightness` | Integer 1–100, defaults to 100 |
+| `pixel_mapper_config` | `--pixel-mapper-config` | String |
+| `panel_type` | `--panel-type` | String |
+| `multiplexing` | `--multiplexing` | Integer 0–255 |
+| `row_address_type` | `--row-address-type` | Integer 0–255 |
+| `scan_mode` | `--scan-mode` | Integer 0 or 1 |
+| `gpio_slowdown` | `--gpio-slowdown` | Integer 0–60 |
+| `pwm_bits` | `--pwm-bits` | Integer 1–11 |
+| `pwm_lsb_nanoseconds` | `--pwm-lsb-ns` | Integer 1–4,294,967,295 |
+| `limit_refresh_rate_hz` | `--refresh-limit` | Integer 0–10,000, zero means unlimited |
+| `disable_hardware_pulsing` | `--no-hardware-pulse` | Boolean |
+
+Strings must be printable and at most 256 characters. These limits describe
+the API validator. The driver also checks options against the active hardware
+and its supported combinations.
+
+## Response codes
+
+| Code | Meaning |
+| --- | --- |
+| `200` | Preview or hardware response |
+| `204` | Asset found or write accepted, with an empty body |
+| `400` | Invalid JSON, layout, profile or digest, or incomplete upload |
+| `403` | Origin or loopback host check failed |
+| `404` | Unknown path, missing asset, or hardware routes on a preview-only receiver |
+| `413` | Request size outside the permitted limit or hardware message too large |
+| `500` | Receiver I/O error, profile save error, or driver start failure |
+| `501` | HTTP method has no handler |
+| `503` | Hardware request in progress or supervisor unavailable |
+
+Hardware errors with a body use a JSON object with an `error` string. Asset and
+layout errors with a body use plain text. The local editor preview supports
+only the two preview GET routes.

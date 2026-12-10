@@ -1,0 +1,19 @@
+[Unit]
+Description=LED matrix display (%i)
+After=network.target
+
+[Service]
+Type=exec
+WorkingDirectory=/opt/led-matrix-panel
+StateDirectory=led-matrix-%i
+StateDirectoryMode=0755
+ExecStartPre=/usr/bin/install -d -m 0750 -o %i /var/lib/led-matrix-%i/receiver
+ExecStart=/opt/led-matrix-panel/.venv/bin/python -m led_matrix --output matrix --run-as %i --bind 0.0.0.0 --receiver-dir /var/lib/led-matrix-%i/receiver --hardware-config /etc/led-matrix/%i.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2s
+KillMode=mixed
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=multi-user.target
