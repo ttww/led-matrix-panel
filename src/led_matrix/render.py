@@ -9,9 +9,10 @@ from PIL import Image, ImageDraw, ImageOps
 from .analog_styles import STYLED_PARTS, analog_colors, paint, styled_clock
 from .digital_styles import GLYPHS, digital_face
 from .display import output_frame
+from .eyes import eyes
 from .layout import SIZE
 from .life import life
-from .settings import ALPHA_MODULES, CLOCK_PALETTES, rgba_color, settings_for
+from .settings import CLOCK_PALETTES, rgba_color, settings_for
 from .tesseract import tesseract
 from .typography import DOWNSCALE_FILTERS, downsample, font, font_path, text_draw
 from .weather import coordinates
@@ -293,7 +294,7 @@ def analog(tile, window, now, elapsed, directory, settings):
     tile.paste(image, (0, 0), image)
 
 
-MODULES = {"tesseract": tesseract, "life": life, "analog": analog, "forecast": forecast, "display": output_frame, "weather": weather, "clock": clock, "date": calendar, "photo": photo, "ticker": ticker}
+MODULES = {"eyes": eyes, "tesseract": tesseract, "life": life, "analog": analog, "forecast": forecast, "display": output_frame, "weather": weather, "clock": clock, "date": calendar, "photo": photo, "ticker": ticker}
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *, life_states=None):
@@ -316,14 +317,13 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
                 resolution = int(display["render_resolution"]) if display else 512
                 settings["render_scale"] = resolution // SIZE if settings["antialias"] == "Smooth" else 1
             size = (window.width, window.height)
-            if window.module in ALPHA_MODULES:
-                tile = frame.crop((window.x, window.y, window.x + size[0], window.y + size[1]))
-                red, green, blue, alpha = rgba_color(settings["background"])
-                tile.paste((red, green, blue), (0, 0, *size), Image.new("L", size, alpha))
-            elif settings["background"] == "transparent":
-                tile = frame.crop((window.x, window.y, window.x + size[0], window.y + size[1]))
+            red, green, blue, alpha = rgba_color(settings["background"])
+            if alpha == 255:
+                tile = Image.new("RGB", size, (red, green, blue))
             else:
-                tile = Image.new("RGB", size, settings["background"])
+                tile = frame.crop((window.x, window.y, window.x + size[0], window.y + size[1]))
+                if alpha:
+                    tile.paste((red, green, blue), (0, 0, *size), Image.new("L", size, alpha))
             args = (tile, window, now, elapsed, directory, settings)
             if window.module == "weather" and weather_at is not None:
                 weather(*args, reading=weather_at(coordinates(settings["location"])))

@@ -1,0 +1,82 @@
+"""Render README figures using the application's native 128 × 128 output.
+
+Run from the repository root: .venv/bin/python scripts/render_readme.py
+Weather readings are fixed examples; no network or hardware is required.
+"""
+from datetime import datetime
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from led_matrix.layout import Layout, Window
+from led_matrix.life import Life
+from led_matrix.render import render
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "previews/readme"
+FONT = ROOT / "src/led_matrix/fonts/ibmplexmono/IBMPlexMono-Medium.ttf"
+NOW = datetime(2026, 12, 10, 10, 8, 24)
+
+
+def full(module, **settings):
+    return Layout([Window(module, module, 0, 0, 128, 128, settings=settings)])
+
+
+def frame(layout, elapsed=2.4, **kwargs):
+    return render(layout, NOW, elapsed, ROOT, weather_at=lambda _: (21, 2), **kwargs)
+
+
+def figure(entries, filename, columns=3):
+    """Arrange unmodified renderer output with plain descriptive captions."""
+    scale, margin, gap, caption = 3, 24, 24, 48
+    side = 128 * scale
+    rows = (len(entries) + columns - 1) // columns
+    image = Image.new("RGB", (margin*2 + columns*side + (columns-1)*gap,
+                              margin*2 + rows*(side+caption) + (rows-1)*gap), "#101418")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(str(FONT), 20)
+    for index, (pixels, label) in enumerate(entries):
+        x = margin + (index % columns)*(side+gap)
+        y = margin + (index // columns)*(side+caption+gap)
+        image.paste(pixels.resize((side, side), Image.Resampling.NEAREST), (x, y))
+        draw.text((x, y+side+14), label, font=font, fill="#cad0d5")
+    image.save(OUT / filename, optimize=True)
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    dashboard = Layout([
+        Window("photo", "photo", 0, 0, 128, 128),
+        Window("clock", "clock", 7, 7, 114, 29, settings={"style": "Flip"}),
+        Window("weather", "weather", 58, 45, 66, 23),
+        Window("date", "date", 4, 91, 120, 14,
+               settings={"language": "en", "format": "%a, %d %b", "background": "#07131de6"}),
+        Window("ticker", "ticker", 0, 111, 128, 17, content="128 x 128 RGB", settings={"size": 10}),
+    ])
+    figure([(frame(dashboard, 0), "Layer composition"),
+            (frame(full("analog", style="Ocean")), "Analog clock / Ocean"),
+            (frame(full("tesseract")), "4D hypercube projection")], "hero.png")
+
+    # Seed the simulation explicitly so rebuilding produces the same figure.
+    state = Life((64, 64), 0, 110, 5)
+    state.random.seed(42)
+    state.alive.clear()
+    for _ in range(18):
+        state.seed_pattern()
+    life_layout = full("life", cell_size=2)
+    states = {"life": state}
+    for step in range(31):
+        life_frame = frame(life_layout, step * 0.11, life_states=states)
+    figure([(life_frame, "Conway's Game of Life"),
+            (frame(full("eyes", style="Künstlich", color="#59c8ed")), "Eyes / artificial"),
+            (frame(full("eyes", style="Echt")), "Eyes / natural")], "possibilities.png")
+
+    entries = [(frame(full("analog", style=style)), f"Analog / {style}")
+               for style in ("Classic", "Ocean", "Amber")]
+    entries += [(frame(full("clock", style=style)), f"Digital / {style}")
+                for style in ("Text", "Segment", "Flip")]
+    figure(entries, "clock-styles.png")
+
+
+if __name__ == "__main__":
+    main()

@@ -12,7 +12,7 @@ from PIL import Image, ImageTk
 from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
 from .layout import Layout, SIZE
-from .settings import ALPHA_MODULES, CLOCK_PARTS, COLOR_FIELDS, FIELDS, rgba_color, settings_for
+from .settings import CLOCK_PARTS, COLOR_FIELDS, FIELDS, rgba_color, settings_for, supports_alpha
 from .analog_styles import analog_colors
 from .render import MODULES, clock_foreground, render
 
@@ -182,7 +182,7 @@ class Simulator:
             red, green, blue, alpha = active_color(key)
             color = colorchooser.askcolor(color=f"#{red:02x}{green:02x}{blue:02x}", parent=self.root)[1]
             if color:
-                var.set(f"{color}{alpha:02x}" if w.module in ALPHA_MODULES else color)
+                var.set(f"{color}{alpha:02x}" if supports_alpha(w.module, key) else color)
 
         def set_opacity(key, var, percent):
             red, green, blue, _ = active_color(key)
@@ -198,13 +198,19 @@ class Simulator:
 
         row = 0
         for key, field in fields.items():
-            compact = w.module in ALPHA_MODULES and key in COLOR_FIELDS
-            label = ttk.Label(pane, text=field.label if not compact or key != "background" else "Background")
+            checkbox = isinstance(field.default, bool)
+            compact = supports_alpha(w.module, key)
+            label = ttk.Label(pane, text=field.label)
             label.grid(row=row, column=0, columnspan=1 if compact else 3, sticky="w", padx=4)
             value = current[key]
             if key == "font_preset" and value == FONT_LEGACY:
                 value = FONT_CUSTOM if current["font"] else FONT_BUILTIN
-            var = inputs[key] = tk.StringVar(pane, value=value)
+            if checkbox:
+                var = inputs[key] = tk.BooleanVar(pane, value=value)
+                label.grid_remove()
+                control = ttk.Checkbutton(pane, text=field.label, variable=var)
+            else:
+                var = inputs[key] = tk.StringVar(pane, value=value)
             if field.choices:
                 control = ttk.Combobox(pane, textvariable=var, values=FONT_CHOICES if key == "font_preset" else field.choices,
                                        state="readonly")
@@ -212,9 +218,9 @@ class Simulator:
                 control = tk.Scale(pane, variable=var, from_=field.bounds[0], to=field.bounds[1],
                                    orient="horizontal", resolution=1, showvalue=False,
                                    length=220, highlightthickness=0)
-            else:
+            elif not checkbox:
                 control = ttk.Entry(pane, textvariable=var, width=12 if compact else 20)
-            control.grid(row=row if compact else row+1, column=1 if compact else 0,
+            control.grid(row=row if compact or checkbox else row+1, column=1 if compact else 0,
                          columnspan=3 if field.bounds else 1, padx=4, pady=3, sticky="ew")
             field_widgets[key] = [label, control]
             if field.bounds:
@@ -243,9 +249,7 @@ class Simulator:
                 readout.grid(row=0, column=1, sticky="e")
                 opacity_controls[key] = (position, readout)
                 field_widgets[key].append(opacity)
-            elif key == "background":
-                ttk.Button(pane, text="Transparent", command=lambda v=var: v.set("transparent")).grid(row=row+1, column=2)
-            row += 1 if compact else 2
+            row += 1 if compact or checkbox else 2
 
         content = tk.StringVar(pane, value=w.content)
         if w.module in ("ticker", "photo"):

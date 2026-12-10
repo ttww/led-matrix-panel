@@ -1,17 +1,61 @@
 # LED Matrix Panel
 
-Python project for the Raspberry Pi `ledi` and local development. Open
-`/home/pi/led-matrix-panel` using VS Code's Remote - SSH extension, or open
-`led-matrix-panel.code-workspace` in either the remote or local window.
+Python application for composing and displaying layered content on a 128 × 128
+RGB LED matrix. Includes a desktop simulator and layout editor, PNG export,
+and Raspberry Pi output using
+[rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix).
 
-The intended display consists of four 64 × 64 RGB modules arranged as a
-128 × 128 display. The local simulator renders the same logical resolution with Pillow.
+![Layer composition, Ocean analog clock and 4D hypercube projection](previews/readme/hero.png)
+
+The default hardware configuration is four 64 × 64 RGB modules arranged in a
+2 × 2 grid. The simulator and hardware output use the same rendering code.
+Local preview and PNG export do not require a Raspberry Pi.
+
+## Installation
+
+Requires Python 3.9 or newer. The desktop editor also requires Tk; check its
+availability with `python3 -m tkinter`. On Debian-based systems, install
+`python3-venv` and `python3-tk` if needed.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m led_matrix
+```
+
+For Raspberry Pi hardware output, also install the [matrix driver](#matrix-driver).
+
+## Display examples
+
+Supported modules include digital and analog clocks, date, current weather,
+forecast, photos, scrolling text, animated eyes, a rotating 4D hypercube and
+Conway's Game of Life. Layers have configurable position, size, order and colors.
+
+![Analog styles: Classic, Ocean and Amber. Digital styles: Text, Segment and Flip.](previews/readme/clock-styles.png)
+
+![Conway's Game of Life, artificial eyes and natural eyes](previews/readme/possibilities.png)
+
+Figures show native 128 × 128 simulator frames enlarged using nearest-neighbor
+scaling. Weather values are fixed examples. Regenerate the figures with:
+
+```sh
+.venv/bin/python scripts/render_readme.py
+```
 
 ## Local simulator
 
-After the Python setup below, run `.venv/bin/python -m led_matrix` from the
-project directory. The desktop preview requires Tk (`python -m tkinter` can
-check the active interpreter). Press **E** to enter or leave the layout editor.
+Run `.venv/bin/python -m led_matrix` from the project directory after
+[installation](#installation). Press **E** to enter or leave the layout editor.
+
+The editor shows the display preview, layer list and properties of the selected
+layer. The following screenshots use example layouts with live sync disconnected.
+
+![Layout editor with a composed display, layer list and scrolling text properties](previews/readme/editor-layout.png)
+
+The properties pane exposes module-specific settings. For an analog clock,
+these include the dial style, font, antialiasing and colors of individual parts.
+
+![Analog clock editor with Ocean style and dial color settings](previews/readme/editor-clock.png)
 
 - Select a window on the preview or in the list. Drag its blinking top-left
   handle to move it, or the bottom-right handle to resize it in matrix pixels.
@@ -59,6 +103,12 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - Enable **forecast** for a dated daily minimum/maximum in °C and a weather
   symbol. Choose today, tomorrow (default), or the following day at the
   configured coordinates. The provider returns dates in the location's time zone.
+- Enable **eyes** for one or two animated eyes. **Echt** draws an iris,
+  reflections and eyelids. **Künstlich** draws a glowing robotic lens.
+  **Blink** and **Random gaze** are enabled by default and can be toggled
+  independently. Paired eyes follow the same gaze and blink together.
+  **Eye height** sets how much of the layer height the eyes occupy. At 0,
+  the height is automatic and depends on the number of eyes.
 - Enable **tesseract** for a rotating 4D hypercube projected onto the display.
   Its full-screen layer starts disabled. Properties controls the rotation
   speed, line width and the colors and opacity of both cubes, their connecting
@@ -121,33 +171,7 @@ For a single 128 × 128 frame without a GUI, run:
 The simulator, PNG output and matrix driver share `render()`, which returns a
 Pillow RGB image. Editor handles are drawn separately in the desktop preview.
 
-## Copy and restore the ledi checkout
-
-From the local checkout, run `./copy_to_ledi.sh` to copy the current Python
-source, `pyproject.toml`, `.gitignore` and `layout.json` to
-`pi@ledi.local:~/led-matrix-panel`. Both scripts define `DEST_HOST` near the
-top if the destination host needs to change.
-This includes uncommitted local changes. It requires Python 3, SSH and rsync
-locally, rsync on ledi, prompt-free SSH authentication, and an existing Git
-checkout on ledi. Photo and font
-files referenced by the layout (including files outside the checkout) are
-copied to `.ledi-assets/`; only the copied layout is rewritten. Missing
-referenced files stop the copy, even for hidden layers. The scripts do not
-delete obsolete remote files or assets. Restart the application to load code
-changes. Install or reinstall the project on ledi if dependencies change.
-
-The copied `layout.json` is the fallback layout. An existing
-`.receiver/layout.json` takes precedence in matrix mode; copying does not
-replace receiver state or the virtual environment.
-
-Run `./reset_ledi_to_git.sh` locally to inspect and, after typing `RESET`,
-discard staged and unstaged tracked changes in the ledi checkout, restoring
-its current local `HEAD`. It does not fetch or pull. Untracked and ignored
-files are retained, so an untracked file can still block a future `git pull`;
-inspect and resolve such files separately. The reset does not remove copied
-assets or receiver state.
-
-## Live sync to ledi
+## Live sync
 
 Install this project on both devices. On the Pi, start matrix output and its
 receiver together from the repository root (no Tk required):
@@ -161,7 +185,8 @@ mode initializes GPIO and then drops privileges to the user who invoked sudo
 before starting the receiver. Run it from a non-root account; the receiver
 directory and its contents must be writable by that account.
 
-Start the Mac simulator (F5), press **E** and choose a **Live sync** mode.
+Start the desktop simulator with `.venv/bin/python -m led_matrix`, press **E**
+and choose a **Live sync** mode.
 Set the receiver HTTP port (default 8765) and check **Connect**. The editor
 immediately publishes its layout. The simulator saves the last mode, host,
 port and **Connect** checkbox in a local `.live-sync.json` beside the layout.
@@ -169,17 +194,18 @@ When **Connect** was checked, the simulator reconnects and publishes the loaded
 layout on startup. Uncheck **Connect** before switching targets or to disable
 autoconnect.
 
-- **SSH tunnel** defaults to `pi@ledi`. The editor starts OpenSSH using your
-  SSH configuration and key or agent. Verify that `ssh pi@ledi` works without
-  prompts first. The connected status shows the local preview address.
-  Disconnecting or closing the editor closes its tunnel.
+- **SSH tunnel**: set Host to your Raspberry Pi's SSH destination, for example
+  `user@raspberrypi.local`. The editor starts OpenSSH using your SSH configuration
+  and key or agent. Verify that SSH connects without prompts first. The connected
+  status shows the local preview address. Disconnecting or closing the editor
+  closes its tunnel.
 - **Direct (LAN)** defaults to `127.0.0.1` for a receiver on the same machine
   or a manually forwarded port. For direct network access, start the receiver
   with `--output matrix --bind 0.0.0.0` (or `--output receiver` for preview only)
-  and enter `ledi` or its IPv4 address
+  and enter the receiver hostname or IPv4 address
   in the editor. This exposes unauthenticated HTTP reads and writes to anyone
   who can reach the port. Use this mode only on a trusted network.
-  Open `http://ledi:8765/` for the direct preview.
+  Open `http://<receiver-host>:8765/` for the direct preview.
 
 The editor samples edits about ten times per second, retries failed transfers
 and periodically resends the current layout. Use one editor per receiver.
@@ -217,63 +243,6 @@ option at a time, for example:
 sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdown 3
 ```
 
-## What the previous setup shows
-
-The Pi is a Raspberry Pi 3 Model B Plus, now running Debian 13 with Python 3.13.
-The user shell history contains experiments with
-[rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix), including
-its demo and image viewer. A copy exists under `/opt/rpi-rgb-led-matrix`, but
-this project does not depend on that copy.
-
-The later repeated commands used `--led-rows=64 --led-cols=32 --led-chain=4
---led-parallel=2 --led-scan-mode=0`. These settings describe a logical
-128 × 128 canvas, but `cols=32` conflicts with the stated 64 × 64 physical
-module size. The history also contains many different experiments, including
-conflicting and invalid arguments. A command in the history does not prove
-that it worked or that it describes the current wiring.
-
-The existing `/home/pi/art-net.py` is a separate historical experiment. It
-uses the `rgbmatrix` Python bindings, Twisted and UDP port 6454 to receive
-Art-Net and calls `SetPixel` for RGB data. Its configuration is for a single
-64 × 64 panel, not the four-module display. It specifies regular GPIO
-mapping, BGR color order, multiplexing 6, GPIO slowdown 1 and disabled
-hardware pulsing. These values are evidence of an experiment, not confirmed
-settings for the current display. Its sequence and universe handling are
-limited, and its display loop excludes the last row. It should not be treated
-as a finished receiver.
-
-Before enabling hardware, verify the panel model, adapter, power supply,
-connection order, orientation, GPIO mapping, panel dimensions and scan and
-multiplexing settings. Do not copy the contradictory experimental settings
-into production as if they were confirmed.
-
-## Python setup
-
-Create a Python 3.9 or newer virtual environment, then install this project:
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -e .
-.venv/bin/python -m led_matrix
-```
-
-Debian may require its `python3-venv` package for the first command. On the
-Pi's former Debian 11 installation it was unavailable. For a fresh environment
-on Python 3.9, the following
-alternative uses the [official pip bootstrap script](https://bootstrap.pypa.io/pip/3.9/get-pip.py):
-
-```sh
-python3 -m venv --without-pip .venv
-mkdir -p .build
-curl -fsSL https://bootstrap.pypa.io/pip/3.9/get-pip.py -o .build/get-pip.py
-.venv/bin/python .build/get-pip.py
-.venv/bin/python -m pip install -e .
-```
-
-Do not overwrite an existing environment without checking it first.
-Local preview and PNG export run without GPIO access.
-The VS Code workspace selects `.venv/bin/python` as its default interpreter.
-
 ## Matrix driver
 
 The `rgbmatrix` binding comes from the upstream C++ library. Install its
@@ -287,7 +256,7 @@ CMAKE_BUILD_PARALLEL_LEVEL=2 .venv/bin/python -m pip install \
 .venv/bin/python -c 'import rgbmatrix.core; print(rgbmatrix.core.__file__)'
 ```
 
-This was built and imported on the Pi with Python 3.13, independently of
-`/opt`. A binding compiled for an older Python version cannot be reused after a
-Python upgrade; reinstall it in the active environment. Importing the binding
-does not test GPIO access, panel configuration or the display.
+Reinstall the binding in the active environment after upgrading Python.
+Importing the binding does not test GPIO access or panel configuration. Verify
+the panel dimensions, wiring, orientation, GPIO mapping, scan mode and power
+supply before starting hardware output.

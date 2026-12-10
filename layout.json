@@ -35,51 +35,63 @@
       "id": "time",
       "module": "clock",
       "x": 0,
-      "y": 0,
+      "y": 24,
       "width": 128,
       "height": 58,
       "visible": true,
       "content": "",
       "settings": {
         "background": "transparent",
-        "style": "Segment"
+        "style": "Segment",
+        "blink_separators": "on"
       }
     },
     {
       "id": "calendar",
       "module": "date",
-      "x": 5,
-      "y": 67,
-      "width": 111,
-      "height": 20,
-      "visible": false,
+      "x": 21,
+      "y": 77,
+      "width": 87,
+      "height": 13,
+      "visible": true,
       "content": "",
       "settings": {
-        "background": "transparent"
+        "background": "#00000000",
+        "size": 8,
+        "font_preset": "Press Start 2P"
       }
     },
     {
       "id": "weather",
       "module": "weather",
-      "x": 0,
-      "y": 0,
-      "width": 62,
-      "height": 26,
-      "visible": false,
+      "x": 41,
+      "y": 91,
+      "width": 54,
+      "height": 17,
+      "visible": true,
       "content": "",
-      "settings": {}
+      "settings": {
+        "background": "#00000000",
+        "size": 8,
+        "font_preset": "Press Start 2P"
+      }
     },
     {
       "id": "forecast",
       "module": "forecast",
-      "x": 1,
-      "y": 71,
-      "width": 120,
-      "height": 21,
+      "x": 6,
+      "y": 107,
+      "width": 116,
+      "height": 20,
       "visible": true,
       "content": "",
       "settings": {
-        "day": "today"
+        "day": "today",
+        "antialias": "Smooth",
+        "size": 8,
+        "font_preset": "Press Start 2P",
+        "background": "#000000",
+        "opacity": 100
       }
     },
     {
@@ -111,6 +123,36 @@
       }
     },
     {
+      "id": "eyes",
+      "module": "eyes",
+      "x": 25,
+      "y": 0,
+      "width": 79,
+      "height": 24,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "antialias": "Smooth",
+        "style": "Echt",
+        "movement": true,
+        "background": "#00000000",
+        "eye_height": 91
+      }
+    },
+    {
+      "id": "tesseract",
+      "module": "tesseract",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
+      "visible": false,
+      "content": "",
+      "settings": {
+        "background": "#00000000"
+      }
+    },
+    {
       "id": "display",
       "module": "display",
       "x": 0,
@@ -124,19 +166,9 @@
         "mode": "solar",
         "brightness": 66,
         "minimum": 46,
-        "rotation": "270"
+        "rotation": "270",
+        "downscale_filter": "NEAREST"
       }
-    },
-    {
-      "id": "tesseract",
-      "module": "tesseract",
-      "x": 0,
-      "y": 0,
-      "width": 128,
-      "height": 128,
-      "visible": false,
-      "content": "",
-      "settings": {}
     }
   ]
 }

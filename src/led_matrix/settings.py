@@ -18,7 +18,7 @@ class Field:
     unit: str = ""
 
 
-BACKGROUND = Field("Background (color or transparent)", "#000000")
+BACKGROUND = Field("Background", "#000000")
 FONT_FIELDS = {
     "font_preset": Field("Font", FONT_LEGACY, (*FONT_CHOICES, FONT_LEGACY)),
     "font": Field("Custom font file", ""),
@@ -66,10 +66,14 @@ CLOCK_PARTS = {
     "clock": CLOCK_PALETTES,
     "analog": {"Ocean": ANALOG_DIAL, "Amber": ANALOG_DIAL},
 }
-ALPHA_MODULES = {*CLOCK_PARTS, "life", "tesseract"}
+ALPHA_MODULES = {*CLOCK_PARTS, "life", "tesseract", "eyes"}
 COLOR_FIELDS = {"color", "background", "trail_color", "second_edge_color", "bridge_color", *ANALOG_HANDS, *ANALOG_DIAL} | {
     key for palette in CLOCK_PALETTES.values() for key in palette
 }
+
+
+def supports_alpha(module, key):
+    return key == "background" or (module in ALPHA_MODULES and key in COLOR_FIELDS)
 
 
 def rgba_color(value):
@@ -77,6 +81,16 @@ def rgba_color(value):
 
 
 FIELDS = {
+    "eyes": {
+        "style": Field("Style", "Echt", ("Echt", "Künstlich")),
+        "count": Field("Eye count", "2", ("1", "2")),
+        "eye_height": Field("Eye height (0 = automatic)", 0, bounds=(0, 100), unit="%"),
+        "blink": Field("Blink", True),
+        "movement": Field("Random gaze", True),
+        "antialias": ANTIALIAS,
+        "color": Field("Iris / accent", "#59c8b7"),
+        "background": BACKGROUND,
+    },
     "tesseract": {
         "antialias": ANTIALIAS,
         "background": BACKGROUND,
@@ -144,9 +158,9 @@ def settings_for(module, overrides):
         if key in COLOR_FIELDS:
             if value == "auto" and field.default == "auto":
                 pass
-            elif module in ALPHA_MODULES:
+            elif supports_alpha(module, key):
                 rgba_color(value)
-            elif not (key == "background" and value == "transparent") and len(ImageColor.getrgb(value)) != 3:
+            elif len(ImageColor.getrgb(value)) != 3:
                 raise ValueError(f"{field.label}: expected an RGB color")
         if key == "location":
             coordinates(value)

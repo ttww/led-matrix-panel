@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "led-matrix-panel"
 version = "0.1.0"
-description = "Starting point for the ledi RGB matrix project"
+description = "Layered RGB LED matrix display with a desktop editor and Raspberry Pi output"
 requires-python = ">=3.9"
 dependencies = ["Pillow>=10.1"]
 
