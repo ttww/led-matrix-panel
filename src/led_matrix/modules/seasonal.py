@@ -2,12 +2,14 @@
 
 from functools import lru_cache
 from math import cos, sin, tau
+from pathlib import Path
 from random import Random
 
 from PIL import Image, ImageColor, ImageDraw
 
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import SIZE, Window
+from .retro_runner import RUNNER_STYLE, retro_runner, runner_sky
 
 
 def sky(top, horizon, seed=None):
@@ -322,12 +324,65 @@ def halloween(draw, time):
                       (x-3, y+1), (x-6, y+2)), fill="#2a203a")
 
 
+IMAGE_SCENES = {
+    "Weihnachtsmannschlitten": "santa-sleigh.png",
+    "Weihnachtszimmer": "christmas-room.png",
+}
+
+
+def image_art(style):
+    path = Path(__file__).resolve().parents[1] / "artwork" / IMAGE_SCENES[style]
+    with Image.open(path) as image:
+        return image.convert("RGB").resize((SIZE, SIZE), Image.Resampling.BOX)
+
+
+def sleigh_snow(draw, time):
+    for x, y, velocity, size in SNOW:
+        x = round((x + time * 2 + 2*sin(time + y)) % SIZE)
+        y = round((y + time * velocity) % SIZE)
+        draw.rectangle((x, y, x+size-1, y+size-1), fill="#dceaff")
+
+
+@lru_cache(maxsize=1)
+def tree_lights():
+    """Cache the small, soft halo around each bulb in the native 128 px artwork."""
+    image = artwork("Weihnachtszimmer")
+    centers = ((102, 23), (95, 26), (90, 29), (89, 42), (110, 42),
+               (95, 46), (102, 46), (113, 59), (105, 63), (82, 68),
+               (92, 68), (72, 76), (121, 79), (117, 82), (98, 84),
+               (108, 87), (91, 88), (83, 91))
+    return tuple(
+        tuple((x+dx, y+dy, image.getpixel((x+dx, y+dy)), (1-distance/9)**2)
+              for dx in range(-2, 3) for dy in range(-2, 3)
+              if (distance := dx*dx + dy*dy) < 9)
+        for x, y in centers
+    )
+
+
+def christmas_room(draw, time):
+    # Animate the bulbs individually and leave the room lighting in the artwork.
+    for index, halo in enumerate(tree_lights()):
+        pulse = -0.12 + 0.23*sin(time * 2.4 + index * 2.4)
+        for x, y, color, weight in halo:
+            brightness = 1 + pulse * weight
+            draw.point((x, y), fill=tuple(min(255, round(value * brightness)) for value in color))
+    # Keep snow inside the four window panes; the curtains and frame stay still.
+    for x, y, velocity, size in SNOW[:20]:
+        x = 43 + round((x + 2*sin(time + y)) % 29)
+        y = 13 + round((y + time * velocity * 0.45) % 49)
+        if (x < 54 or x > 57) and (y < 30 or y > 33):
+            draw.point((x, y), fill="#c7dbef")
+
+
 SCENES = {
     "Weihnachten": (christmas_art, christmas),
     "Ostern": (easter_art, easter),
     "Frühling": (spring_art, spring),
     "Silvester": (new_year_art, new_year),
     "Halloween": (halloween_art, halloween),
+    "Weihnachtsmannschlitten": (lambda: image_art("Weihnachtsmannschlitten"), sleigh_snow),
+    "Weihnachtszimmer": (lambda: image_art("Weihnachtszimmer"), christmas_room),
+    RUNNER_STYLE: (runner_sky, retro_runner),
 }
 
 
@@ -353,7 +408,8 @@ def seasonal(tile, window, settings, context):
     time = context.elapsed * settings["speed"] / 100 if settings["animate"] else 0
     scene = artwork(style).copy()
     SCENES[style][1](ImageDraw.Draw(scene), time)
-    scene = scene.point(SCENE_CONTRAST)
+    if style not in IMAGE_SCENES:
+        scene = scene.point(SCENE_CONTRAST)
     side = min(tile.size)
     if side != SIZE:
         scene = scene.resize((side, side), Image.Resampling.NEAREST)

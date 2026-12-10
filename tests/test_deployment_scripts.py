@@ -68,6 +68,9 @@ class DeploymentScriptsTest(unittest.TestCase):
         source.mkdir(parents=True)
         (source / "new.py").write_text("value = 1\n", encoding="utf-8")
         (source / "ignored.txt").write_text("not Python", encoding="utf-8")
+        artwork = source / "artwork"
+        artwork.mkdir()
+        (artwork / "santa-sleigh.png").write_bytes(b"bundled scene image")
         cache = source / "__pycache__"
         cache.mkdir()
         (cache / "cached.py").write_text("not source", encoding="utf-8")
@@ -98,6 +101,8 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertEqual((self.remote / copied["windows"][1]["settings"]["font"]).read_bytes(),
                          b"font bytes")
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
+        self.assertEqual((self.remote / "src/led_matrix/artwork/santa-sleigh.png").read_bytes(),
+                         b"bundled scene image")
         self.assertFalse((self.remote / "src/led_matrix/ignored.txt").exists())
         self.assertFalse((self.remote / "src/led_matrix/__pycache__").exists())
 
@@ -108,6 +113,19 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Referenced content file not found", result.stderr)
         self.assertFalse((self.remote / "layout.json").exists())
+
+    def test_copy_only_deploys_the_active_layout_set(self):
+        layout = self.prepare_copy()
+        layout.update(active_set="Daily", sets={"Holiday": {"windows": [
+            {"module": "photo", "content": "missing-holiday-photo.png", "visible": True},
+        ]}})
+        local_path = self.local / "layout.json"
+        local_path.write_text(json.dumps(layout), encoding="utf-8")
+        result = self.run_script("copy_to_ledi.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        copied = json.loads((self.remote / "layout.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(copied), {"windows"})
+        self.assertEqual(json.loads(local_path.read_text(encoding="utf-8")), layout)
 
     def test_reset_requires_confirmation_and_preserves_untracked_files(self):
         tracked = self.remote / "tracked.txt"

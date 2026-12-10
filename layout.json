@@ -35,14 +35,14 @@
       "id": "time",
       "module": "clock",
       "x": 0,
-      "y": 24,
+      "y": 89,
       "width": 128,
-      "height": 58,
+      "height": 39,
       "visible": true,
       "content": "",
       "settings": {
         "background": "transparent",
-        "style": "Segment",
+        "style": "Flip",
         "blink_separators": "on"
       }
     },
@@ -68,7 +68,7 @@
       "y": 91,
       "width": 54,
       "height": 17,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {
         "background": "#00000000",
@@ -83,7 +83,7 @@
       "y": 107,
       "width": 116,
       "height": 20,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {
         "day": "today",
@@ -129,7 +129,7 @@
       "y": 0,
       "width": 79,
       "height": 24,
-      "visible": true,
+      "visible": false,
       "content": "",
       "settings": {
         "antialias": "Smooth",
@@ -170,6 +170,212 @@
         "rotation": "270",
         "downscale_filter": "NEAREST"
       }
+    },
+    {
+      "id": "saisonmotive",
+      "module": "seasonal",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 90,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "style": "Weihnachtszimmer",
+        "speed": 110
+      }
     }
-  ]
+  ],
+  "active_set": "Weihnachten",
+  "sets": {
+    "Default": {
+      "windows": [
+        {
+          "id": "life",
+          "module": "life",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "step_ms": 40,
+            "glow_ms": 100,
+            "seed_interval": 1,
+            "cell_size": 1,
+            "trail_color": "#00d95bff",
+            "color": "#6cec00ff"
+          }
+        },
+        {
+          "id": "picture",
+          "module": "photo",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 76,
+          "visible": false,
+          "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
+          "settings": {
+            "mode": "fill"
+          }
+        },
+        {
+          "id": "time",
+          "module": "clock",
+          "x": 0,
+          "y": 24,
+          "width": 128,
+          "height": 58,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "transparent",
+            "style": "Segment",
+            "blink_separators": "on"
+          }
+        },
+        {
+          "id": "calendar",
+          "module": "date",
+          "x": 21,
+          "y": 77,
+          "width": 87,
+          "height": 13,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 8,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "weather",
+          "module": "weather",
+          "x": 41,
+          "y": 91,
+          "width": 54,
+          "height": 17,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 8,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "forecast",
+          "module": "forecast",
+          "x": 6,
+          "y": 107,
+          "width": 116,
+          "height": 20,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "day": "today",
+            "antialias": "Smooth",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "background": "#000000",
+            "opacity": 100
+          }
+        },
+        {
+          "id": "analog",
+          "module": "analog",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Amber",
+            "background": "transparent",
+            "face_color": "#100d0bff"
+          }
+        },
+        {
+          "id": "news",
+          "module": "ticker",
+          "x": 0,
+          "y": 83,
+          "width": 128,
+          "height": 16,
+          "visible": false,
+          "content": "Test Hallo",
+          "settings": {
+            "background": "transparent"
+          }
+        },
+        {
+          "id": "eyes",
+          "module": "eyes",
+          "x": 25,
+          "y": 0,
+          "width": 79,
+          "height": 24,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "antialias": "Smooth",
+            "style": "Schneckenaugen",
+            "movement": true,
+            "background": "#00000000",
+            "eye_height": 91,
+            "count": "2"
+          }
+        },
+        {
+          "id": "tesseract",
+          "module": "tesseract",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000"
+          }
+        },
+        {
+          "id": "display",
+          "module": "display",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "pattern": "layout",
+            "mode": "solar",
+            "brightness": 66,
+            "minimum": 46,
+            "rotation": "270",
+            "downscale_filter": "NEAREST"
+          }
+        },
+        {
+          "id": "saisonmotive",
+          "module": "seasonal",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Retro Runner",
+            "speed": 110
+          }
+        }
+      ]
+    }
+  }
 }

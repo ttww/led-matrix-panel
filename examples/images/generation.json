@@ -1,0 +1,13 @@
+{
+  "tool": "Built-in image_gen",
+  "assets": [
+    {
+      "path": "examples/images/santa-sleigh.png",
+      "prompt": "Use case: illustration-story. Asset type: square image content for a 128 × 128 RGB LED matrix photo layer, also shown as an example in a technical project README. Primary request: Santa Claus riding a red Christmas sleigh carrying a sack of presents, drawn by two reindeer across a snowy landscape. Santa clearly recognizable in red coat and hat with a white beard, seated in the sleigh. Style: restrained, carefully composed pixel art with large readable shapes and a limited natural palette; visually legible when reduced to 128x128. Square composition, complete sleigh and reindeer visible in profile, dark blue winter evening with snow and a few distant fir trees. Clear silhouettes, tasteful Christmas scene, no slapstick or caricature, no advertising. No typography, no text, no frame, no device mockup, no watermark. Output only the artwork filling the square."
+    },
+    {
+      "path": "examples/images/christmas-room.png",
+      "prompt": "Use case: illustration-story. Asset type: square image content for a 128 × 128 RGB LED matrix photo layer, also shown as an example in a technical project README. Primary request: a quiet living room with a Christmas tree as the main subject. A clearly readable green fir tree with a few red and gold baubles and warm small lights, standing on a wooden floor; simple armchair and a window showing snowy night outside establish the room. Style: restrained pixel art, large readable shapes and limited natural palette, carefully composed and legible when reduced to 128x128. Match the visual approach of a clean winter pixel-art illustration. Warm interior light contrasting with dark blue window. Square composition. No people, no characters, no Santa, no advertising, no typography, no text, no frame, no device mockup, no watermark. Output only the artwork filling the square."
+    }
+  ]
+}

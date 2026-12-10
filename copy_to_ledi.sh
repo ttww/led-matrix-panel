@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 
 root, stage = map(Path, sys.argv[1:])
-layout = json.loads((root / "layout.json").read_text(encoding="utf-8"))
+data = json.loads((root / "layout.json").read_text(encoding="utf-8"))
+layout = {"windows": data["windows"]}
 assets_dir = stage / ".ledi-assets"
 assets_dir.mkdir()
 count = 0
@@ -51,7 +52,7 @@ printf '%s\n' '[2/5] Checking the remote Git checkout and preparing directories.
 ssh -o BatchMode=yes -o ConnectTimeout=10 "pi@$DEST_HOST" 'git -C "$HOME/led-matrix-panel" rev-parse --is-inside-work-tree >/dev/null && mkdir -p "$HOME/led-matrix-panel/src/led_matrix" "$HOME/led-matrix-panel/.ledi-assets"'
 printf '%s\n' '[3/5] Synchronizing Python source and bundled fonts...'
 rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    --exclude='__pycache__/' --include='*/' --include='*.py' --include='/fonts/***' --exclude='*' \
+    --exclude='__pycache__/' --include='*/' --include='*.py' --include='/fonts/***' --include='/artwork/***' --exclude='*' \
     "$root/src/led_matrix/" "pi@$DEST_HOST:led-matrix-panel/src/led_matrix/"
 printf '%s\n' '[4/5] Synchronizing project configuration and referenced assets...'
 rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \

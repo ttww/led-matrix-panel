@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from led_matrix.layout import Layout, Window
 from led_matrix.modules.life import Life
+from led_matrix.modules.retro_runner import LOOP_SECONDS, RUNNER_STYLE
 from led_matrix.modules.seasonal import SCENES
 from led_matrix.render import render
 
@@ -45,7 +46,7 @@ def figure(entries, filename, columns=3):
 
 
 def seasonal_preview():
-    layouts = [full("seasonal", style=style) for style in SCENES]
+    layouts = [full("seasonal", style=style) for style in SCENES if style != RUNNER_STYLE]
     frames = []
     for step in range(52):
         image = Image.new("RGB", (len(layouts) * 128, 128))
@@ -54,6 +55,14 @@ def seasonal_preview():
         frames.append(image)
     frames[0].save(OUT / "seasonal.gif", save_all=True, append_images=frames[1:],
                    duration=100, loop=0)
+
+
+def runner_preview():
+    layout = full("seasonal", style=RUNNER_STYLE)
+    frames = [frame(layout, step / 20).resize((256, 256), Image.Resampling.NEAREST)
+              for step in range(LOOP_SECONDS * 20)]
+    frames[0].save(OUT / "retro-runner.gif", save_all=True, append_images=frames[1:],
+                   duration=50, loop=0)
 
 
 def main():
@@ -90,6 +99,7 @@ def main():
                 for style in ("Text", "Segment", "Flip")]
     figure(entries, "clock-styles.png")
     seasonal_preview()
+    runner_preview()
 
 
 if __name__ == "__main__":

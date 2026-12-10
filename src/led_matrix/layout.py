@@ -73,11 +73,14 @@ class Layout:
         return cls(windows)
 
     def save(self, path: Path):
-        with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-            name = Path(tmp.name)
-        try:
-            name.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=2) + "\n",
-                            encoding="utf-8")
-            name.replace(path)
-        finally:
-            name.unlink(missing_ok=True)
+        write_layout(path, asdict(self))
+
+
+def write_layout(path, data):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        name = Path(tmp.name)
+    try:
+        name.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        name.replace(path)
+    finally:
+        name.unlink(missing_ok=True)

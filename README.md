@@ -49,12 +49,40 @@ Conway's Game of Life. Layers have configurable position, size, order and colors
 
 ![Animated Christmas, Easter, spring, New Year's Eve and Halloween scenes](previews/readme/seasonal.gif)
 
+Choose **Retro Runner** under **saisonmotive → Style** for a running fox,
+scrolling hills and colorful pipes. **Animation** and **Animation speed**
+control playback.
+
+![Pixel-art fox running through a scrolling landscape with colorful pipes](previews/readme/retro-runner.gif)
+
 Figures show native 128 × 128 simulator frames enlarged using nearest-neighbor
 scaling. Weather values are fixed examples. Regenerate the figures with:
 
 ```sh
 .venv/bin/python scripts/render_readme.py
 ```
+
+## Image layer examples
+
+Two generated illustrations are also available directly under **saisonmotive →
+Style** as **Weihnachtsmannschlitten** and **Weihnachtszimmer**. Enable the
+layer and place it above other visible layers to display the selected scene.
+Restart the editor after updating the application to refresh the style menu.
+Alternatively, select the photo layer and browse to either file. Both images
+are square and can fill the display or a smaller photo region.
+
+| Santa's sleigh | Room with a Christmas tree |
+| --- | --- |
+| ![Santa Claus riding a sleigh pulled by reindeer through the snow](examples/images/santa-sleigh.png) | ![Living room with a decorated Christmas tree and a snowy view through the window](examples/images/christmas-room.png) |
+
+These are source images, not photographs of the panel. The photo layer scales
+them to its configured pixel dimensions.
+
+The seasonal styles add falling snow to the sleigh scene and twinkling tree
+lights and snow outside the window to the room scene. Enable **Animation** in
+the seasonal layer to play these effects; the photo layer displays still images.
+
+![Animated sleigh with snowfall and Christmas room with twinkling lights](previews/readme/christmas-images.gif)
 
 ## Local simulator
 
@@ -75,11 +103,21 @@ these include the dial style, font, antialiasing and colors of individual parts.
   handle to move it, or the bottom-right handle to resize it in matrix pixels.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Select the photo layer and browse for an image to replace the demo landscape.
-- **Save layout** writes `layout.json`. **Reload layout** discards current edits
-  and restores the saved version. Closing the window discards unsaved edits.
+- **Save layout** saves the active set. **Reload layout** discards current edits
+  and restores the file. Closing the window discards unsaved edits.
+
+Use the **Layout set** menu above the preview to switch between named layouts.
+An existing layout opens as **Default**. **New copy…** saves the current
+composition under a new name, and **Rename…** renames the selected set. Each
+set has its own layer visibility, positions, sizes, order and module settings,
+including the Display settings. When switching away from unsaved changes,
+choose whether to save them, discard them or cancel the switch. The selected
+set is restored at startup and published automatically when Live sync is connected.
 
 Use `--layout PATH` to choose another layout. A missing file starts the demo.
-Window order in the JSON array is back to front. Add another window by copying
+The top-level `windows` array holds the active layout. When saved from the
+editor, `active_set` names it and `sets` stores the other layouts by name.
+Window order in each array is back to front. Add another window by copying
 an entry and assigning a unique ID. Each entry has a module (`clock`, `date`, `weather`, `photo`,
 or `ticker`), integer pixel bounds, and a visibility flag. The ticker's
 `content` is its message. Photo paths are relative to the layout file, so
@@ -130,7 +168,9 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   speed, line width and the colors and opacity of both cubes, their connecting
   edges and the background. Smooth edges use the Display overrender resolution.
 - Enable **saisonmotive** and choose **Style** to switch between Christmas, Easter,
-  spring, New Year's Eve and Halloween. **Animation** freezes the scene when
+  spring, New Year's Eve, Halloween, **Weihnachtsmannschlitten** and
+  **Weihnachtszimmer**. The sleigh scene has falling snow; the room has
+  twinkling tree lights and snow outside the window. **Animation** freezes the scene when
   unchecked. **Animation speed** controls the motion relative to normal speed.
   The artwork is drawn at 128 × 128, scales to fit smaller windows and uses
   the layer background around the square scene.
@@ -231,7 +271,8 @@ autoconnect.
   Open `http://<receiver-host>:8765/` for the direct preview.
 
 The editor samples edits about ten times per second, retries failed transfers
-and periodically resends the current layout. Use one editor per receiver.
+and periodically resends the active layout. Live sync and `copy_to_ledi.sh`
+send the active set's layout and its referenced assets. Use one editor per receiver.
 The receiver writes a separate `.receiver/layout.json` after two seconds of
 inactivity, and reopens it at startup. Use `--receiver-dir` to change that
 directory. If no receiver layout exists, matrix mode starts with `--layout`

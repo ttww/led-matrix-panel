@@ -4,14 +4,16 @@ import logging
 import os
 import time
 import tkinter as tk
+from copy import deepcopy
 from datetime import datetime
-from tkinter import colorchooser, filedialog, messagebox, ttk
+from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageTk
 
 from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
 from .layout import Layout, SIZE
+from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
 from .registry import MODULES
 from .render import render
@@ -20,8 +22,10 @@ from .settings import settings_for
 from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
 
 class Simulator:
-    def __init__(self, root, layout, path, scale, port=8765):
-        self.root, self.layout, self.path, self.scale = root, layout, path, scale
+    def __init__(self, root, layout_sets, path, scale, port=8765):
+        self.root, self.path, self.scale = root, path, scale
+        self.layout_sets = layout_sets
+        self.layout = deepcopy(layout_sets.layouts[layout_sets.active])
         self.weather = WeatherCache()
         self.forecast = WeatherCache(daily=True)
         self.layer_states = {}
@@ -33,8 +37,17 @@ class Simulator:
         root.title("House display")
         self.canvas = tk.Canvas(root, width=SIZE*scale, height=SIZE*scale,
                                 highlightthickness=0, background="black")
-        self.canvas.grid(row=0, column=0)
+        self.canvas.grid(row=1, column=0)
         self.image_id = self.canvas.create_image(0, 0, anchor="nw")
+        self.set_bar = ttk.Frame(root, padding=(10, 5))
+        self.set_name = tk.StringVar(root)
+        ttk.Label(self.set_bar, text="Layout set").pack(side="left", padx=(0, 6))
+        self.set_box = ttk.Combobox(self.set_bar, textvariable=self.set_name, state="readonly")
+        self.set_box.pack(side="left", fill="x", expand=True)
+        self.set_box.bind("<<ComboboxSelected>>", self.switch_set)
+        ttk.Button(self.set_bar, text="New copy…", command=self.copy_set).pack(side="left", padx=4)
+        ttk.Button(self.set_bar, text="Rename…", command=self.rename_set).pack(side="left")
+        self.refresh_sets()
         self.panel = ttk.Frame(root, padding=10)
         ttk.Label(self.panel, text="Layers • front first").pack()
         self.rows = ttk.Frame(self.panel)
@@ -77,12 +90,13 @@ class Simulator:
         self.sync_status = ttk.Label(connection, text="Disconnected", wraplength=165)
         self.sync_status.pack()
         self.status = ttk.Label(root, text="E   Edit layout")
-        self.status.grid(row=1, column=0, columnspan=3, sticky="w")
+        self.status.grid(row=2, column=0, columnspan=3, sticky="w")
         root.bind("<KeyPress-e>", self.toggle_editor)
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.motion)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.refresh_list()
+        self.saved_layout = deepcopy(self.layout)
         if self.sync_enabled.get():
             self.toggle_sync(persist=False)
         self.tick()
@@ -126,13 +140,15 @@ class Simulator:
         self.edit = not self.edit
         self.drag = None
         if self.edit:
-            self.panel.grid(row=0, column=1, sticky="n")
-            self.properties.grid(row=0, column=2, sticky="new")
+            self.set_bar.grid(row=0, column=0, columnspan=3, sticky="ew")
+            self.panel.grid(row=1, column=1, sticky="n")
+            self.properties.grid(row=1, column=2, sticky="new")
             if self.selected is None:
                 self.select(next((w for w in reversed(self.layout.windows) if w.visible),
                                  self.layout.windows[-1]))
             self.status.configure(text="Drag to move   •   Bottom right: resize   •   E: preview")
         else:
+            self.set_bar.grid_remove()
             self.properties.grid_remove()
             self.panel.grid_remove()
             self.status.configure(text="E   Edit layout")
@@ -325,25 +341,102 @@ class Simulator:
             self.traces.append((var, var.trace_add("write", lambda *_, k=key: preview(k))))
         self.traces.append((content, content.trace_add("write", lambda *_: setattr(w, "content", content.get()))))
 
-    def save(self):
+    def refresh_sets(self):
+        self.set_box.configure(values=sorted(self.layout_sets.layouts, key=str.casefold))
+        self.set_name.set(self.layout_sets.active)
+
+    def set_name_dialog(self, title, initial=""):
+        entered = simpledialog.askstring(title, "Set name", initialvalue=initial, parent=self.root)
+        if entered is None:
+            return None
+        name = entered.strip()
+        if not valid_name(name):
+            messagebox.showerror(title, "Enter a name of 1–64 printable characters.", parent=self.root)
+        elif name == initial:
+            return None
+        elif name in self.layout_sets.layouts:
+            messagebox.showerror(title, "A set with that name already exists.", parent=self.root)
+        else:
+            return name
+        return None
+
+    def layouts_before_switch(self):
+        layouts = self.layout_sets.layouts.copy()
+        if self.layout != self.saved_layout:
+            active = self.layout_sets.active
+            save = messagebox.askyesnocancel(
+                "Unsaved changes", f"Save changes to {active!r} before switching?", parent=self.root)
+            if save is None:
+                return None
+            if save:
+                layouts[active] = deepcopy(self.layout)
+        return layouts
+
+    def store_sets(self, layout_sets):
         try:
-            self.layout.save(self.path)
-            self.status.configure(text=f"Saved {self.path.name}")
+            layout_sets.save(self.path)
         except OSError as exc:
-            messagebox.showerror("Save layout", str(exc))
+            messagebox.showerror("Save layout sets", str(exc), parent=self.root)
+            return False
+        self.layout_sets = layout_sets
+        self.refresh_sets()
+        return True
+
+    def show_active_set(self):
+        previous_id = self.active_id.get()
+        self.drag = None
+        self.selected = None
+        self.layer_states.clear()
+        self.layout = deepcopy(self.layout_sets.layouts[self.layout_sets.active])
+        self.refresh_list()
+        self.saved_layout = deepcopy(self.layout)
+        self.select(next((w for w in self.layout.windows if w.id == previous_id),
+                         self.layout.windows[-1]))
+        self.status.configure(text=f"Loaded set: {self.layout_sets.active}")
+
+    def switch_set(self, event):
+        target = self.set_name.get()
+        self.set_name.set(self.layout_sets.active)
+        if target == self.layout_sets.active:
+            return
+        layouts = self.layouts_before_switch()
+        if layouts is not None and self.store_sets(LayoutSets(target, layouts)):
+            self.show_active_set()
+
+    def copy_set(self):
+        name = self.set_name_dialog("New layout set")
+        if name is None:
+            return
+        layouts = self.layouts_before_switch()
+        if layouts is not None:
+            layouts[name] = deepcopy(self.layout)
+            if self.store_sets(LayoutSets(name, layouts)):
+                self.show_active_set()
+
+    def rename_set(self):
+        active = self.layout_sets.active
+        name = self.set_name_dialog("Rename layout set", active)
+        if name is not None:
+            layouts = self.layout_sets.layouts.copy()
+            layouts[name] = layouts.pop(active)
+            if self.store_sets(LayoutSets(name, layouts)):
+                self.status.configure(text=f"Renamed set: {name}")
+
+    def save(self):
+        active = self.layout_sets.active
+        layouts = {**self.layout_sets.layouts, active: deepcopy(self.layout)}
+        if self.store_sets(LayoutSets(active, layouts)):
+            self.saved_layout = deepcopy(self.layout)
+            self.status.configure(text=f"Saved set: {active}")
 
     def reload(self):
         try:
-            self.layout = Layout.load(self.path, MODULES)
+            self.layout_sets = LayoutSets.load(self.path, MODULES)
         except (ValueError, OSError) as exc:
-            messagebox.showerror("Reload layout", str(exc))
+            messagebox.showerror("Reload layout", str(exc), parent=self.root)
             return
-        previous_id = self.active_id.get()
-        self.drag = None
-        self.refresh_list()
-        self.select(next((w for w in self.layout.windows if w.id == previous_id),
-                         self.layout.windows[-1]))
-        self.status.configure(text=f"Loaded {self.path.name}")
+        self.refresh_sets()
+        self.show_active_set()
 
     def handles(self, w):
         s = self.scale

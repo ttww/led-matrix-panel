@@ -52,10 +52,12 @@ def main():
                   args.parallel, args.hardware_mapping, args.brightness,
                   args.receiver_dir.resolve(), args.port, args.bind, tuning)
             return
-        layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()
         if args.output == "png":
+            layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()
             render(layout, datetime.now().astimezone(), 0, path.parent, fetch, partial(fetch, daily=True)).save(args.png, format="PNG")
             return
+        from .layout_sets import LayoutSets
+        layout_sets = LayoutSets.load(path, MODULES) if path.exists() else LayoutSets.single(Layout.demo())
     except (ValueError, OSError, RuntimeError) as exc:
         parser.exit(1, f"{exc}\n")
 
@@ -68,7 +70,7 @@ def main():
         root = tk.Tk()
     except tk.TclError as exc:
         parser.exit(1, f"Cannot open preview window: {exc}\n")
-    Simulator(root, layout, path, args.scale, args.port)
+    Simulator(root, layout_sets, path, args.scale, args.port)
     root.mainloop()
 
 
