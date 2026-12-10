@@ -133,10 +133,11 @@
       "content": "",
       "settings": {
         "antialias": "Smooth",
-        "style": "Echt",
+        "style": "Katzenaugen",
         "movement": true,
         "background": "#00000000",
-        "eye_height": 91
+        "eye_height": 91,
+        "count": "2"
       }
     },
     {

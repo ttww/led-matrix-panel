@@ -11,6 +11,7 @@ from PIL import Image, ImageTk
 
 from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
+from .eyes import eye_color
 from .layout import Layout, SIZE
 from .settings import CLOCK_PARTS, COLOR_FIELDS, FIELDS, rgba_color, settings_for, supports_alpha
 from .analog_styles import analog_colors
@@ -176,6 +177,8 @@ class Simulator:
                 return analog_colors(values)[key]
             if w.module == "clock" and key == "color":
                 return clock_foreground(values)
+            if w.module == "eyes" and key == "color":
+                return eye_color(values)
             return rgba_color(values[key])
 
         def pick_color(key, var):
@@ -227,6 +230,7 @@ class Simulator:
                 readout = ttk.Label(pane, text=f"{value} {field.unit}", width=10)
                 readout.grid(row=row+1, column=3, sticky="w", padx=4)
                 unit_labels[key] = readout
+                field_widgets[key].append(readout)
             if key == "font":
                 browse = ttk.Button(pane, text="Browse…", command=lambda v=var: browse_font(v))
                 browse.grid(row=row+1, column=1)

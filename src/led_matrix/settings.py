@@ -63,7 +63,10 @@ ANALOG_DIAL = {
     "hub_pin_color": Field("Center pin", "auto"),
 }
 CLOCK_PARTS = {
-    "clock": CLOCK_PALETTES,
+    "clock": {
+        **CLOCK_PALETTES,
+        "Segment": {**CLOCK_PALETTES["Segment"], "dim": Field("DIM", 0, bounds=(0, 100), unit="%")},
+    },
     "analog": {"Ocean": ANALOG_DIAL, "Amber": ANALOG_DIAL},
 }
 ALPHA_MODULES = {*CLOCK_PARTS, "life", "tesseract", "eyes"}
@@ -82,13 +85,13 @@ def rgba_color(value):
 
 FIELDS = {
     "eyes": {
-        "style": Field("Style", "Echt", ("Echt", "Künstlich")),
+        "style": Field("Style", "Echt", ("Echt", "Künstlich", "Katzenaugen", "Roboter", "Lady-Like", "Mordor", "Schneckenaugen")),
         "count": Field("Eye count", "2", ("1", "2")),
         "eye_height": Field("Eye height (0 = automatic)", 0, bounds=(0, 100), unit="%"),
         "blink": Field("Blink", True),
         "movement": Field("Random gaze", True),
         "antialias": ANTIALIAS,
-        "color": Field("Iris / accent", "#59c8b7"),
+        "color": Field("Iris / accent", "auto"),
         "background": BACKGROUND,
     },
     "tesseract": {
@@ -131,7 +134,7 @@ FIELDS = {
     "clock": {"style": Field("Style", "Text", ("Text", "Segment", "Flip")), **CALENDAR,
               "format": Field("Time format", "%H:%M"),
               "blink_separators": Field("Blink separators", "on", ("on", "off")),
-              **CLOCK_PALETTES["Segment"], **CLOCK_PALETTES["Flip"]},
+              **CLOCK_PARTS["clock"]["Segment"], **CLOCK_PARTS["clock"]["Flip"]},
     "date": {**CALENDAR, "format": Field("Date format", "%a, %d. %b")},
     "ticker": {**TEXT, "color": Field("Text color", "#ffce71")},
     "photo": {

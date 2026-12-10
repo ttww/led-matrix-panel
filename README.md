@@ -9,7 +9,7 @@ The default hardware configuration is four 64 × 64 RGB modules arranged in a
 2 × 2 grid. The simulator and hardware output use the same rendering code.
 Local preview and PNG export do not require a Raspberry Pi.
 
-## Example: editor and hardware
+## Live preview: editor and hardware
 
 A layout combining animated eyes, a Segment clock, date, current weather and
 a daily forecast. The editor view shows the active layers and display settings;
@@ -117,6 +117,8 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   configured coordinates. The provider returns dates in the location's time zone.
 - Enable **eyes** for one or two animated eyes. **Echt** draws an iris,
   reflections and eyelids. **Künstlich** draws a glowing robotic lens.
+  **Mordor** draws a fiery iris with a slit pupil and a flickering rim.
+  **Schneckenaugen** puts blinking eyes on flexible stalks.
   **Blink** and **Random gaze** are enabled by default and can be toggled
   independently. Paired eyes follow the same gaze and blink together.
   **Eye height** sets how much of the layer height the eyes occupy. At 0,
@@ -141,7 +143,9 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - **Blink separators** controls the digital clock colons. By default they
   blink once per second. Turn it off for steady separators.
 - Clock color rows have independent **Color** and **Opacity** controls.
-  Segment has an inactive-segment color. Flip has separate colors for the upper
+  Segment has an inactive-segment color and a **DIM** slider. Set DIM to 0%
+  for the configured inactive color or to 100% to hide inactive segments.
+  Flip has separate colors for the upper
   flap, lower flap and seam. Analog styles expose the colors of their dial
   parts and hands. Enter `#RRGGBBAA` for a color with alpha, or `transparent`
   to hide a part. Analog color fields that show `auto` use the style palette.

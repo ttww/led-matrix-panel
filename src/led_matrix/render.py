@@ -139,6 +139,9 @@ def clock(tile, window, now, elapsed, directory, settings):
         return
     height = min(settings["size"] or tile.height, tile.height)
     palette = tuple(rgba_color(settings[key]) for key in CLOCK_PALETTES[style])
+    if style == "Segment":
+        red, green, blue, alpha = palette[0]
+        palette = ((red, green, blue, round(alpha * (100-settings["dim"]) / 100)),)
     face = digital_face(label, style, clock_foreground(settings), (tile.width, height), palette,
                         settings["render_scale"], settings["antialias"] == "Smooth",
                         font_path(settings, directory), settings["resample"], show_separators)
