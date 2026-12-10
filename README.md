@@ -5,11 +5,21 @@ RGB LED matrix. Includes a desktop simulator and layout editor, PNG export,
 and Raspberry Pi output using
 [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix).
 
-![Layer composition, Ocean analog clock and 4D hypercube projection](previews/readme/hero.png)
-
 The default hardware configuration is four 64 × 64 RGB modules arranged in a
 2 × 2 grid. The simulator and hardware output use the same rendering code.
 Local preview and PNG export do not require a Raspberry Pi.
+
+## Example: editor and hardware
+
+A layout combining animated eyes, a Segment clock, date, current weather and
+a daily forecast. The editor view shows the active layers and display settings;
+the photograph shows the layout running on the physical panel.
+
+![Example layout in the editor with eyes, clock, date, weather and forecast](previews/readme/example-editor.jpg)
+
+<p align="center">
+  <img src="previews/readme/example-panel.jpg" alt="Physical RGB LED panel displaying eyes, a Segment clock, date, weather and forecast" width="560">
+</p>
 
 ## Installation
 
@@ -30,6 +40,8 @@ For Raspberry Pi hardware output, also install the [matrix driver](#matrix-drive
 Supported modules include digital and analog clocks, date, current weather,
 forecast, photos, scrolling text, animated eyes, a rotating 4D hypercube and
 Conway's Game of Life. Layers have configurable position, size, order and colors.
+
+![Layer composition, Ocean analog clock and 4D hypercube projection](previews/readme/hero.png)
 
 ![Analog styles: Classic, Ocean and Amber. Digital styles: Text, Segment and Flip.](previews/readme/clock-styles.png)
 
