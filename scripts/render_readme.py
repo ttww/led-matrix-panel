@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from led_matrix.layout import Layout, Window
 from led_matrix.modules.life import Life
+from led_matrix.modules.mandelbrot import CYCLE_FRAMES, FPS
 from led_matrix.modules.retro_runner import LOOP_SECONDS, RUNNER_STYLE
 from led_matrix.modules.seasonal import SCENES
 from led_matrix.registry import MODULES
@@ -77,6 +78,29 @@ def weather_preview():
     image.save(OUT / "weather-dashboard.png")
 
 
+def art_preview():
+    examples = (
+        ("Rose Arch", "Waterhouse / Rose Arch"),
+        ("Indigo Wave", "Japan / Indigo Wave"),
+        ("Deco Skyline", "Art Deco / Deco Skyline"),
+        ("Cubist Still Life", "Cubism / Still Life"),
+        ("Orthanc", "Fantasy / Orthanc"),
+        ("Ringed Planet", "Space / Ringed Planet"),
+    )
+    figure([(frame(full("art", image=title)), label) for title, label in examples],
+           "art-styles.png")
+
+
+def mandelbrot_preview():
+    layout = full("mandelbrot")
+    duration = CYCLE_FRAMES / FPS
+    figure([
+        (frame(layout, 0), "Full set"),
+        (frame(layout, duration * 1.5), "Branching filaments"),
+        (frame(layout, duration * 3.375), "Double spiral"),
+    ], "mandelbrot-tour.png")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     dashboard = Layout([
@@ -113,6 +137,8 @@ def main():
     seasonal_preview()
     runner_preview()
     weather_preview()
+    art_preview()
+    mandelbrot_preview()
 
 
 if __name__ == "__main__":

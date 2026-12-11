@@ -55,6 +55,22 @@ order and colors.
 
 ![Analog styles: Classic, Ocean and Amber. Digital styles: Text, Segment and Flip.](previews/readme/clock-styles.png)
 
+### Art gallery
+
+The **Art** layer can show a single artwork or cycle through its collections.
+Choose a title under **Image**, or select **Slideshow** and pick a **Style**.
+
+![Six Art layer examples: a Waterhouse-inspired portrait, an ukiyo-e wave, an Art Deco skyline, a Cubist still life, the fantasy tower Orthanc, and a ringed planet](previews/readme/art-styles.png)
+
+### Mandelbrot zoom
+
+The **Mandelbrot** layer zooms into four regions in turn. These frames show the
+overview, branching filaments, and a double spiral from the same animation.
+
+![Mandelbrot overview, branching filaments at 8,192×, and a close-up of a double spiral](previews/readme/mandelbrot-tour.png)
+
+### Animated scenes and weather
+
 ![Conway's Game of Life, artificial eyes and natural eyes](previews/readme/possibilities.png)
 
 ![Animated Christmas, Easter, spring, New Year's Eve and Halloween scenes](previews/readme/seasonal.gif)
