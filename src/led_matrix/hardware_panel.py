@@ -3,9 +3,11 @@
 import json
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
+from time import monotonic
 from tkinter import ttk
 
-from .hardware_control import DEFAULT_PORT, hardware_target, http_request, write_profile
+from .hardware_control import DEFAULT_PORT, hardware_target, http_request, receiver_request, write_profile
+from .inputs import BUTTONS, FEEDBACK_SECONDS, GPIO_INPUTS, validate_inputs
 from .matrix_service import BASE_OPTIONS, BOOLEAN_OPTIONS, DEFAULT_OPTIONS, NUMBER_OPTIONS
 
 
@@ -27,6 +29,23 @@ FIELDS = (
     ("scan_mode", "Scan mode", "--scan-mode", "0 for progressive, 1 for interlaced."),
     ("disable_hardware_pulsing", "Disable hardware pulsing", "--no-hardware-pulse", "Use software-timed pulses."),
 )
+
+HEADER_PINS = (27, 28, 3, 5, 7, 29, 31, 26, 24, 21, 19, 23, 32, 33,
+               8, 10, 36, 11, 12, 35, 38, 40, 15, 16, 18, 22, 37, 13)
+INPUT_LABELS = {**BUTTONS, "motion": "Motion (active high)", "veml7700_bus": "VEML7700"}
+EXAMPLE_INPUTS = {"previous": 16, "next": 21, "power": 26, "motion": 14, "veml7700_bus": 1}
+
+
+def input_pin_text(name, value):
+    if value is None:
+        return "Disabled"
+    if type(value) is not int or value < 0:
+        return "—"
+    if name == "veml7700_bus":
+        if value == 1:
+            return "I²C 1 · SDA BCM 2 (pin 3) · SCL BCM 3 (pin 5)"
+        return f"I²C bus {value}"
+    return f"BCM {value} (pin {HEADER_PINS[value]})" if value < len(HEADER_PINS) else "—"
 
 
 def load_panel_preferences(path, port=DEFAULT_PORT):
@@ -83,6 +102,96 @@ def tooltip(widget, text):
     widget.bind("<Enter>", schedule, add="+")
     widget.bind("<Leave>", hide, add="+")
     widget.bind("<Destroy>", hide, add="+")
+
+
+class InputPanel(ttk.Frame):
+    def __init__(self, parent, address):
+        super().__init__(parent)
+        self.address = address
+        self.pool = ThreadPoolExecutor(max_workers=1)
+        self.target = ""
+        self.reading = self.sending = None
+        self.next_read = 0
+        self.online = False
+        self.snapshot = None
+        self.feedback = None
+        self.buttons = []
+        actions = ttk.Frame(self)
+        actions.pack(anchor="w")
+        for action, label in BUTTONS.items():
+            button = ttk.Button(actions, text=label, command=lambda key=action: self.send(key))
+            button.pack(side="left", padx=(0, 4))
+            self.buttons.append(button)
+        self.state = ttk.Label(self, text="Display controls need a receiver.", wraplength=350)
+        self.state.pack(anchor="w", pady=(3, 0))
+        self.events = ttk.Label(self, wraplength=350)
+        self.events.pack(anchor="w")
+        self.poll()
+
+    def send(self, action):
+        if self.online and self.sending is None and self.target == self.address():
+            self.sending = self.target, self.pool.submit(
+                receiver_request, self.target, "POST", f"/inputs/{action}", timeout=2)
+            for button in self.buttons:
+                button.configure(state="disabled")
+
+    def show_status(self, target, state):
+        motion = {True: "Detected", False: "Clear", None: "—"}[state["motion"]]
+        lux = "—" if state["lux"] is None else f'{state["lux"]:g} lx'
+        power = "On" if state["power"] else "Off"
+        events = state["events"]
+        lines = [f'{event["source"].upper()} · {BUTTONS[event["button"]]} · {event["message"]}'
+                 for event in events[-3:]]
+        self.state.configure(text=f'{target} · {state["scene"]} · {power}\nMotion {motion} · Lux {lux}')
+        self.events.configure(text="\n".join(reversed(lines)))
+        previous = self.snapshot
+        if previous is None or previous["session"] != state["session"]:
+            self.feedback = None
+        elif events and (not previous["events"] or events[-1]["id"] > previous["events"][-1]["id"]):
+            self.feedback = events[-1]["message"], monotonic() + FEEDBACK_SECONDS
+        self.snapshot = state
+        self.online = True
+
+    def poll(self):
+        target = self.address()
+        if target != self.target:
+            self.target = target
+            self.next_read = 0
+            self.online = False
+            self.snapshot = self.feedback = None
+            self.state.configure(text=f"Connecting to {target}…" if target else "Display controls need a receiver.")
+            self.events.configure(text="")
+        if self.reading is not None and self.reading[1].done():
+            host, future = self.reading
+            self.reading = None
+            if host == target:
+                try:
+                    self.show_status(target, future.result())
+                except (OSError, ValueError, RuntimeError, TypeError, KeyError) as exc:
+                    self.state.configure(text=f"Inputs unavailable · {exc}")
+                    self.events.configure(text="")
+                    self.online = False
+                    self.snapshot = self.feedback = None
+        if self.sending is not None and self.sending[1].done():
+            host, future = self.sending
+            self.sending = None
+            if host == target:
+                self.next_read = 0
+                try:
+                    future.result()
+                except (OSError, ValueError, RuntimeError) as exc:
+                    self.events.configure(text=f"Button request failed · {exc}")
+                    self.next_read = monotonic() + 2
+        if target and self.reading is None and monotonic() >= self.next_read:
+            self.reading = target, self.pool.submit(receiver_request, target, "GET", "/inputs", timeout=2)
+            self.next_read = monotonic() + (0.45 if self.online else 1.5)
+        for button in self.buttons:
+            button.configure(state="normal" if self.online and self.sending is None else "disabled")
+        self.poll_id = self.after(80, self.poll)
+
+    def close(self):
+        self.after_cancel(self.poll_id)
+        self.pool.shutdown(wait=False, cancel_futures=True)
 
 
 class HardwarePanel(tk.Toplevel):
@@ -149,6 +258,35 @@ class HardwarePanel(tk.Toplevel):
         self.apply_button.grid(row=last, column=0, columnspan=4, sticky="e", pady=(8, 2))
         ttk.Label(body, textvariable=self.status, wraplength=420).grid(
             row=last+1, column=0, columnspan=4, sticky="w")
+        pinout = ttk.LabelFrame(body, text="Raspberry Pi input wiring", padding=8)
+        pinout.grid(row=last+2, column=0, columnspan=4, sticky="ew", pady=(8, 0))
+        self.pin_vars = {}
+        self.pin_entries = {}
+        self.pin_values = {}
+        for column, heading in enumerate(("Input", "BCM GPIO", "Wiring", "Example")):
+            ttk.Label(pinout, text=heading).grid(row=0, column=column, sticky="w", padx=(0, 9))
+        for row, (name, label) in enumerate(INPUT_LABELS.items(), start=1):
+            ttk.Label(pinout, text=label).grid(row=row, column=0, sticky="w", padx=(0, 9))
+            if name in GPIO_INPUTS:
+                variable = tk.StringVar(self)
+                entry = ttk.Entry(pinout, textvariable=variable, width=8)
+                entry.grid(row=row, column=1, sticky="w", padx=(0, 9))
+                self.pin_vars[name], self.pin_entries[name] = variable, entry
+                variable.trace_add("write", self.refresh_buttons)
+            value = ttk.Label(pinout, wraplength=160)
+            value.grid(row=row, column=2, sticky="w", padx=(0, 9))
+            self.pin_values[name] = value
+            ttk.Label(pinout, text=input_pin_text(name, EXAMPLE_INPUTS[name]), wraplength=215).grid(
+                row=row, column=3, sticky="w")
+        ttk.Label(pinout, wraplength=530, text=(
+            "Example for regular mapping, two parallel outputs and UART disabled on BCM 14. "
+            "Buttons close to GND. Use 3.3 V signals and a common GND."
+        )).grid(row=len(INPUT_LABELS)+1, column=0, columnspan=4, sticky="w", pady=(5, 0))
+        ttk.Label(pinout, wraplength=530, text=(
+            "Leave a GPIO field blank to disable it. Set the I²C bus in .hardware-inputs.json on the Pi."
+        )).grid(row=len(INPUT_LABELS)+2, column=0, columnspan=4, sticky="w")
+        self.save_pins = ttk.Button(pinout, text="Save GPIO pins", command=lambda: self.request("apply_inputs"))
+        self.save_pins.grid(row=len(INPUT_LABELS)+3, column=0, columnspan=4, sticky="e", pady=(5, 0))
         self.restore_target()
         self.host.trace_add("write", self.refresh_buttons)
         self.refresh_buttons()
@@ -165,6 +303,20 @@ class HardwarePanel(tk.Toplevel):
         can_apply = not self.busy and self.loaded_host is not None and host == self.loaded_host
         self.apply_button.configure(state="normal" if can_apply else "disabled")
         self.host_entry.configure(state="disabled" if self.busy else "normal")
+        inputs = self.profile_state.get("inputs") if host and host == self.loaded_host else None
+        can_edit_pins = can_apply and self.profile_state.get("editable_gpio") is True
+        self.save_pins.configure(state="normal" if can_edit_pins and self.pin_draft() else "disabled")
+        for name, value in self.pin_values.items():
+            text = input_pin_text(name, inputs.get(name)) if isinstance(inputs, dict) else "—"
+            if name in self.pin_entries:
+                self.pin_entries[name].configure(state="normal" if can_edit_pins else "disabled")
+                if isinstance(inputs, dict):
+                    pin = self.pin_vars[name].get().strip()
+                    try:
+                        text = input_pin_text(name, int(pin) if pin else None)
+                    except ValueError:
+                        text = "—"
+            value.configure(text=text)
         for key, button in self.reset_buttons.items():
             can_edit = not self.busy and bool(host) and host == self.display_host
             self.controls[key].configure(state="normal" if can_edit else "disabled")
@@ -213,7 +365,7 @@ class HardwarePanel(tk.Toplevel):
                 draft[key] = variable.get() if override else None
         return draft
 
-    def show_profile(self, state, draft):
+    def show_profile(self, state, draft, pin_draft=None):
         self.profile_state = state
         self.overrides = set(state["overrides"])
         for key, variable in self.values.items():
@@ -227,6 +379,15 @@ class HardwarePanel(tk.Toplevel):
                     self.overrides.add(key)
                     value = pending
             variable.set(value)
+        pins = state.get("inputs", {})
+        for name, variable in self.pin_vars.items():
+            saved = str(pins[name]) if name in pins else ""
+            variable.set((pin_draft or {}).get(name, saved))
+
+    def pin_draft(self):
+        pins = self.profile_state.get("inputs", {})
+        return {name: variable.get().strip() for name, variable in self.pin_vars.items()
+                if variable.get().strip() != (str(pins[name]) if name in pins else "")}
 
     def restore_target(self):
         cached = self.preferences["targets"].get(self.display_host)
@@ -236,13 +397,16 @@ class HardwarePanel(tk.Toplevel):
                                                  for key in ("profile", "cli", "defaults", "overrides")):
             state = {"profile": DEFAULT_OPTIONS, "defaults": DEFAULT_OPTIONS, "cli": {}, "overrides": {}}
         draft = cached.get("draft")
-        self.show_profile(state, draft if isinstance(draft, dict) else {})
+        pin_draft = cached.get("pin_draft")
+        self.show_profile(state, draft if isinstance(draft, dict) else {},
+                          pin_draft if isinstance(pin_draft, dict) else {})
 
     def remember(self):
         if self.display_host:
             self.preferences["targets"][self.display_host] = {
                 "state": self.profile_state,
                 "draft": self.draft(),
+                "pin_draft": self.pin_draft(),
             }
         self.preferences["host"] = self.host.get().strip()
         try:
@@ -275,7 +439,7 @@ class HardwarePanel(tk.Toplevel):
         except ValueError as exc:
             self.status.set(str(exc))
             return
-        if not host or self.busy or (action == "apply" and host != self.loaded_host):
+        if not host or self.busy or (action != "read" and host != self.loaded_host):
             return
         if host != self.display_host:
             self.remember()
@@ -287,12 +451,23 @@ class HardwarePanel(tk.Toplevel):
         try:
             if action == "apply":
                 message["profile"] = self.options()
+            elif action == "apply_inputs":
+                pins = {}
+                for name, variable in self.pin_vars.items():
+                    value = variable.get().strip()
+                    if value:
+                        try:
+                            pins[name] = int(value)
+                        except ValueError as exc:
+                            raise ValueError(f"{INPUT_LABELS[name]} requires a BCM GPIO number") from exc
+                message["profile"] = validate_inputs(pins)
         except ValueError as exc:
             self.status.set(str(exc))
             return
         self.busy = True
         self.refresh_buttons()
-        self.status.set("Loading hardware profile…" if action == "read" else "Applying hardware profile…")
+        self.status.set({"read": "Loading hardware profile…", "apply": "Applying hardware profile…",
+                         "apply_inputs": "Applying GPIO pins…"}[action])
         future = self.pool.submit(http_request, host, message)
         self.poll_id = self.after(80, self.finish, future, host, action)
 
@@ -310,11 +485,15 @@ class HardwarePanel(tk.Toplevel):
                 self.status.set(f"{exc} · Local settings kept.")
         else:
             self.loaded_host = host
-            pending = self.draft() if action == "read" else {}
-            self.show_profile(state, pending)
+            pending = self.draft() if action != "apply" else {}
+            pins = self.pin_draft() if action != "apply_inputs" else {}
+            self.show_profile(state, pending, pins)
             if self.remember():
-                status = f"Profile {'saved' if action == 'apply' else 'loaded'} on {host}."
-                self.status.set(status + (" Local changes restored." if self.draft() else ""))
+                status = {"read": "Profile loaded", "apply": "Profile saved", "apply_inputs": "GPIO pins saved"}
+                hint = " Update the Pi application to edit GPIO pins." if (
+                    action == "read" and not state.get("editable_gpio")) else ""
+                self.status.set(f"{status[action]} on {host}." + hint
+                                + (" Local changes kept." if self.draft() or self.pin_draft() else ""))
         self.busy = False
         self.refresh_buttons()
 

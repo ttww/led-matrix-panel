@@ -32,39 +32,6 @@
       }
     },
     {
-      "id": "eyes",
-      "module": "eyes",
-      "x": 23,
-      "y": 0,
-      "width": 87,
-      "height": 48,
-      "visible": false,
-      "content": "",
-      "settings": {
-        "antialias": "Smooth",
-        "style": "Schneckenaugen",
-        "movement": true,
-        "background": "#00000000",
-        "eye_height": 91,
-        "count": "2"
-      }
-    },
-    {
-      "id": "time",
-      "module": "clock",
-      "x": 0,
-      "y": 24,
-      "width": 128,
-      "height": 58,
-      "visible": false,
-      "content": "",
-      "settings": {
-        "background": "transparent",
-        "style": "Segment",
-        "blink_separators": "on"
-      }
-    },
-    {
       "id": "calendar",
       "module": "date",
       "x": 21,
@@ -77,23 +44,6 @@
         "background": "#00000000",
         "size": 0,
         "font_preset": "Press Start 2P"
-      }
-    },
-    {
-      "id": "weather",
-      "module": "weather",
-      "x": 36,
-      "y": 84,
-      "width": 79,
-      "height": 28,
-      "visible": false,
-      "content": "",
-      "settings": {
-        "background": "#00000000",
-        "size": 8,
-        "font_preset": "Press Start 2P",
-        "style": "Dashboard",
-        "divider_color": "#ff2600"
       }
     },
     {
@@ -157,6 +107,54 @@
       }
     },
     {
+      "id": "Art",
+      "module": "art",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "interval": 8,
+        "style": "All"
+      }
+    },
+    {
+      "id": "eyes",
+      "module": "eyes",
+      "x": 30,
+      "y": 15,
+      "width": 87,
+      "height": 48,
+      "visible": false,
+      "content": "",
+      "settings": {
+        "antialias": "Smooth",
+        "style": "Mordor",
+        "movement": true,
+        "background": "#00000000",
+        "eye_height": 91,
+        "count": "1"
+      }
+    },
+    {
+      "id": "time",
+      "module": "clock",
+      "x": 24,
+      "y": 95,
+      "width": 83,
+      "height": 33,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "background": "#00000085",
+        "style": "Segment",
+        "blink_separators": "on",
+        "font_preset": "Press Start 2P"
+      }
+    },
+    {
       "id": "tesseract",
       "module": "tesseract",
       "x": 0,
@@ -167,19 +165,6 @@
       "content": "",
       "settings": {
         "background": "#00000000"
-      }
-    },
-    {
-      "id": "Art",
-      "module": "art",
-      "x": 0,
-      "y": 0,
-      "width": 128,
-      "height": 128,
-      "visible": true,
-      "content": "",
-      "settings": {
-        "interval": 15
       }
     },
     {
@@ -194,16 +179,33 @@
       "settings": {
         "pattern": "layout",
         "mode": "solar",
-        "brightness": 51,
-        "minimum": 46,
+        "brightness": 76,
+        "minimum": 47,
         "rotation": "270",
         "downscale_filter": "NEAREST",
         "contrast": 137,
-        "saturation": 98
+        "saturation": 135
+      }
+    },
+    {
+      "id": "weather",
+      "module": "weather",
+      "x": 23,
+      "y": 54,
+      "width": 79,
+      "height": 28,
+      "visible": false,
+      "content": "",
+      "settings": {
+        "background": "#0000009e",
+        "size": 8,
+        "font_preset": "Press Start 2P",
+        "style": "Dashboard",
+        "divider_color": "#ff2600"
       }
     }
   ],
-  "active_set": "Art",
+  "active_set": "Test",
   "sets": {
     "Weihnachten": {
       "windows": [
@@ -391,6 +393,208 @@
             "style": "Weihnachtszimmer",
             "speed": 110
           }
+        }
+      ]
+    },
+    "Default": {
+      "windows": [
+        {
+          "id": "life",
+          "module": "life",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "step_ms": 40,
+            "glow_ms": 100,
+            "seed_interval": 1,
+            "cell_size": 1,
+            "trail_color": "#00d95bff",
+            "color": "#6cec00ff"
+          }
+        },
+        {
+          "id": "picture",
+          "module": "photo",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 76,
+          "visible": false,
+          "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
+          "settings": {
+            "mode": "fill"
+          }
+        },
+        {
+          "id": "eyes",
+          "module": "eyes",
+          "x": 23,
+          "y": 0,
+          "width": 87,
+          "height": 48,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "antialias": "Smooth",
+            "style": "Schneckenaugen",
+            "movement": true,
+            "background": "#00000000",
+            "eye_height": 91,
+            "count": "2"
+          }
+        },
+        {
+          "id": "time",
+          "module": "clock",
+          "x": 0,
+          "y": 24,
+          "width": 128,
+          "height": 58,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "transparent",
+            "style": "Segment",
+            "blink_separators": "on"
+          }
+        },
+        {
+          "id": "calendar",
+          "module": "date",
+          "x": 24,
+          "y": 76,
+          "width": 92,
+          "height": 17,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 0,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "weather",
+          "module": "weather",
+          "x": 32,
+          "y": 95,
+          "width": 79,
+          "height": 28,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "style": "Dashboard",
+            "divider_color": "#ff2600"
+          }
+        },
+        {
+          "id": "forecast",
+          "module": "forecast",
+          "x": 2,
+          "y": 115,
+          "width": 124,
+          "height": 13,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "day": "tomorrow",
+            "antialias": "Smooth",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "background": "#00000000",
+            "opacity": 100
+          }
+        },
+        {
+          "id": "analog",
+          "module": "analog",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Amber",
+            "background": "transparent",
+            "face_color": "#100d0bff"
+          }
+        },
+        {
+          "id": "news",
+          "module": "ticker",
+          "x": 0,
+          "y": 83,
+          "width": 128,
+          "height": 16,
+          "visible": false,
+          "content": "Test Hallo",
+          "settings": {
+            "background": "transparent"
+          }
+        },
+        {
+          "id": "tesseract",
+          "module": "tesseract",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000"
+          }
+        },
+        {
+          "id": "display",
+          "module": "display",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "pattern": "layout",
+            "mode": "solar",
+            "brightness": 66,
+            "minimum": 46,
+            "rotation": "270",
+            "downscale_filter": "NEAREST"
+          }
+        },
+        {
+          "id": "saisonmotive",
+          "module": "seasonal",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Retro Runner",
+            "speed": 110
+          }
+        },
+        {
+          "id": "Art",
+          "module": "art",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {}
         }
       ]
     },
@@ -585,7 +789,7 @@
         }
       ]
     },
-    "Default": {
+    "Art": {
       "windows": [
         {
           "id": "life",
@@ -625,7 +829,7 @@
           "y": 0,
           "width": 87,
           "height": 48,
-          "visible": true,
+          "visible": false,
           "content": "",
           "settings": {
             "antialias": "Smooth",
@@ -637,28 +841,13 @@
           }
         },
         {
-          "id": "time",
-          "module": "clock",
-          "x": 0,
-          "y": 24,
-          "width": 128,
-          "height": 58,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "background": "transparent",
-            "style": "Segment",
-            "blink_separators": "on"
-          }
-        },
-        {
           "id": "calendar",
           "module": "date",
           "x": 21,
           "y": 76,
           "width": 92,
           "height": 17,
-          "visible": true,
+          "visible": false,
           "content": "",
           "settings": {
             "background": "#00000000",
@@ -673,7 +862,7 @@
           "y": 84,
           "width": 79,
           "height": 28,
-          "visible": true,
+          "visible": false,
           "content": "",
           "settings": {
             "background": "#00000000",
@@ -690,7 +879,7 @@
           "y": 106,
           "width": 126,
           "height": 22,
-          "visible": true,
+          "visible": false,
           "content": "",
           "settings": {
             "day": "tomorrow",
@@ -730,6 +919,240 @@
           }
         },
         {
+          "id": "saisonmotive",
+          "module": "seasonal",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Retro Runner",
+            "speed": 110
+          }
+        },
+        {
+          "id": "tesseract",
+          "module": "tesseract",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000"
+          }
+        },
+        {
+          "id": "Art",
+          "module": "art",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "interval": 15
+          }
+        },
+        {
+          "id": "time",
+          "module": "clock",
+          "x": 52,
+          "y": 118,
+          "width": 41,
+          "height": 10,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#000000a8",
+            "style": "Text",
+            "blink_separators": "on",
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "display",
+          "module": "display",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "pattern": "layout",
+            "mode": "solar",
+            "brightness": 76,
+            "minimum": 47,
+            "rotation": "270",
+            "downscale_filter": "NEAREST",
+            "contrast": 137,
+            "saturation": 98
+          }
+        }
+      ]
+    },
+    "Art All Digital": {
+      "windows": [
+        {
+          "id": "life",
+          "module": "life",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "step_ms": 40,
+            "glow_ms": 100,
+            "seed_interval": 1,
+            "cell_size": 1,
+            "trail_color": "#00d95bff",
+            "color": "#6cec00ff"
+          }
+        },
+        {
+          "id": "picture",
+          "module": "photo",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 76,
+          "visible": false,
+          "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
+          "settings": {
+            "mode": "fill"
+          }
+        },
+        {
+          "id": "calendar",
+          "module": "date",
+          "x": 21,
+          "y": 76,
+          "width": 92,
+          "height": 17,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 0,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "forecast",
+          "module": "forecast",
+          "x": 2,
+          "y": 106,
+          "width": 126,
+          "height": 22,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "day": "tomorrow",
+            "antialias": "Smooth",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "background": "#00000000",
+            "opacity": 100
+          }
+        },
+        {
+          "id": "analog",
+          "module": "analog",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Amber",
+            "background": "transparent",
+            "face_color": "#100d0bff"
+          }
+        },
+        {
+          "id": "news",
+          "module": "ticker",
+          "x": 0,
+          "y": 83,
+          "width": 128,
+          "height": 16,
+          "visible": false,
+          "content": "Test Hallo",
+          "settings": {
+            "background": "transparent"
+          }
+        },
+        {
+          "id": "saisonmotive",
+          "module": "seasonal",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Retro Runner",
+            "speed": 110
+          }
+        },
+        {
+          "id": "Art",
+          "module": "art",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "interval": 8,
+            "style": "All"
+          }
+        },
+        {
+          "id": "eyes",
+          "module": "eyes",
+          "x": 30,
+          "y": 15,
+          "width": 87,
+          "height": 48,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "antialias": "Smooth",
+            "style": "Mordor",
+            "movement": true,
+            "background": "#00000000",
+            "eye_height": 91,
+            "count": "1"
+          }
+        },
+        {
+          "id": "time",
+          "module": "clock",
+          "x": 24,
+          "y": 95,
+          "width": 83,
+          "height": 33,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000085",
+            "style": "Segment",
+            "blink_separators": "on",
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
           "id": "tesseract",
           "module": "tesseract",
           "x": 0,
@@ -754,24 +1177,29 @@
           "settings": {
             "pattern": "layout",
             "mode": "solar",
-            "brightness": 66,
-            "minimum": 46,
+            "brightness": 76,
+            "minimum": 47,
             "rotation": "270",
-            "downscale_filter": "NEAREST"
+            "downscale_filter": "NEAREST",
+            "contrast": 137,
+            "saturation": 135
           }
         },
         {
-          "id": "saisonmotive",
-          "module": "seasonal",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
+          "id": "weather",
+          "module": "weather",
+          "x": 23,
+          "y": 54,
+          "width": 79,
+          "height": 28,
           "visible": false,
           "content": "",
           "settings": {
-            "style": "Retro Runner",
-            "speed": 110
+            "background": "#0000009e",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "style": "Dashboard",
+            "divider_color": "#ff2600"
           }
         }
       ]

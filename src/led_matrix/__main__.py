@@ -35,6 +35,8 @@ def main():
     parser.add_argument("--refresh-limit", type=int, help="Limit the refresh rate in Hz (0 = unlimited)")
     parser.add_argument("--no-hardware-pulse", action="store_true", help="Disable hardware pulsing (needed if the sound module is loaded)")
     parser.add_argument("--hardware-config", type=Path, help="Matrix hardware JSON reloaded on SIGHUP")
+    parser.add_argument("--input-config", type=Path,
+                        help="Raspberry Pi inputs JSON (default: .hardware-inputs.json next to the layout)")
     parser.add_argument("--run-as", help="Non-root account for a privileged matrix launch")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
@@ -62,7 +64,7 @@ def main():
             cli_options = {name: value for name, value in cli_options.items() if value is not None}
             config = args.hardware_config.resolve() if args.hardware_config else None
             serve_matrix(path, args.receiver_dir.resolve(), args.port, args.bind,
-                         cli_options, config, args.run_as)
+                         cli_options, config, args.run_as, args.input_config)
             return
         if args.output == "png":
             layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()

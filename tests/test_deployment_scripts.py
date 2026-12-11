@@ -114,17 +114,20 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertIn("Referenced content file not found", result.stderr)
         self.assertFalse((self.remote / "layout.json").exists())
 
-    def test_copy_only_deploys_the_active_layout_set(self):
+    def test_copy_deploys_all_layout_sets_and_their_assets(self):
         layout = self.prepare_copy()
+        (self.local / "holiday-photo.png").write_bytes(b"holiday photo")
         layout.update(active_set="Daily", sets={"Holiday": {"windows": [
-            {"module": "photo", "content": "missing-holiday-photo.png", "visible": True},
+            {"module": "photo", "content": "holiday-photo.png", "visible": True},
         ]}})
         local_path = self.local / "layout.json"
         local_path.write_text(json.dumps(layout), encoding="utf-8")
         result = self.run_script("copy_to_ledi.sh")
         self.assertEqual(result.returncode, 0, result.stderr)
         copied = json.loads((self.remote / "layout.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(copied), {"windows"})
+        self.assertEqual(copied["active_set"], "Daily")
+        holiday_photo = copied["sets"]["Holiday"]["windows"][0]["content"]
+        self.assertEqual((self.remote / holiday_photo).read_bytes(), b"holiday photo")
         self.assertEqual(json.loads(local_path.read_text(encoding="utf-8")), layout)
 
     def test_reset_requires_confirmation_and_preserves_untracked_files(self):

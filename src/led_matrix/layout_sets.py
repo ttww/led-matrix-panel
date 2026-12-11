@@ -23,7 +23,10 @@ class LayoutSets:
 
     @classmethod
     def load(cls, path, modules):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")), modules)
+
+    @classmethod
+    def from_dict(cls, data, modules):
         layout = Layout.from_dict(data, modules)
         if "active_set" not in data and "sets" not in data:
             return cls.single(layout)
@@ -36,9 +39,12 @@ class LayoutSets:
         layouts[active] = layout
         return cls(active, layouts)
 
-    def save(self, path):
+    def to_dict(self):
         data = asdict(self.layouts[self.active])
         data["active_set"] = self.active
         data["sets"] = {name: asdict(layout) for name, layout in self.layouts.items()
                         if name != self.active}
-        write_layout(path, data)
+        return data
+
+    def save(self, path):
+        write_layout(path, self.to_dict())

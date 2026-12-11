@@ -47,8 +47,9 @@ For Raspberry Pi hardware output, also install the [matrix driver](#matrix-drive
 ## Display examples
 
 Supported modules include digital and analog clocks, date, current weather,
-forecast, photos, scrolling text, animated eyes, a rotating 4D hypercube and
-Conway's Game of Life. Layers have configurable position, size, order and colors.
+forecast, photos, scrolling text, animated eyes, a rotating 4D hypercube,
+Mandelbrot and Conway's Game of Life. Layers have configurable position, size,
+order and colors.
 
 ![Layer composition, Ocean analog clock and 4D hypercube projection](previews/readme/hero.png)
 
@@ -66,7 +67,7 @@ Try the [weather dashboard layout](examples/weather-dashboard.json):
 .venv/bin/python -m led_matrix --layout examples/weather-dashboard.json
 ```
 
-Choose **Retro Runner** under **saisonmotive → Style** for a running fox,
+Choose **Retro Runner** under **Seasonal Scenes → Style** for a running fox,
 scrolling hills and colorful pipes. **Animation** and **Animation speed**
 control playback.
 
@@ -81,7 +82,7 @@ scaling. Weather values are fixed examples. Regenerate the figures with:
 
 ## Image layer examples
 
-Two generated illustrations are also available directly under **saisonmotive →
+Two generated illustrations are also available directly under **Seasonal Scenes →
 Style** as **Weihnachtsmannschlitten** and **Weihnachtszimmer**. Enable the
 layer and place it above other visible layers to display the selected scene.
 Restart the editor after updating the application to refresh the style menu.
@@ -104,9 +105,11 @@ the seasonal layer to play these effects; the photo layer displays still images.
 ## Local simulator
 
 Run `.venv/bin/python -m led_matrix` from the project directory after
-[installation](#installation). Press **E** to enter or leave the layout editor.
+[installation](#installation). Choose **Edit layout** to open the layout editor
+and **Close editor** to return to the preview.
 **Local browser…** opens the current editor frame on a local browser port.
-**Receiver browser…** in the Live Sync panel opens the connected receiver.
+**Receiver browser…** appears below **Local browser…** when the receiver is
+connected and opens its preview.
 See the [three operating modes](docs/operation.md) for diagrams and setup.
 Open [**Hardware…**](#hardware-profiles-and-systemd) beside the layout set
 controls to configure the Pi's matrix driver.
@@ -125,8 +128,11 @@ these include the dial style, font, antialiasing and colors of individual parts.
   handle to move it, or the bottom-right handle to resize it in matrix pixels.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Select the photo layer and browse for an image to replace the demo landscape.
-- Enable **Art** to show the 16 bundled artworks in a loop. Set **Time per
-  image** in the layer properties (10 seconds by default).
+- Enable the **Art** layer to loop through the bundled artwork. Under **Style**,
+  choose **All**, **Art**, **Fantasy**, **Space**, or an individual art style
+  such as **Waterhouse**, **Japan**, or **Cubism**. **Time per image** defaults
+  to 10 seconds. Choose a title under **Image** to keep one picture on screen,
+  or choose **Slideshow** to resume the loop.
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 
@@ -182,7 +188,7 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   temperatures. Both styles have configurable high and low colors. The four-day
   strip also has a divider color for its columns.
   The provider returns dates in the location's time zone.
-- Enable **eyes** for one or two animated eyes. **Echt** draws an iris,
+- Enable **Eyes** for one or two animated eyes. **Echt** draws an iris,
   reflections and eyelids. **Künstlich** draws a glowing robotic lens.
   **Mordor** draws a fiery iris with a slit pupil and a flickering rim.
   **Schneckenaugen** puts blinking eyes on flexible stalks.
@@ -190,18 +196,21 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   independently. Paired eyes follow the same gaze and blink together.
   **Eye height** sets how much of the layer height the eyes occupy. At 0,
   the height is automatic and depends on the number of eyes.
-- Enable **tesseract** for a rotating 4D hypercube projected onto the display.
+- Enable **Tesseract** for a rotating 4D hypercube projected onto the display.
   Its full-screen layer starts disabled. Properties controls the rotation
   speed, line width and the colors and opacity of both cubes, their connecting
   edges and the background. Smooth edges use the Display overrender resolution.
-- Enable **saisonmotive** and choose **Style** to switch between Christmas, Easter,
+- Enable **Mandelbrot** to tour four regions of the fractal at up to 8,192×
+  magnification. **Zoom speed** controls the animation. At 0%, the view stays
+  on the full set.
+- Enable **Seasonal Scenes** and choose **Style** to switch between Christmas, Easter,
   spring, New Year's Eve, Halloween, **Weihnachtsmannschlitten** and
   **Weihnachtszimmer**. The sleigh scene has falling snow; the room has
   twinkling tree lights and snow outside the window. **Animation** freezes the scene when
   unchecked. **Animation speed** controls the motion relative to normal speed.
   The artwork is drawn at 128 × 128, scales to fit smaller windows and uses
   the layer background around the square scene.
-- **life** simulates Conway's Game of Life. Enable the Life layer in the
+- **Game of Life** simulates Conway's cellular automaton. Enable the layer in the
   editor. The default layer fills the display and starts disabled. Dying cells
   fade out over 850 ms. Gliders and other patterns are added every five seconds,
   with immediate seeding when the board is empty. Set the cell size, generation
@@ -209,13 +218,14 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - Numeric properties use sliders with their units shown beside them. Color
   rows that support alpha have an inline opacity slider. Set **Dial face** to
   color the inside of any analog style, independently of the layer background.
-- **clock** offers **Text**, **Segment** and **Flip** styles. When **Font size**
+- **Clock-Digital** offers **Text**, **Segment** and **Flip** styles. When **Font size**
   is set to 0, the display uses the full width of its window. Segment and Flip
   use the available width and limit their height to the window or the selected
   size. Flip uses smooth digit outlines. Numeric formats such as `%H:%M` and
   `%H:%M:%S` support both styles. Other formats use Text.
 - **Blink separators** controls the digital clock colons. By default they
-  blink once per second. Turn it off for steady separators.
+  blink once per second. In Segment style, the dots show the inactive segment
+  color between blinks. Turn blinking off for steady separators.
 - Clock color rows have independent **Color** and **Opacity** controls.
   Segment has an inactive-segment color and a **DIM** slider. Set DIM to 0%
   for the configured inactive color or to 100% to hide inactive segments.
@@ -223,12 +233,12 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   flap, lower flap and seam. Analog styles expose the colors of their dial
   parts and hands. Enter `#RRGGBBAA` for a color with alpha, or `transparent`
   to hide a part. Analog color fields that show `auto` use the style palette.
-- **analog** offers three **Style** options. **Classic** is the original dial
+- **Clock-Analog** offers three **Style** options. **Classic** is the original dial
   and remains the default for existing layouts. **Ocean** uses four large
   numerals and turquoise accents. **Amber** uses twelve numerals with gold
   accents. Each style supports an optional seconds hand. The background setting
   controls the area around the dial for Ocean and Amber.
-- **display** controls the complete output. Its position and bounds are ignored.
+- **Display** controls the complete output. Its position and bounds are ignored.
   Select it in the layer list. Switch Output to **test** for four numbered RGB
   and white quadrants, or select **test white**, **test red**, **test green**,
   or **test blue** for a solid full-screen image. Test patterns bypass layer
@@ -278,8 +288,8 @@ Matrix mode starts the HTTP receiver with the invoking user's privileges and
 initializes GPIO in a separate driver process. The receiver directory and
 its contents must be writable by that account.
 
-Start the desktop simulator with `.venv/bin/python -m led_matrix`, press **E**
-and choose a **Live sync** mode.
+Start the desktop simulator with `.venv/bin/python -m led_matrix`, click
+**Edit layout** and choose a **Live sync** mode.
 Set the receiver HTTP port (default 8765) and check **Connect**. The editor
 immediately publishes its layout. The simulator saves the last mode, host,
 port and **Connect** checkbox in a local `.live-sync.json` beside the layout.
@@ -301,16 +311,21 @@ autoconnect.
   Open `http://<receiver-host>:8765/` for the direct preview.
 
 The editor samples edits about ten times per second, retries failed transfers
-and periodically resends the active layout. Live sync and `copy_to_ledi.sh`
-send the active set's layout and its referenced assets. Use one editor per receiver.
+and periodically resends the scene collection. Live sync and `copy_to_ledi.sh`
+send all named sets and their referenced assets. Use one editor per receiver.
 The receiver writes a separate `.receiver/layout.json` after two seconds of
 inactivity, and reopens it at startup. Use `--receiver-dir` to change that
 directory. If no receiver layout exists, matrix mode starts with `--layout`
 (default `layout.json`) or the demo layout. **Save layout** saves the local file
 separately. Disabling sync leaves the last received state active. Managed assets remain in the receiver
-cache, including files referenced by hidden layers. The lux source stays on
-the receiver at `ambient-lux.txt` inside its directory. Clocks, ticker phase
+cache, including files referenced by hidden layers. Lux comes from the receiver's
+optional VEML7700 or its local `ambient-lux.txt`. Clocks, ticker phase
 and weather updates run independently on each machine.
+
+The controls below the preview can test scene and power buttons and show physical
+presses, motion and light readings. Open **Hardware…** to edit the button and
+motion GPIO assignments and see their physical pin numbers. See the
+[Raspberry Pi input wiring](docs/operation.md#wire-the-optional-raspberry-pi-inputs).
 
 The [HTTP API reference](docs/http-api.md) lists all preview, asset, layout and
 hardware endpoints, with request formats, examples and status codes.
@@ -337,7 +352,7 @@ sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdo
 
 ## Hardware profiles and systemd
 
-In the desktop editor, press **E** and choose **Hardware…** beside the layout
+In the desktop editor, click **Edit layout** and choose **Hardware…** beside the layout
 set controls. The panel loads the last selected Pi automatically. Enter a
 different receiver address such as `ledi.local:8765` and click **Load** to
 connect to it. On reopening, the

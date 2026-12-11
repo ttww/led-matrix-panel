@@ -9,8 +9,14 @@ description = "Layered RGB LED matrix display with a desktop editor and Raspberr
 requires-python = ">=3.9"
 dependencies = ["Pillow>=10.1"]
 
+[project.optional-dependencies]
+pi-inputs = ["gpiozero>=2", "smbus2>=0.4"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-led_matrix = ["fonts/*/*.ttf", "fonts/*/OFL.txt", "artwork/*.png", "artwork/matrix-art/*.png"]
+led_matrix = [
+    "fonts/*/*.ttf", "fonts/*/OFL.txt", "artwork/*.png",
+    "artwork/*/*.png", "artwork/styles/*/*.png",
+]

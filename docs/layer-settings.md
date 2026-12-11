@@ -19,17 +19,27 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 
 ## art
 
-The Art layer loops through 16 bundled images in filename order. It fits each
-image inside the layer bounds without cropping. Enable the layer with
+With **Image** set to **Slideshow**, the Art layer loops through the selected
+collection. Select a bundled image title, such as **Orthanc**, to display it
+at all times, regardless of `style` and `interval`. **All** plays **Art**,
+**Fantasy**, and **Space** in that order. **Art** combines the ten art styles
+and starts with the original 16 images. Individual styles play their original
+images first, followed by new images in filename order. The layer fits each
+image inside its bounds without cropping. Enable it with
 `"module": "art"` and `"visible": true`. The slideshow uses the renderer's
 elapsed time.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
+| `image` | `"Slideshow"` | `"Slideshow"` or a bundled image title from the **Image** menu |
+| `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"` |
 | `background` | `"#000000"` | RGBA color |
 | `interval` | `10` | Integer 1–120 s per image |
 
 ## clock
+
+When Segment separators blink off, their dots use the inactive color and dim
+level of the digit segments.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
@@ -145,6 +155,18 @@ elapsed time.
 | `bridge_color` | `"#ffd387"` | RGBA color |
 | `speed` | `38` | Integer 0–180 °/s |
 | `line_width` | `1` | Integer 1–4 px |
+
+## mandelbrot
+
+The Mandelbrot layer tours four boundary regions at up to 8,192×
+magnification, returning to the full set between stops. At 100% speed each
+zoom takes 20 seconds to complete in both directions. At 0% it shows the full
+set.
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `background` | `"#000000"` | RGBA color used inside the set |
+| `speed` | `100` | Integer 0–200 % |
 
 ## life
 

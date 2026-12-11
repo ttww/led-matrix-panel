@@ -51,7 +51,7 @@ def read_lux(path, second):
     return None
 
 
-def output_frame(frame, now, directory, settings):
+def output_frame(frame, now, directory, settings, ambient_lux=None):
     pattern = settings["pattern"]
     if pattern == "layout":
         if settings["saturation"] != 100:
@@ -74,7 +74,9 @@ def output_frame(frame, now, directory, settings):
     if mode != "manual":
         fraction = sunlight(now, settings["location"])
         if mode == "lux":
-            lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
+            lux = ambient_lux
+            if lux is None:
+                lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
             if lux is not None:
                 fraction = min(1, math.log1p(lux) / math.log1p(settings["full_lux"]))
         floor = min(settings["minimum"], level)

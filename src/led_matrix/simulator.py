@@ -14,7 +14,9 @@ from PIL import Image, ImageTk
 from .sync import SYNC_TARGETS, Publisher, load_preferences, save_preferences
 from .weather import WeatherCache
 from .layout import Layout, SIZE
-from .hardware_panel import HardwarePanel
+from .hardware_control import hardware_target
+from .hardware_panel import HardwarePanel, InputPanel, load_panel_preferences
+from .inputs import draw_feedback
 from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
 from .registry import MODULES
@@ -24,6 +26,30 @@ from .settings import settings_for
 
 from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
 
+
+LAYER_NAMES = {
+    "analog": "Clock-Analog",
+    "art": "Art",
+    "clock": "Clock-Digital",
+    "date": "Date",
+    "display": "Display",
+    "eyes": "Eyes",
+    "forecast": "Forecast",
+    "life": "Game of Life",
+    "mandelbrot": "Mandelbrot",
+    "photo": "Photo",
+    "seasonal": "Seasonal Scenes",
+    "tesseract": "Tesseract",
+    "ticker": "Text Ticker",
+    "weather": "Weather",
+}
+
+
+def layer_name(window):
+    name = LAYER_NAMES[window.module]
+    return name if window.id in (MODULES[window.module].window.id, name) else f"{name} · {window.id}"
+
+
 class Simulator:
     def __init__(self, root, layout_sets, path, scale, port=8765):
         self.root, self.path, self.scale = root, path, scale
@@ -32,12 +58,15 @@ class Simulator:
         self.weather = WeatherCache()
         self.forecast = WeatherCache(daily=True)
         self.layer_states = {}
+        self.preview_scene = layout_sets.active
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.started = time.monotonic()
         self.edit = False
         self.drag = None
         self.selected = None
         self.hardware_panel = None
+        self.hardware_preferences_path = path.with_name(".hardware-ui.json")
+        self.saved_hardware_host = load_panel_preferences(self.hardware_preferences_path, port)["host"]
         self.browser_preview = None
         root.title("House display")
         self.canvas = tk.Canvas(root, width=SIZE*scale, height=SIZE*scale,
@@ -95,15 +124,21 @@ class Simulator:
                         command=self.toggle_sync).pack(pady=4)
         self.sync_status = ttk.Label(connection, text="Disconnected", wraplength=165)
         self.sync_status.pack()
-        self.receiver_browser = ttk.Button(connection, text="Receiver browser…",
-                                           command=self.open_receiver_browser, state="disabled")
-        self.receiver_browser.pack(fill="x", pady=(4, 0))
-        footer = ttk.Frame(root)
+        footer = ttk.Frame(root, padding=(8, 6))
         footer.grid(row=2, column=0, columnspan=3, sticky="ew")
-        self.status = ttk.Label(footer, text="E   Edit layout")
-        self.status.pack(side="left")
-        ttk.Button(footer, text="Local browser…", command=self.open_local_browser).pack(side="right")
-        root.bind("<KeyPress-e>", self.toggle_editor)
+        footer.columnconfigure(0, weight=1)
+        controls = InputPanel(footer, self.display_target)
+        controls.grid(row=0, column=0, sticky="w")
+        self.display_controls = controls
+        preview_actions = ttk.Frame(footer)
+        preview_actions.grid(row=0, column=1, sticky="ne", padx=(16, 0))
+        self.edit_button = ttk.Button(preview_actions, text="Edit layout", command=self.toggle_editor)
+        self.edit_button.grid(row=0, column=0, padx=(0, 8))
+        ttk.Button(preview_actions, text="Local browser…", command=self.open_local_browser).grid(
+            row=0, column=1, sticky="ew")
+        self.receiver_browser = ttk.Button(preview_actions, text="Receiver browser…",
+                                           command=self.open_receiver_browser)
+        self.status = ttk.Label(footer, text="Drag to move   •   Bottom right: resize")
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.motion)
         self.canvas.bind("<ButtonRelease-1>", self.release)
@@ -132,7 +167,7 @@ class Simulator:
             ttk.Checkbutton(self.rows, variable=visible,
                             command=lambda window=w, var=visible: self.toggle_layer(window, var.get())
                             ).grid(row=row, column=0)
-            ttk.Radiobutton(self.rows, text=w.id, value=w.id, variable=self.active_id,
+            ttk.Radiobutton(self.rows, text=layer_name(w), value=w.id, variable=self.active_id,
                             command=lambda window=w: self.select(window)).grid(row=row, column=1, sticky="w")
 
     def toggle_layer(self, window, visible):
@@ -146,9 +181,7 @@ class Simulator:
         self.active_id.set(window.id if window else "")
         self.configure(window)
 
-    def toggle_editor(self, event):
-        if event.widget.winfo_class() in ("TEntry", "TSpinbox", "TCombobox"):
-            return
+    def toggle_editor(self):
         self.edit = not self.edit
         self.drag = None
         if self.edit:
@@ -158,12 +191,14 @@ class Simulator:
             if self.selected is None:
                 self.select(next((w for w in reversed(self.layout.windows) if w.visible),
                                  self.layout.windows[-1]))
-            self.status.configure(text="Drag to move   •   Bottom right: resize   •   E: preview")
+            self.status.grid(row=1, column=0, columnspan=2, sticky="w")
+            self.edit_button.configure(text="Close editor")
         else:
             self.set_bar.grid_remove()
             self.properties.grid_remove()
             self.panel.grid_remove()
-            self.status.configure(text="E   Edit layout")
+            self.status.grid_remove()
+            self.edit_button.configure(text="Edit layout")
 
     def reorder(self, step):
         windows = self.layout.windows
@@ -181,7 +216,7 @@ class Simulator:
         pane = self.properties
         for child in pane.winfo_children():
             child.destroy()
-        pane.configure(text=f"Properties • {w.id}" if w else "Properties")
+        pane.configure(text=f"Properties • {layer_name(w)}" if w else "Properties")
         if w is None:
             ttk.Label(pane, text="Select a layer").grid()
             return
@@ -495,6 +530,23 @@ class Simulator:
         self.sync_host.set(self.targets[self.current_mode])
         self.save_sync_preferences()
 
+    def display_target(self):
+        if self.publisher:
+            if self.publisher.ssh:
+                url = self.publisher.preview_url
+                return url.removeprefix("http://").rstrip("/") if url else ""
+            return hardware_target(self.publisher.host, self.publisher.port)
+        if self.hardware_panel is not None and self.hardware_panel.display_host:
+            return self.hardware_panel.display_host
+        if self.saved_hardware_host:
+            return self.saved_hardware_host
+        if self.sync_mode.get() == "Direct (LAN)":
+            try:
+                return hardware_target(self.sync_host.get(), int(self.sync_port.get()))
+            except ValueError:
+                pass
+        return ""
+
     def open_hardware(self):
         if self.hardware_panel is not None and self.hardware_panel.winfo_exists():
             self.hardware_panel.lift()
@@ -507,7 +559,7 @@ class Simulator:
                 raise ValueError
         except ValueError:
             port = 8765
-        self.hardware_panel = HardwarePanel(self.root, host, port, self.path.with_name(".hardware-ui.json"))
+        self.hardware_panel = HardwarePanel(self.root, host, port, self.hardware_preferences_path)
 
     def open_local_browser(self):
         try:
@@ -517,8 +569,16 @@ class Simulator:
         except OSError as exc:
             messagebox.showerror("Local browser preview", str(exc), parent=self.root)
 
-    def open_receiver_browser(self):
+    def receiver_preview_url(self):
         url = self.publisher.preview_url if self.publisher else None
+        if url:
+            return url
+        if self.display_controls.online and self.display_controls.target == self.display_target():
+            return f"http://{self.display_controls.target}/"
+        return None
+
+    def open_receiver_browser(self):
+        url = self.receiver_preview_url()
         if url:
             self.open_browser(url)
 
@@ -563,7 +623,6 @@ class Simulator:
                 self.publisher.close()
             self.publisher = None
             self.sync_status.configure(text="Disconnected")
-            self.receiver_browser.configure(state="disabled")
         for control in (self.mode_box, self.host_entry, self.port_entry):
             control.state(["disabled"] if self.publisher else ["!disabled"])
         if persist:
@@ -571,6 +630,7 @@ class Simulator:
 
     def close(self):
         self.save_sync_preferences()
+        self.display_controls.close()
         if self.hardware_panel is not None and self.hardware_panel.winfo_exists():
             self.hardware_panel.close()
         if self.publisher:
@@ -581,13 +641,40 @@ class Simulator:
         self.forecast.close()
         self.root.destroy()
 
+    def render_preview(self, now):
+        scene, layout = self.layout_sets.active, self.layout
+        remote = self.display_controls.snapshot if not self.edit else None
+        if remote is not None and remote["scene"] in self.layout_sets.layouts:
+            scene = remote["scene"]
+            if scene != self.layout_sets.active:
+                layout = self.layout_sets.layouts[scene]
+        if scene != self.preview_scene:
+            self.layer_states.clear()
+            self.preview_scene = scene
+        if remote is not None and not remote["power"]:
+            frame = Image.new("RGB", (SIZE, SIZE))
+        else:
+            frame = render(layout, datetime.now().astimezone(), now-self.started, self.path.parent,
+                           self.weather.get, self.forecast.get, layer_states=self.layer_states)
+        feedback = self.display_controls.feedback
+        if remote is not None and feedback and now < feedback[1]:
+            draw_feedback(frame, feedback[0])
+        return frame
+
     def tick(self):
         if self.publisher:
-            self.sync_status.configure(text=self.publisher.update(self.layout))
-            self.receiver_browser.configure(state="normal" if self.publisher.preview_url else "disabled")
-        elapsed = time.monotonic() - self.started
-        frame = render(self.layout, datetime.now().astimezone(), elapsed, self.path.parent,
-                       self.weather.get, self.forecast.get, layer_states=self.layer_states)
+            scenes = LayoutSets(self.layout_sets.active,
+                                {**self.layout_sets.layouts, self.layout_sets.active: self.layout})
+            self.sync_status.configure(text=self.publisher.update(scenes))
+        receiver_available = self.receiver_preview_url() is not None
+        receiver_visible = bool(self.receiver_browser.winfo_manager())
+        if receiver_available and not receiver_visible:
+            self.receiver_browser.grid(row=1, column=1, sticky="ew", pady=(4, 0))
+        elif receiver_visible and not receiver_available:
+            self.receiver_browser.grid_remove()
+        now = time.monotonic()
+        elapsed = now - self.started
+        frame = self.render_preview(now)
         self.frame = frame
         if self.browser_preview:
             self.browser_preview.frame = frame

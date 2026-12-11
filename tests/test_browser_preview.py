@@ -2,11 +2,23 @@ import io
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from led_matrix.receiver import BrowserPreview
+from led_matrix.layout import Layout, Window
+from led_matrix.layout_sets import LayoutSets
+from led_matrix.receiver import BrowserPreview, Receiver
 from led_matrix.sync import Publisher
+
+try:
+    from led_matrix.hardware_panel import InputPanel
+    from led_matrix.simulator import Simulator
+except ImportError as exc:
+    if exc.name not in {"tkinter", "_tkinter"}:
+        raise
+    Simulator = None
 
 
 class BrowserPreviewTests(unittest.TestCase):
@@ -50,3 +62,40 @@ class BrowserPreviewTests(unittest.TestCase):
         tunnel.local_port = 32123
         self.assertEqual(direct.preview_url, "http://ledi.local:8877/")
         self.assertEqual(tunnel.preview_url, "http://127.0.0.1:32123/")
+
+    @unittest.skipIf(Simulator is None, "Tk is required for simulator logic")
+    def test_local_preview_follows_receiver_scene_power_and_new_button_feedback(self):
+        red = Layout([Window("display", "display", 0, 0, 128, 128, settings={"pattern": "test red"})])
+        green = Layout([Window("display", "display", 0, 0, 128, 128, settings={"pattern": "test green"})])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "layout.json"
+            scenes = LayoutSets("A", {"A": red, "B": green})
+            scenes.save(path)
+            simulator = Simulator.__new__(Simulator)
+            simulator.layout_sets, simulator.layout = scenes, red
+            simulator.path, simulator.started = path, 0
+            simulator.edit, simulator.preview_scene = False, "A"
+            simulator.layer_states = {}
+            simulator.weather = simulator.forecast = Mock()
+            controls = InputPanel.__new__(InputPanel)
+            controls.state = Mock()
+            controls.events = Mock()
+            controls.snapshot = controls.feedback = None
+            simulator.display_controls = controls
+            with Receiver(Path(tmp), 0) as receiver, \
+                    patch("led_matrix.hardware_panel.monotonic", return_value=10) as clock:
+                controls.show_status("pi", receiver.input_status())
+                self.assertEqual(simulator.render_preview(10).getpixel((0, 0)), (255, 0, 0))
+                receiver.press("next", "gpio")
+                controls.show_status("pi", receiver.input_status())
+                self.assertEqual(simulator.render_preview(10).getpixel((0, 0)), (0, 255, 0))
+                self.assertEqual(controls.feedback[0], "B")
+                receiver.press("power", "editor")
+                controls.show_status("pi", receiver.input_status())
+                self.assertIsNotNone(simulator.render_preview(10).getbbox())
+                clock.return_value = 11
+                controls.show_status("pi", receiver.input_status())
+                self.assertIsNone(simulator.render_preview(12).getbbox())
+                simulator.edit = True
+                self.assertEqual(simulator.render_preview(12).getpixel((0, 0)), (255, 0, 0))
+                self.assertEqual(simulator.layout_sets.active, "A")

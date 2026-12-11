@@ -46,9 +46,9 @@ def segment_face(label, color, size, inactive, samples, resample, show_separator
     x = 0
     for char in label:
         if char == ":":
-            if show_separators:
-                for y in (8, 17):
-                    shape(((x+2, y), (x+5, y), (x+5, y+3), (x+2, y+3)), color)
+            fill = color if show_separators else inactive
+            for y in (8, 17):
+                shape(((x+2, y), (x+5, y), (x+5, y+3), (x+2, y+3)), fill)
             x += 8
             continue
         enabled = DIGITS[int(char)]

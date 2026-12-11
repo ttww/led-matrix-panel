@@ -11,7 +11,7 @@ from .typography import DOWNSCALE_FILTERS
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *,
-           layer_states=None, life_states=None):
+           layer_states=None, life_states=None, ambient_lux=None):
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
     frame = Image.new("RGB", (SIZE, SIZE))
@@ -25,7 +25,7 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
         for removed in layer_states.keys() - ids:
             del layer_states[removed]
     if display and display["pattern"] != "layout":
-        return output_frame(frame, now, directory, display)
+        return output_frame(frame, now, directory, display, ambient_lux)
     for window in layout.windows:
         if window.visible and window.module != "display":
             settings = settings_for(window.module, window.settings)
@@ -42,4 +42,4 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
                     tile.paste((red, green, blue), (0, 0, *size), Image.new("L", size, alpha))
             MODULES[window.module].render(tile, window, settings, context)
             frame.paste(tile, (window.x, window.y))
-    return output_frame(frame, now, directory, display) if display else frame
+    return output_frame(frame, now, directory, display, ambient_lux) if display else frame

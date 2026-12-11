@@ -8,7 +8,6 @@ import socket
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -171,7 +170,8 @@ class Publisher:
         if self.ssh:
             self.open_tunnel()
         verify = time.monotonic() >= self.heartbeat
-        for window in snapshot["windows"]:
+        scenes = [snapshot, *snapshot["sets"].values()]
+        for window in (window for scene in scenes for window in scene["windows"]):
             settings = window.get("settings", {})
             if not custom_font(settings):
                 settings.pop("font", None)
@@ -190,7 +190,7 @@ class Publisher:
             self.last = body
             self.heartbeat = time.monotonic() + 4
 
-    def update(self, layout):
+    def update(self, layout_sets):
         # Only one request batch is active. Sample the latest edits when it finishes.
         now = time.monotonic()
         if self.pending is not None:
@@ -207,7 +207,7 @@ class Publisher:
                 self.next_check = now + 2
             self.pending = None
         if now >= self.next_check:
-            self.pending = self.pool.submit(self.publish, asdict(layout))
+            self.pending = self.pool.submit(self.publish, layout_sets.to_dict())
             self.next_check = now + 0.1
         return self.status
 

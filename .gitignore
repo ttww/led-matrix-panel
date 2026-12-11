@@ -11,3 +11,4 @@ dist/
 
 .live-sync.json
 .hardware-ui.json
+.hardware-inputs.json

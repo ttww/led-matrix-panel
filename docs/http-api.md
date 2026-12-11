@@ -15,14 +15,17 @@ routes on the same port as layout sync.
 | `PUT /layout` | UTF-8 JSON snapshot, up to 512 KiB | `204` |
 | `GET /hardware` | None, matrix mode | `200` JSON hardware state |
 | `PUT /hardware` | UTF-8 JSON overrides, up to 8 KiB including control framing | `200` JSON hardware state |
+| `PUT /hardware/inputs` | JSON mapping from button or motion names to BCM GPIO numbers | `200` JSON hardware state |
+| `GET /inputs` | None | `200` JSON input state and recent button events |
+| `POST /inputs/<button>` | No body. Button is `previous`, `next` or `power` | `204` |
 
 The server sends `Cache-Control: no-store`. The built-in browser page
 polls `/frame.png` about every 100 ms and retries after a second if the image
 fails to load. The PNG shows the renderer's output before physical-panel
-rotation or scaling. The API has no login or API key. Requests to hardware
-routes and write requests with an `Origin` header return `403`. On receivers
-bound to loopback, those routes require a `Host` of `localhost` or
-`127.0.0.1`, optionally with the port.
+rotation or scaling. The API has no login or API key. An `Origin` header
+causes writes and requests to hardware or input routes to return `403`.
+On receivers bound to loopback, those requests require a `Host` of
+`localhost` or `127.0.0.1`, optionally with the port.
 
 ## Upload assets and publish a layout
 
@@ -39,9 +42,11 @@ curl --head "$BASE/assets/$digest"
 curl --fail-with-body --request PUT --data-binary @photo.png "$BASE/assets/$digest"
 ```
 
-A layout replaces the full active layout. Its top-level `windows` array is
-ordered back to front. The API exchanges the active layout only. The editor's
-named sets remain in its own layout file.
+A layout's top-level `windows` array is ordered back to front. Include
+`active_set` and a `sets` object to publish named scenes. The active set's
+windows go at the top level and each other set is an entry in `sets` with its
+own `windows` array. A snapshot with only `windows` supplies one scene named
+`Default`. Repeating a snapshot preserves the scene selected using the buttons.
 
 | Window field | Type | Meaning |
 | --- | --- | --- |
@@ -73,9 +78,23 @@ the accepted layout to `<receiver-dir>/layout.json` after two seconds without
 layout changes or on graceful shutdown. The default receiver directory is
 `.receiver/` unless you pass `--receiver-dir`.
 
+## Test buttons and read input events
+
+`GET /inputs` returns the current `scene`, boolean `power`, boolean `motion`
+and numeric `lux`. Unavailable sensor values are `null`. The `events` array
+holds the 32 most recent presses, oldest first. Each event contains an increasing
+`id`, the `button` name, its `source` (`gpio` or `editor`) and the short
+`message` shown on the display. The outer `session` identifier changes after
+a receiver restart.
+
+```sh
+curl --fail-with-body --request POST "$BASE/inputs/next"
+curl --fail-with-body "$BASE/inputs"
+```
+
 ## Read or change hardware
 
-Both hardware methods return a JSON object with four maps:
+The hardware routes return a JSON object with these maps.
 
 | Map | Contents |
 | --- | --- |
@@ -83,6 +102,12 @@ Both hardware methods return a JSON object with four maps:
 | `cli` | Explicit matrix command-line options |
 | `defaults` | The application's built-in matrix defaults |
 | `overrides` | Options from the saved hardware profile |
+| `inputs` | BCM pin assignments and I²C bus from the running input configuration. An empty map means all physical inputs are disabled. |
+
+`editable_gpio: true` indicates support for `PUT /hardware/inputs`. That
+route replaces `previous`, `next`, `power` and `motion`, with omitted
+inputs disabled. The I²C configuration stays in the Pi's input JSON.
+The matrix continues running while the GPIO assignments are applied and saved.
 
 `PUT /hardware` replaces the override map with the supplied object.
 Omitting a key removes its override. An empty object restores all startup

@@ -19,11 +19,12 @@ from pathlib import Path
 
 root, stage = map(Path, sys.argv[1:])
 data = json.loads((root / "layout.json").read_text(encoding="utf-8"))
-layout = {"windows": data["windows"]}
+layout = data
 assets_dir = stage / ".ledi-assets"
 assets_dir.mkdir()
 count = 0
-for window in layout["windows"]:
+scenes = [layout, *layout.get("sets", {}).values()]
+for window in (window for scene in scenes for window in scene["windows"]):
     references = []
     if window["module"] == "photo" and window.get("content"):
         references.append((window, "content"))

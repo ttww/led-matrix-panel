@@ -19,6 +19,7 @@ from PIL import Image, ImageChops
 from led_matrix.hardware import create_matrix, show_frame
 from led_matrix.hardware_control import http_request
 from led_matrix.layout import Layout, Window
+from led_matrix.layout_sets import LayoutSets
 from led_matrix.settings import settings_for
 
 
@@ -114,6 +115,21 @@ class MatrixReceiverTests(unittest.TestCase):
             layout.save(directory / "layout.json")
             profile = directory / "hardware.json"
             profile.write_text("{}", encoding="utf-8")
+            inputs = directory / "inputs.json"
+            inputs.write_text('{"previous":16,"veml7700_bus":1}', encoding="utf-8")
+            (directory / "gpiozero.py").write_text(
+                "class DigitalInputDevice:\n"
+                "    def __init__(self, pin, **kwargs):\n"
+                "        if pin == 26: raise RuntimeError('GPIO already in use')\n"
+                "        self.pin = pin\n"
+                "        with open('gpio-log', 'a') as log: print(f'open {pin}', file=log)\n"
+                "    def __enter__(self): return self\n"
+                "    def __exit__(self, *args):\n"
+                "        with open('gpio-log', 'a') as log: print(f'close {self.pin}', file=log)\n",
+                encoding="utf-8",
+            )
+            (directory / "smbus2.py").write_text("raise ImportError('I2C unavailable in test')\n",
+                                                encoding="utf-8")
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
@@ -123,6 +139,7 @@ class MatrixReceiverTests(unittest.TestCase):
             process = subprocess.Popen(
                 [sys.executable, "-m", "led_matrix", "--output", "matrix",
                  "--port", str(port), "--hardware-config", str(profile),
+                 "--input-config", str(inputs),
                  "--cols", "64", "--gpio-slowdown", "3"], cwd=directory, env=env,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -197,6 +214,8 @@ class MatrixReceiverTests(unittest.TestCase):
                 self.assertEqual(state["defaults"]["rows"], 64)
                 self.assertNotIn("rows", state["cli"])
                 self.assertEqual(state["overrides"], {"cols": 32})
+                self.assertEqual(state["inputs"], {"previous": 16, "veml7700_bus": 1})
+                self.assertTrue(state["editable_gpio"])
                 self.assertEqual(request("PUT", "/hardware", b'{"cols":0}')[0], 400)
                 with self.assertRaisesRegex(RuntimeError, "did not initialize"):
                     http_request(target, {"action": "apply", "profile": {"hardware_mapping": "broken"}})
@@ -210,6 +229,56 @@ class MatrixReceiverTests(unittest.TestCase):
                 self.assertEqual(state["overrides"], applied)
                 self.assertEqual(json.loads(profile.read_text(encoding="utf-8")), applied)
                 wait_for_frame(Image.Transpose.ROTATE_90)
+
+                driver_ready = (directory / "driver-ready").read_text(encoding="utf-8")
+                session = json.loads(request("GET", "/inputs")[1])["session"]
+                state = http_request(target, {"action": "apply_inputs", "profile": {"next": 21}})
+                expected_inputs = {"next": 21, "veml7700_bus": 1}
+                self.assertEqual(state["inputs"], expected_inputs)
+                self.assertEqual(json.loads(inputs.read_text(encoding="utf-8")), expected_inputs)
+                self.assertEqual((directory / "gpio-log").read_text().splitlines(),
+                                 ["open 16", "close 16", "open 21"])
+                self.assertEqual(request("PUT", "/hardware/inputs", b'{"veml7700_bus":0}')[0], 400)
+                self.assertEqual(request("PUT", "/hardware/inputs", b'{"power":4}')[0], 400)
+                self.assertEqual(request("PUT", "/hardware/inputs", b'{"power":21,"next":21}')[0], 400)
+                with self.assertRaisesRegex(RuntimeError, "GPIO already in use"):
+                    http_request(target, {"action": "apply_inputs", "profile": {"power": 26}})
+                self.assertEqual((directory / "gpio-log").read_text().splitlines()[-2:],
+                                 ["close 21", "open 21"])
+                self.assertEqual(json.loads(inputs.read_text(encoding="utf-8")), expected_inputs)
+                self.assertEqual((directory / "driver-ready").read_text(encoding="utf-8"), driver_ready)
+                self.assertEqual(json.loads(request("GET", "/inputs")[1])["session"], session)
+
+                window.settings["pattern"] = "test red"
+                other = Window("display", "display", 0, 0, 128, 128, settings={"pattern": "test green"})
+                scenes = LayoutSets("A", {"A": Layout([window]), "B": Layout([other])})
+                snapshot = json.dumps(scenes.to_dict()).encode()
+                self.assertEqual(request("PUT", "/layout", snapshot)[0], 204)
+                self.assertEqual(request("POST", "/inputs/previous")[0], 204)
+                self.assertEqual(request("PUT", "/layout", snapshot)[0], 204)
+                state = json.loads(request("GET", "/inputs")[1])
+                self.assertEqual(state["scene"], "B")
+                self.assertEqual(state["events"], [
+                    {"id": 1, "button": "previous", "source": "editor", "message": "B"},
+                ])
+                self.assertEqual(request("POST", "/inputs/next")[0], 204)
+                self.assertEqual(json.loads(request("GET", "/inputs")[1])["scene"], "A")
+
+                def wait_for_panel(check):
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        with Image.open(directory / "matrix.png") as panel:
+                            if check(panel):
+                                return
+                        time.sleep(0.025)
+                    self.fail("Panel did not reach the expected output")
+
+                self.assertEqual(request("POST", "/inputs/power")[0], 204)
+                wait_for_panel(lambda panel: panel.getpixel((0, 0)) == (0, 0, 0) and panel.getbbox())
+                wait_for_panel(lambda panel: panel.getbbox() is None)
+                self.assertFalse(json.loads(request("GET", "/inputs")[1])["power"])
+                self.assertEqual(request("POST", "/inputs/power")[0], 204)
+                wait_for_panel(lambda panel: panel.getpixel((0, 0)) == (255, 0, 0))
             finally:
                 if process.poll() is None:
                     process.send_signal(signal.SIGINT)

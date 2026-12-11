@@ -79,13 +79,13 @@ def main():
             from .hardware_control import HardwareBridge
             from .receiver import serve
 
-            layout, directory, port, bind, control_fd = args
+            layout, directory, port, bind, control_fd, input_options = args
             layout = Path(layout)
             with socket.socket(fileno=int(control_fd)) as control, control.makefile("rb") as incoming:
                 control.settimeout(20)
                 serve(Path(directory), int(port), bind, frame_output=partial(publish_frame, fd),
                       initial_path=layout, initial_directory=layout.parent,
-                      hardware=HardwareBridge(control, incoming))
+                      hardware=HardwareBridge(control, incoming), input_options=json.loads(input_options))
     except KeyboardInterrupt:
         pass
     except (OSError, ValueError, RuntimeError) as exc:

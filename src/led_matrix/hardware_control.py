@@ -70,9 +70,10 @@ class HardwareBridge:
         self.lock = Lock()
         self.connected = True
 
-    def request(self, action, profile=None):
+    def request(self, action, profile=None, *, prepare=None):
         if not self.lock.acquire(blocking=False):
             return 503, {"error": "A hardware request is already in progress"}
+        rollback = None
         try:
             if not self.connected:
                 return 503, {"error": "Hardware supervisor is unavailable"}
@@ -82,13 +83,27 @@ class HardwareBridge:
                 return 413, {"error": "Oversized hardware profile"}
             self.control.sendall(data)
             response = read_message(self.incoming, MAX_RESPONSE)
+            if response.get("status") == 100:
+                try:
+                    rollback = prepare(response["inputs"])
+                    confirmation = {"ok": True}
+                except (KeyError, OSError, RuntimeError, TypeError) as exc:
+                    confirmation = {"error": str(exc)}
+                self.control.sendall(json.dumps(confirmation).encode() + b"\n")
+                response = read_message(self.incoming, MAX_RESPONSE)
             status = response.pop("status", 200)
+            if status == 200:
+                rollback = None
             return status, response
         except (OSError, ValueError):
             self.connected = False
             return 503, {"error": "Hardware supervisor is unavailable"}
         finally:
-            self.lock.release()
+            try:
+                if rollback is not None:
+                    rollback()
+            finally:
+                self.lock.release()
 
 
 def write_profile(path, options):
@@ -103,19 +118,22 @@ def write_profile(path, options):
             temporary.unlink(missing_ok=True)
 
 
-def http_request(address, request):
+def receiver_request(address, method, path, body=None, timeout=25):
     host, port = hardware_target(address).rsplit(":", 1)
-    connection = HTTPConnection(host.strip("[]"), int(port), timeout=25)
-    method = "GET" if request["action"] == "read" else "PUT"
-    body = None if method == "GET" else json.dumps(request["profile"]).encode()
+    connection = HTTPConnection(host.strip("[]"), int(port), timeout=timeout)
     try:
-        connection.request(method, "/hardware", body=body, headers={"Content-Type": "application/json"})
+        connection.request(method, path, body=body, headers={"Content-Type": "application/json"})
         response = connection.getresponse()
         data = response.read(MAX_RESPONSE + 1)
-        if response.status == 404:
-            raise RuntimeError("Hardware endpoint unavailable. Start the updated matrix process on this host and port.")
         if len(data) > MAX_RESPONSE:
-            raise ValueError("Oversized hardware response")
+            raise ValueError("Oversized receiver response")
+        if response.status == 204:
+            return None
+        if response.status == 404:
+            resource = "Hardware" if path == "/hardware" else "Input"
+            raise RuntimeError(f"{resource} endpoint unavailable. Start the updated matrix process on this host and port.")
+        if response.status != 200 and not data:
+            raise RuntimeError(f"Receiver request failed (HTTP {response.status})")
         details = json.loads(data)
         if not isinstance(details, dict):
             raise ValueError("Invalid response from the hardware service")
@@ -125,6 +143,16 @@ def http_request(address, request):
         raise RuntimeError("Invalid reply from the matrix HTTP port") from exc
     finally:
         connection.close()
-    if not all(isinstance(details.get(key), dict) for key in ("profile", "cli", "defaults", "overrides")):
+    return details
+
+
+def http_request(address, request):
+    action = request["action"]
+    method = "GET" if action == "read" else "PUT"
+    path = "/hardware/inputs" if action == "apply_inputs" else "/hardware"
+    body = None if method == "GET" else json.dumps(request["profile"]).encode()
+    details = receiver_request(address, method, path, body)
+    if details is None or not all(isinstance(details.get(key), dict)
+                                  for key in ("profile", "cli", "defaults", "overrides")):
         raise ValueError("The hardware service must be updated to report parameter sources")
     return details
