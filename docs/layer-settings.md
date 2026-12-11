@@ -17,6 +17,18 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 | `mode` | `"fit"` | `"fit"`, `"fill"` |
 | `zoom` | `100` | Integer 10–400 % |
 
+## art
+
+The Art layer loops through 16 bundled images in filename order. It fits each
+image inside the layer bounds without cropping. Enable the layer with
+`"module": "art"` and `"visible": true`. The slideshow uses the renderer's
+elapsed time.
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `background` | `"#000000"` | RGBA color |
+| `interval` | `10` | Integer 1–120 s per image |
+
 ## clock
 
 | Key | Default | Accepted values |
@@ -42,6 +54,7 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
+| `style` | `"Compact"` | `"Compact"`, `"Dashboard"` |
 | `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
 | `font` | `""` | Custom font path or empty string |
 | `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
@@ -50,6 +63,8 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 | `size` | `0` | Integer 0–128 px |
 | `color` | `"#b5fbe3"` | RGB color |
 | `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
+| `high_color` | `"#ffd889"` | RGB color, Dashboard |
+| `low_color` | `"#7cceff"` | RGB color, Dashboard |
 
 ## date
 
@@ -69,6 +84,7 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
+| `style` | `"Single day"` | `"Single day"`, `"Four days"` |
 | `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
 | `font` | `""` | Custom font path or empty string |
 | `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |
@@ -78,6 +94,10 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 | `color` | `"#b5fbe3"` | RGB color |
 | `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
 | `day` | `"tomorrow"` | `"today"`, `"tomorrow"`, `"day after tomorrow"` |
+| `language` | `"de"` | `"de"`, `"en"` for weekday labels in Four days |
+| `high_color` | `"#ffd889"` | RGB color, Four days |
+| `low_color` | `"#7cceff"` | RGB color, Four days |
+| `divider_color` | `"#34465b"` | RGB color, Four days |
 
 ## analog
 
@@ -148,6 +168,8 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 | `rotation` | `"0"` | `"0"`, `"90"`, `"180"`, `"270"` |
 | `mode` | `"manual"` | `"manual"`, `"solar"`, `"lux"` |
 | `brightness` | `100` | Integer 0–100 % |
+| `contrast` | `100` | Integer 0–200 %, applies to layout output |
+| `saturation` | `100` | Integer 0–200 %, applies to layout output |
 | `minimum` | `10` | Integer 0–100 % |
 | `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
 | `lux_file` | `"ambient-lux.txt"` | Receiver-local path. Omit from HTTP requests |

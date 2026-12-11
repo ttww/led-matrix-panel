@@ -3,7 +3,7 @@
 Run from the repository root: .venv/bin/python scripts/render_readme.py
 Weather readings are fixed examples; no network or hardware is required.
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -12,6 +12,7 @@ from led_matrix.layout import Layout, Window
 from led_matrix.modules.life import Life
 from led_matrix.modules.retro_runner import LOOP_SECONDS, RUNNER_STYLE
 from led_matrix.modules.seasonal import SCENES
+from led_matrix.registry import MODULES
 from led_matrix.render import render
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +66,17 @@ def runner_preview():
                    duration=50, loop=0)
 
 
+def weather_preview():
+    layout = Layout.load(ROOT / "examples/weather-dashboard.json", MODULES)
+    sample_time = datetime(2026, 8, 15, 12, 47)
+    readings = [(sample_time.date() + timedelta(days=index), low, high, code)
+                for index, (low, high, code) in enumerate(
+                    ((19, 31, 0), (18, 30, 0), (17, 26, 3), (16, 23, 61), (18, 28, 2)))]
+    image = render(layout, sample_time, 0, ROOT, weather_at=lambda _: (30, 0),
+                   forecast_at=lambda _: readings)
+    image.save(OUT / "weather-dashboard.png")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     dashboard = Layout([
@@ -100,6 +112,7 @@ def main():
     figure(entries, "clock-styles.png")
     seasonal_preview()
     runner_preview()
+    weather_preview()
 
 
 if __name__ == "__main__":

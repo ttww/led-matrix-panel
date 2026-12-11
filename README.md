@@ -58,6 +58,14 @@ Conway's Game of Life. Layers have configurable position, size, order and colors
 
 ![Animated Christmas, Easter, spring, New Year's Eve and Halloween scenes](previews/readme/seasonal.gif)
 
+![128 × 128 weather dashboard with date, time, current weather and a four-day forecast](previews/readme/weather-dashboard.png)
+
+Try the [weather dashboard layout](examples/weather-dashboard.json):
+
+```sh
+.venv/bin/python -m led_matrix --layout examples/weather-dashboard.json
+```
+
 Choose **Retro Runner** under **saisonmotive → Style** for a running fox,
 scrolling hills and colorful pipes. **Animation** and **Animation speed**
 control playback.
@@ -117,6 +125,8 @@ these include the dial style, font, antialiasing and colors of individual parts.
   handle to move it, or the bottom-right handle to resize it in matrix pixels.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Select the photo layer and browse for an image to replace the demo landscape.
+- Enable **Art** to show the 16 bundled artworks in a loop. Set **Time per
+  image** in the layer properties (10 seconds by default).
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 
@@ -161,14 +171,17 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   Bicubic, Lanczos or Nearest for the final reduction of overrendered layers.
   The visible Display layer controls the resolution, including in live sync.
 - Enable **weather** and set latitude and longitude in its properties (default:
-  Tübingen). It displays current temperature in Celsius and a weather icon.
+  Tübingen). **Compact** displays the current temperature in Celsius and a weather
+  icon. **Dashboard** adds a large pixel icon and today's high and low.
   The simulator refreshes every 15 minutes, retries after a minute on failure,
   and keeps the last successful reading for that location until it closes.
-  Before the first reading it shows `--°C`. PNG export fetches once per visible
-  weather layer. Weather data by [Open-Meteo](https://open-meteo.com/).
-- Enable **forecast** for a dated daily minimum/maximum in °C and a weather
-  symbol. Choose today, tomorrow (default), or the following day at the
-  configured coordinates. The provider returns dates in the location's time zone.
+  Missing readings are shown as dashes. Weather data by [Open-Meteo](https://open-meteo.com/).
+- Enable **forecast** and choose **Single day** or **Four days**. **Start day**
+  selects today, tomorrow (default), or the following day. The four-day strip
+  includes weekday labels in English or German, pixel icons and high/low
+  temperatures. Both styles have configurable high and low colors. The four-day
+  strip also has a divider color for its columns.
+  The provider returns dates in the location's time zone.
 - Enable **eyes** for one or two animated eyes. **Echt** draws an iris,
   reflections and eyelids. **Künstlich** draws a glowing robotic lens.
   **Mordor** draws a fiery iris with a slit pupil and a flickering rim.
@@ -221,6 +234,9 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   or **test blue** for a solid full-screen image. Test patterns bypass layer
   rendering and still use the display brightness settings. Select **manual**
   brightness to keep the test image constant.
+  **Contrast** and **Color saturation** adjust the composed layout from 0% to
+  200%. Both default to 100%. At 0% saturation the layout is grayscale.
+  Test patterns retain their diagnostic colors.
   **Panel rotation** rotates only the physical output clockwise in 90° steps;
   the editor and HTTP preview stay upright. Enable the display layer for this
   setting to take effect. For a panel displaying the image 90° counterclockwise,

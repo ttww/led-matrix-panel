@@ -53,7 +53,12 @@ def read_lux(path, second):
 
 def output_frame(frame, now, directory, settings):
     pattern = settings["pattern"]
-    if pattern in SOLID_TEST_COLORS:
+    if pattern == "layout":
+        if settings["saturation"] != 100:
+            frame = ImageEnhance.Color(frame).enhance(settings["saturation"] / 100)
+        if settings["contrast"] != 100:
+            frame = ImageEnhance.Contrast(frame).enhance(settings["contrast"] / 100)
+    elif pattern in SOLID_TEST_COLORS:
         frame = Image.new("RGB", frame.size, SOLID_TEST_COLORS[pattern])
     elif pattern == "test":
         frame = Image.new("RGB", frame.size)
@@ -86,6 +91,8 @@ DISPLAY = Module(
         "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
         "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),
         "brightness": Field("Brightness / maximum", 100, bounds=(0, 100), unit="%"),
+        "contrast": Field("Contrast", 100, bounds=(0, 200), unit="%"),
+        "saturation": Field("Color saturation", 100, bounds=(0, 200), unit="%"),
         "minimum": Field("Automatic minimum", 10, bounds=(0, 100), unit="%"),
         "location": LOCATION, "lux_file": Field("Lux sensor file", "ambient-lux.txt"),
         "full_lux": Field("Illuminance for maximum brightness", 500, bounds=(1, 100000), unit="lx"),

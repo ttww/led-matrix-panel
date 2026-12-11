@@ -33,15 +33,18 @@ def fitted_photo(path, modified, size, mode, zoom):
                         Image.Resampling.LANCZOS)
 
 
-def photo(tile, window, settings, context):
-    path = context.directory / window.content if window.content else None
+def draw_photo(tile, path, mode, zoom):
     try:
-        picture = fitted_photo(path, path.stat().st_mtime_ns if path else None, tile.size,
-                               settings["mode"], settings["zoom"])
+        picture = fitted_photo(path, path.stat().st_mtime_ns if path else None, tile.size, mode, zoom)
         tile.paste(picture, ((tile.width - picture.width) // 2,
                              (tile.height - picture.height) // 2), picture.getchannel("A"))
     except (OSError, ValueError):
         ImageDraw.Draw(tile).text((1, 1), "Photo unavailable", fill="orange", font=font(10))
+
+
+def photo(tile, window, settings, context):
+    path = context.directory / window.content if window.content else None
+    draw_photo(tile, path, settings["mode"], settings["zoom"])
 
 
 PHOTO = Module(

@@ -10,6 +10,8 @@ from http.client import HTTPException
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+FORECAST_DAYS = 6
+
 
 def coordinates(text):
     lat, lon = map(float, text.split(","))
@@ -23,7 +25,7 @@ def fetch(location, daily=False):
     params = dict(latitude=lat, longitude=lon)
     if daily:
         params.update(daily="weather_code,temperature_2m_min,temperature_2m_max",
-                      forecast_days=3, timezone="auto")
+                      forecast_days=FORECAST_DAYS, timezone="auto")
     else:
         params.update(current="temperature_2m,weather_code")
     query = urlencode(params)
@@ -33,14 +35,17 @@ def fetch(location, daily=False):
         if daily:
             days = data["daily"]
             result = []
-            for index in range(3):
-                low = float(days["temperature_2m_min"][index])
-                high = float(days["temperature_2m_max"][index])
-                if not all(map(math.isfinite, (low, high))):
-                    return None
-                result.append((date.fromisoformat(days["time"][index]), low, high,
-                               int(days["weather_code"][index])))
-            return result
+            daily_values = zip(days["time"], days["temperature_2m_min"],
+                               days["temperature_2m_max"], days["weather_code"])
+            for day, minimum, maximum, code in daily_values:
+                try:
+                    low, high = float(minimum), float(maximum)
+                    if not all(map(math.isfinite, (low, high))):
+                        break
+                    result.append((date.fromisoformat(day), low, high, int(code)))
+                except (TypeError, ValueError, OverflowError):
+                    break
+            return result or None
         current = data["current"]
         temperature = float(current["temperature_2m"])
         code = int(current["weather_code"])

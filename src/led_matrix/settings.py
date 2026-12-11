@@ -10,6 +10,9 @@ from .weather import coordinates
 def settings_for(module, overrides):
     definition = MODULES[module]
     fields = definition.fields
+    if module == "weather" and isinstance(overrides, dict) and "divider_color" in overrides:
+        # Older dashboards may still have a saved bottom-divider color.
+        overrides = {key: value for key, value in overrides.items() if key != "divider_color"}
     if not isinstance(overrides, dict) or overrides.keys() - fields.keys():
         raise ValueError(f"Invalid settings for {module}")
     values = {}

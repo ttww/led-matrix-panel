@@ -32,17 +32,35 @@
       }
     },
     {
+      "id": "eyes",
+      "module": "eyes",
+      "x": 23,
+      "y": 0,
+      "width": 87,
+      "height": 48,
+      "visible": false,
+      "content": "",
+      "settings": {
+        "antialias": "Smooth",
+        "style": "Schneckenaugen",
+        "movement": true,
+        "background": "#00000000",
+        "eye_height": 91,
+        "count": "2"
+      }
+    },
+    {
       "id": "time",
       "module": "clock",
       "x": 0,
-      "y": 89,
+      "y": 24,
       "width": 128,
-      "height": 39,
-      "visible": true,
+      "height": 58,
+      "visible": false,
       "content": "",
       "settings": {
         "background": "transparent",
-        "style": "Flip",
+        "style": "Segment",
         "blink_separators": "on"
       }
     },
@@ -50,47 +68,49 @@
       "id": "calendar",
       "module": "date",
       "x": 21,
-      "y": 77,
-      "width": 87,
-      "height": 13,
-      "visible": true,
+      "y": 76,
+      "width": 92,
+      "height": 17,
+      "visible": false,
       "content": "",
       "settings": {
         "background": "#00000000",
-        "size": 8,
+        "size": 0,
         "font_preset": "Press Start 2P"
       }
     },
     {
       "id": "weather",
       "module": "weather",
-      "x": 41,
-      "y": 91,
-      "width": 54,
-      "height": 17,
+      "x": 36,
+      "y": 84,
+      "width": 79,
+      "height": 28,
       "visible": false,
       "content": "",
       "settings": {
         "background": "#00000000",
         "size": 8,
-        "font_preset": "Press Start 2P"
+        "font_preset": "Press Start 2P",
+        "style": "Dashboard",
+        "divider_color": "#ff2600"
       }
     },
     {
       "id": "forecast",
       "module": "forecast",
-      "x": 6,
-      "y": 107,
-      "width": 116,
-      "height": 20,
+      "x": 2,
+      "y": 106,
+      "width": 126,
+      "height": 22,
       "visible": false,
       "content": "",
       "settings": {
-        "day": "today",
+        "day": "tomorrow",
         "antialias": "Smooth",
         "size": 8,
         "font_preset": "Press Start 2P",
-        "background": "#000000",
+        "background": "#00000000",
         "opacity": 100
       }
     },
@@ -123,21 +143,17 @@
       }
     },
     {
-      "id": "eyes",
-      "module": "eyes",
-      "x": 25,
+      "id": "saisonmotive",
+      "module": "seasonal",
+      "x": 0,
       "y": 0,
-      "width": 79,
-      "height": 24,
+      "width": 128,
+      "height": 128,
       "visible": false,
       "content": "",
       "settings": {
-        "antialias": "Smooth",
-        "style": "Schneckenaugen",
-        "movement": true,
-        "background": "#00000000",
-        "eye_height": 91,
-        "count": "2"
+        "style": "Retro Runner",
+        "speed": 110
       }
     },
     {
@@ -154,6 +170,19 @@
       }
     },
     {
+      "id": "Art",
+      "module": "art",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
+      "visible": true,
+      "content": "",
+      "settings": {
+        "interval": 15
+      }
+    },
+    {
       "id": "display",
       "module": "display",
       "x": 0,
@@ -165,30 +194,18 @@
       "settings": {
         "pattern": "layout",
         "mode": "solar",
-        "brightness": 66,
+        "brightness": 51,
         "minimum": 46,
         "rotation": "270",
-        "downscale_filter": "NEAREST"
-      }
-    },
-    {
-      "id": "saisonmotive",
-      "module": "seasonal",
-      "x": 0,
-      "y": 0,
-      "width": 128,
-      "height": 90,
-      "visible": true,
-      "content": "",
-      "settings": {
-        "style": "Weihnachtszimmer",
-        "speed": 110
+        "downscale_filter": "NEAREST",
+        "contrast": 137,
+        "saturation": 98
       }
     }
   ],
-  "active_set": "Weihnachten",
+  "active_set": "Art",
   "sets": {
-    "Default": {
+    "Weihnachten": {
       "windows": [
         {
           "id": "life",
@@ -225,14 +242,14 @@
           "id": "time",
           "module": "clock",
           "x": 0,
-          "y": 24,
+          "y": 89,
           "width": 128,
-          "height": 58,
+          "height": 39,
           "visible": true,
           "content": "",
           "settings": {
             "background": "transparent",
-            "style": "Segment",
+            "style": "Flip",
             "blink_separators": "on"
           }
         },
@@ -258,7 +275,7 @@
           "y": 91,
           "width": 54,
           "height": 17,
-          "visible": true,
+          "visible": false,
           "content": "",
           "settings": {
             "background": "#00000000",
@@ -273,7 +290,7 @@
           "y": 107,
           "width": 116,
           "height": 20,
-          "visible": true,
+          "visible": false,
           "content": "",
           "settings": {
             "day": "today",
@@ -319,6 +336,295 @@
           "y": 0,
           "width": 79,
           "height": 24,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "antialias": "Smooth",
+            "style": "Schneckenaugen",
+            "movement": true,
+            "background": "#00000000",
+            "eye_height": 91,
+            "count": "2"
+          }
+        },
+        {
+          "id": "tesseract",
+          "module": "tesseract",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000"
+          }
+        },
+        {
+          "id": "display",
+          "module": "display",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "pattern": "layout",
+            "mode": "solar",
+            "brightness": 66,
+            "minimum": 46,
+            "rotation": "270",
+            "downscale_filter": "NEAREST"
+          }
+        },
+        {
+          "id": "saisonmotive",
+          "module": "seasonal",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 90,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "style": "Weihnachtszimmer",
+            "speed": 110
+          }
+        }
+      ]
+    },
+    "Wetter": {
+      "windows": [
+        {
+          "id": "life",
+          "module": "life",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "step_ms": 40,
+            "glow_ms": 100,
+            "seed_interval": 1,
+            "cell_size": 1,
+            "trail_color": "#00d95bff",
+            "color": "#6cec00ff"
+          }
+        },
+        {
+          "id": "picture",
+          "module": "photo",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 76,
+          "visible": false,
+          "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
+          "settings": {
+            "mode": "fill"
+          }
+        },
+        {
+          "id": "time",
+          "module": "clock",
+          "x": 0,
+          "y": 7,
+          "width": 128,
+          "height": 58,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "style": "Segment",
+            "blink_separators": "on",
+            "dim": 19
+          }
+        },
+        {
+          "id": "calendar",
+          "module": "date",
+          "x": 13,
+          "y": 0,
+          "width": 106,
+          "height": 10,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 8,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "weather",
+          "module": "weather",
+          "x": 41,
+          "y": 91,
+          "width": 54,
+          "height": 17,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 8,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "forecast",
+          "module": "forecast",
+          "x": 0,
+          "y": 62,
+          "width": 128,
+          "height": 66,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "day": "today",
+            "antialias": "Smooth",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "background": "#00000000",
+            "opacity": 100,
+            "style": "Four days"
+          }
+        },
+        {
+          "id": "analog",
+          "module": "analog",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Amber",
+            "background": "transparent",
+            "face_color": "#100d0bff"
+          }
+        },
+        {
+          "id": "news",
+          "module": "ticker",
+          "x": 0,
+          "y": 83,
+          "width": 128,
+          "height": 16,
+          "visible": false,
+          "content": "Test Hallo",
+          "settings": {
+            "background": "transparent"
+          }
+        },
+        {
+          "id": "eyes",
+          "module": "eyes",
+          "x": 25,
+          "y": 0,
+          "width": 79,
+          "height": 24,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "antialias": "Smooth",
+            "style": "Schneckenaugen",
+            "movement": true,
+            "background": "#00000000",
+            "eye_height": 91,
+            "count": "2"
+          }
+        },
+        {
+          "id": "tesseract",
+          "module": "tesseract",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "background": "#00000000"
+          }
+        },
+        {
+          "id": "display",
+          "module": "display",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "pattern": "layout",
+            "mode": "solar",
+            "brightness": 66,
+            "minimum": 46,
+            "rotation": "270",
+            "downscale_filter": "NEAREST"
+          }
+        },
+        {
+          "id": "saisonmotive",
+          "module": "seasonal",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Retro Runner",
+            "speed": 110
+          }
+        }
+      ]
+    },
+    "Default": {
+      "windows": [
+        {
+          "id": "life",
+          "module": "life",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "step_ms": 40,
+            "glow_ms": 100,
+            "seed_interval": 1,
+            "cell_size": 1,
+            "trail_color": "#00d95bff",
+            "color": "#6cec00ff"
+          }
+        },
+        {
+          "id": "picture",
+          "module": "photo",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 76,
+          "visible": false,
+          "content": "../../Library/Mobile Documents/com~apple~CloudDocs/Bilder/mh_nervenzellen.jpg",
+          "settings": {
+            "mode": "fill"
+          }
+        },
+        {
+          "id": "eyes",
+          "module": "eyes",
+          "x": 23,
+          "y": 0,
+          "width": 87,
+          "height": 48,
           "visible": true,
           "content": "",
           "settings": {
@@ -328,6 +634,99 @@
             "background": "#00000000",
             "eye_height": 91,
             "count": "2"
+          }
+        },
+        {
+          "id": "time",
+          "module": "clock",
+          "x": 0,
+          "y": 24,
+          "width": 128,
+          "height": 58,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "transparent",
+            "style": "Segment",
+            "blink_separators": "on"
+          }
+        },
+        {
+          "id": "calendar",
+          "module": "date",
+          "x": 21,
+          "y": 76,
+          "width": 92,
+          "height": 17,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 0,
+            "font_preset": "Press Start 2P"
+          }
+        },
+        {
+          "id": "weather",
+          "module": "weather",
+          "x": 36,
+          "y": 84,
+          "width": 79,
+          "height": 28,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "background": "#00000000",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "style": "Dashboard",
+            "divider_color": "#ff2600"
+          }
+        },
+        {
+          "id": "forecast",
+          "module": "forecast",
+          "x": 2,
+          "y": 106,
+          "width": 126,
+          "height": 22,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "day": "tomorrow",
+            "antialias": "Smooth",
+            "size": 8,
+            "font_preset": "Press Start 2P",
+            "background": "#00000000",
+            "opacity": 100
+          }
+        },
+        {
+          "id": "analog",
+          "module": "analog",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": false,
+          "content": "",
+          "settings": {
+            "style": "Amber",
+            "background": "transparent",
+            "face_color": "#100d0bff"
+          }
+        },
+        {
+          "id": "news",
+          "module": "ticker",
+          "x": 0,
+          "y": 83,
+          "width": 128,
+          "height": 16,
+          "visible": false,
+          "content": "Test Hallo",
+          "settings": {
+            "background": "transparent"
           }
         },
         {
