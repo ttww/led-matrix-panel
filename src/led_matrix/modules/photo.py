@@ -19,7 +19,7 @@ def landscape():
 
 
 @lru_cache(maxsize=12)
-def fitted_photo(path, modified, size, mode, zoom):
+def fitted_photo(path, modified, size, mode, zoom, resample):
     if path:
         with Image.open(path) as source:
             image = ImageOps.exif_transpose(source).convert("RGBA")
@@ -27,15 +27,16 @@ def fitted_photo(path, modified, size, mode, zoom):
         image = landscape()
     w, h = (max(1, round(n * zoom / 100)) for n in size)
     if mode == "fill":
-        return ImageOps.fit(image, (w, h))
+        method = resample if w < image.width and h < image.height else Image.Resampling.BICUBIC
+        return ImageOps.fit(image, (w, h), method=method)
     ratio = min(w / image.width, h / image.height)
     return image.resize((max(1, round(image.width * ratio)), max(1, round(image.height * ratio))),
-                        Image.Resampling.LANCZOS)
+                        resample if ratio < 1 else Image.Resampling.LANCZOS)
 
 
-def draw_photo(tile, path, mode, zoom):
+def draw_photo(tile, path, mode, zoom, resample):
     try:
-        picture = fitted_photo(path, path.stat().st_mtime_ns if path else None, tile.size, mode, zoom)
+        picture = fitted_photo(path, path.stat().st_mtime_ns if path else None, tile.size, mode, zoom, resample)
         tile.paste(picture, ((tile.width - picture.width) // 2,
                              (tile.height - picture.height) // 2), picture.getchannel("A"))
     except (OSError, ValueError):
@@ -44,7 +45,7 @@ def draw_photo(tile, path, mode, zoom):
 
 def photo(tile, window, settings, context):
     path = context.directory / window.content if window.content else None
-    draw_photo(tile, path, settings["mode"], settings["zoom"])
+    draw_photo(tile, path, settings["mode"], settings["zoom"], context.resample)
 
 
 PHOTO = Module(

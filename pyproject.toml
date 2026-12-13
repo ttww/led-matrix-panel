@@ -10,7 +10,7 @@ requires-python = ">=3.9"
 dependencies = ["Pillow>=10.1"]
 
 [project.optional-dependencies]
-pi-inputs = ["gpiozero>=2", "smbus2>=0.4"]
+esp32-inputs = ["pyserial>=3.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

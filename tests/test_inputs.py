@@ -1,64 +1,40 @@
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from threading import Event
+from unittest.mock import MagicMock, Mock, call, patch
 
-from led_matrix.inputs import check_input_pins, load_inputs, sample_lux, watch_inputs
-from led_matrix.receiver import Receiver
+from led_matrix.inputs import load_inputs, watch_esp32
 
 
 class InputTests(unittest.TestCase):
-    def test_gpio_events_and_motion_reach_receiver(self):
-        buttons = {pin: Mock() for pin in (16, 21, 26, 14)}
-        for device in buttons.values():
-            device.__enter__ = Mock(return_value=device)
-            device.__exit__ = Mock()
-        buttons[14].is_active = False
-        gpio = types.SimpleNamespace(DigitalInputDevice=lambda pin, **kwargs: buttons[pin])
-        options = {"previous": 16, "next": 21, "power": 26, "motion": 14}
-        with tempfile.TemporaryDirectory() as tmp, Receiver(Path(tmp), 0) as receiver:
-            with patch.dict(sys.modules, {"gpiozero": gpio}), watch_inputs(
-                options, receiver.press, receiver.set_motion, receiver.set_lux
-            ):
-                self.assertFalse(receiver.input_status()["motion"])
-                buttons[14].when_activated()
-                buttons[16].when_activated()
-                buttons[21].when_activated()
-                buttons[26].when_activated()
-                state = receiver.input_status()
-                self.assertTrue(state["motion"])
-                self.assertFalse(state["power"])
-                self.assertEqual(
-                    [(event["source"], event["button"]) for event in state["events"]],
-                    [("gpio", "previous"), ("gpio", "next"), ("gpio", "power")],
-                )
-                buttons[14].when_deactivated()
-                self.assertFalse(receiver.input_status()["motion"])
+    def test_serial_events_and_lux(self):
+        stop = Event()
+        serial = MagicMock()
+        device = serial.Serial.return_value.__enter__.return_value
+        device.read_until.side_effect = [
+            b"boot message\n", b'{"lux":12.5}\n', b'{"button":"pre', b'vious"}\n',
+            b'{"button":"unknown"}\n', b'{"button":"next"}\n', b'{"button":"power"}\n',
+            b'{"lux":null}\n',
+        ]
+        press = Mock()
+        lux = Mock(side_effect=lambda value: stop.set() if value is None else None)
+        with patch.dict(sys.modules, {"serial": serial}):
+            watch_esp32("/dev/ttyACM0", press, lux, stop)
+        self.assertEqual(press.call_args_list, [call(name, "esp32") for name in ("previous", "next", "power")])
+        self.assertEqual(lux.call_args_list, [call(12.5), call(None)])
 
-    def test_lux_reading_and_device_configuration(self):
-        bus = Mock()
-        bus.__enter__ = Mock(return_value=bus)
-        bus.__exit__ = Mock()
-        bus.read_word_data.return_value = 100
-        smbus = types.SimpleNamespace(SMBus=Mock(return_value=bus))
-        stop = Mock()
-        stop.is_set.side_effect = [False, False, True, True]
-        stop.wait.return_value = False
-        update = Mock()
-        with patch.dict(sys.modules, {"smbus2": smbus}):
-            sample_lux(1, update, stop)
-        smbus.SMBus.assert_called_once_with(1)
-        bus.write_word_data.assert_called_once_with(0x10, 0x00, 0x1000)
-        bus.read_word_data.assert_called_once_with(0x10, 0x04)
-        update.assert_called_once_with(53.76)
-
-    def test_regular_mapping_checks_inputs_and_i2c(self):
+    def test_old_assignments_are_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "inputs.json"
-            path.write_text('{"previous":16,"veml7700_bus":1}', encoding="utf-8")
-            options = load_inputs(path)
-        check_input_pins(options, {"hardware_mapping": "regular", "parallel": 2})
-        with self.assertRaisesRegex(ValueError, "2, 3, 16"):
-            check_input_pins(options, {"hardware_mapping": "regular", "parallel": 3})
+            path.write_text('{"previous":16,"veml7700_bus":1,"esp32_port":"/dev/ttyACM0"}')
+            with self.assertLogs("led_matrix.inputs", level="WARNING"):
+                self.assertEqual(load_inputs(path), {"esp32_port": "/dev/ttyACM0"})
+
+    def test_invalid_port(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "inputs.json"
+            path.write_text('{"esp32_port":42}')
+            with self.assertRaisesRegex(ValueError, "esp32_port"):
+                load_inputs(path)

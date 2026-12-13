@@ -72,71 +72,23 @@ flowchart TD
   resolves and the Pi is reachable. The receiver has its own render loop.
 - The **Hardware…** panel uses the receiver's HTTP port. Applying an updated
   profile restarts the driver when required. The receiver remains available.
-  **Raspberry Pi input wiring** lets you edit the button and motion inputs using
-  BCM numbers. The panel shows the corresponding physical header pins.
+  It also shows the configured ESP32 serial port.
 - Below the editor preview, **Previous scene**, **Next scene**, and **Power**
   send the same actions as the physical buttons. The controls use the connected
   Live Sync receiver, including its SSH tunnel, or the configured Hardware
   receiver when Live Sync is disconnected. The same area shows recent button
-  presses, motion and lux. Each action briefly shows the scene name or power
+  presses and lux. Each action briefly shows the scene name or power
   state on the panel. **Power** blanks the display after the confirmation.
   Use the separate **Edit layout** button to open the layout editor.
 
-### Wire the optional Raspberry Pi inputs
+### Connect the optional ESP32 input controller
 
-The app loads `.hardware-inputs.json` next to the startup layout. Use
-`--input-config /path/to/inputs.json` to choose another file. Use **Load** in
-**Hardware…**, enter the BCM numbers, and click **Save GPIO pins**. An empty
-field disables that input. Saving rebinds the GPIO inputs immediately and writes
-the assignments to the JSON file. Restart the matrix application after editing
-the file by hand.
-
-Install the optional packages in the Pi's existing environment.
-
-```sh
-.venv/bin/python -m pip install '.[pi-inputs]'
-```
-
-GPIO Zero also needs a working Raspberry Pi pin backend, such as `lgpio`
-available to that environment. The account running the receiver needs access
-to the GPIO and I²C devices, commonly through the `gpio` and `i2c` groups.
-
-For the `regular` matrix mapping with two parallel outputs and GPIO 14 free
-from UART, the following is an example. Check the adapter and other enabled
-peripherals before wiring. The app checks for pin overlap with the `regular`
-mapping. For other mappings, check the pin assignments against the adapter.
-
-```json
-{
-  "previous": 16,
-  "next": 21,
-  "power": 26,
-  "motion": 14,
-  "veml7700_bus": 1
-}
-```
-
-| Input | Connection |
-| --- | --- |
-| Buttons | Momentary switches between the configured BCM GPIO and GND. The Pi enables pull-ups and debounces the inputs. |
-| Motion | Active-high, 3.3 V-compatible GPIO signal and common GND. Power the module as specified by its manufacturer. |
-| VEML7700 | Enable I²C on the Pi. Connect a 3.3 V-compatible module to 3.3 V, GND, SDA (BCM 2) and SCL (BCM 3), with address `0x10`. |
-
-### Enable the VEML7700
-
-The application includes the VEML7700 sensor code, which talks to the standard
-Linux I²C interface through `smbus2`. For the light sensor alone, run
-`.venv/bin/python -m pip install smbus2` on the Pi. Enable I²C in
-`sudo raspi-config` under **Interface Options** and verify that
-`/dev/i2c-1` exists. If prompted to reboot, do so before checking.
-
-With the Pi powered off, wire the VEML7700 to 3.3 V, GND, SDA and SCL as shown
-above. Add `"veml7700_bus": 1` to the input JSON, keeping any existing GPIO
-assignments. Restart the matrix app and check for a live lux value under the
-editor preview. The Hardware panel displays the I²C bus as a read-only value.
-To use the sensor for dimming, make the scene's **Display** layer visible and
-set **Brightness source** to `lux`. The sensor takes precedence over the
-existing local lux file.
+Follow the [wiring, PlatformIO setup and flashing guide](../esp32-inputs/README.md).
+The ESP32 reads the buttons and VEML7700. Set the input GPIOs in the firmware
+profile and configure `esp32_port` in `.hardware-inputs.json` next to the Pi's
+startup layout. Use `--input-config /path/to/inputs.json` for another file.
+Restart the matrix application after changing the serial port. The receiver
+ignores legacy Pi GPIO and I²C settings and logs a warning.
 
 ## 3. Standalone remote RGB display
 

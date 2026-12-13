@@ -55,9 +55,12 @@ printf '%s\n' '[3/5] Synchronizing Python source and bundled fonts...'
 rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
     --exclude='__pycache__/' --include='*/' --include='*.py' --include='/fonts/***' --include='/artwork/***' --exclude='*' \
     "$root/src/led_matrix/" "pi@$DEST_HOST:led-matrix-panel/src/led_matrix/"
-printf '%s\n' '[4/5] Synchronizing project configuration and referenced assets...'
+printf '%s\n' '[4/5] Synchronizing project configuration, ESP32 sources and referenced assets...'
 rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
     "$root/pyproject.toml" "$root/.gitignore" "pi@$DEST_HOST:led-matrix-panel/"
+rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
+    --exclude='.pio/' --exclude='.vscode/' \
+    "$root/esp32-inputs/" "pi@$DEST_HOST:led-matrix-panel/esp32-inputs/"
 rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
     "$stage/.ledi-assets/" "pi@$DEST_HOST:led-matrix-panel/.ledi-assets/"
 printf '%s\n' '[5/5] Synchronizing the adjusted layout...'

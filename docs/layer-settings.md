@@ -32,7 +32,7 @@ elapsed time.
 | Key | Default | Accepted values |
 | --- | --- | --- |
 | `image` | `"Slideshow"` | `"Slideshow"` or a bundled image title from the **Image** menu |
-| `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"` |
+| `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Wildlife"`, `"Ocean"`, `"Travel"`, `"Neon City"`, `"Stained Glass"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"` |
 | `background` | `"#000000"` | RGBA color |
 | `interval` | `10` | Integer 1–120 s per image |
 

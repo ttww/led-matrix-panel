@@ -13,7 +13,7 @@ from contextlib import contextmanager
 
 from .hardware import matrix_user
 from .hardware_control import manual_profile_path, poll_control, read_message, write_profile
-from .inputs import GPIO_INPUTS, check_input_pins, load_inputs, validate_inputs
+from .inputs import load_inputs
 from .matrix_worker import FRAME_BYTES
 
 NUMBER_OPTIONS = {
@@ -126,7 +126,6 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
     profile = validate_profile(defaults, overrides)
     input_path = input_config or layout.with_name(".hardware-inputs.json")
     input_options = load_inputs(input_path, missing_ok=input_config is None)
-    check_input_pins(input_options, profile)
     command = [sys.executable, "-m", "led_matrix.matrix_worker"]
     control, client = socket.socketpair()
     with control, client, control.makefile("rb") as incoming, tempfile.TemporaryFile() as frames, process_signals() as pending:
@@ -141,18 +140,16 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
         client.close()
         driver = None
         next_attempt = 0
-        control_open = True
 
         def apply_profile(candidate):
             nonlocal driver
-            check_input_pins(input_options, candidate)
             if candidate != profile or driver is None or driver.poll() is not None:
                 stop_process(driver)
                 driver = None
                 driver = start_driver(command, fd, candidate, run_as)
 
         def dispatch(request):
-            nonlocal profile, driver, overrides, input_options, control_open
+            nonlocal profile, driver, overrides
             action = request.get("action")
             if action == "apply":
                 options = request.get("profile")
@@ -168,35 +165,11 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
                 profile = candidate
                 overrides = options
                 print("Hardware profile applied", flush=True)
-            elif action == "apply_inputs":
-                pins = request.get("profile")
-                if not isinstance(pins, dict) or pins.keys() - set(GPIO_INPUTS):
-                    raise ValueError("Expected button and motion GPIO assignments")
-                fixed = {name: value for name, value in input_options.items() if name not in GPIO_INPUTS}
-                candidate = validate_inputs({**fixed, **pins})
-                check_input_pins(candidate, profile)
-                saved = load_inputs(input_path, missing_ok=input_config is None)
-                saved_fixed = {name: value for name, value in saved.items() if name not in GPIO_INPUTS}
-                persisted = validate_inputs({**saved_fixed, **pins})
-                check_input_pins(persisted, profile)
-                if candidate != input_options:
-                    # The receiver tests the new bindings before the supervisor writes them.
-                    control.sendall(json.dumps({"status": 100, "inputs": candidate}).encode() + b"\n")
-                    if not select.select([control], [], [], 10)[0]:
-                        control_open = False
-                        control.shutdown(socket.SHUT_RDWR)
-                        raise RuntimeError("Timed out applying GPIO assignments")
-                    confirmation = read_message(incoming)
-                    if confirmation.get("ok") is not True:
-                        raise RuntimeError(confirmation.get("error", "Could not apply GPIO assignments"))
-                if persisted != saved:
-                    write_profile(input_path, persisted)
-                input_options = candidate
             elif action != "read":
                 raise ValueError("Unknown hardware action")
             return {"profile": {**{key: profile[key] for key in BASE_OPTIONS}, **profile["tuning"]},
                     "cli": cli_options, "defaults": DEFAULT_OPTIONS, "overrides": overrides,
-                    "inputs": input_options, "editable_gpio": True}
+                    "inputs": input_options}
 
         try:
             while not pending["stop"]:
@@ -214,8 +187,7 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
                     except (OSError, ValueError, RuntimeError) as exc:
                         print(f"Hardware reload failed, retaining the previous profile: {exc}",
                               file=sys.stderr, flush=True)
-                if control_open:
-                    poll_control(control, incoming, dispatch)
+                poll_control(control, incoming, dispatch)
                 if (driver is None or driver.poll() is not None) and time.monotonic() >= next_attempt:
                     try:
                         driver = start_driver(command, fd, profile, run_as)

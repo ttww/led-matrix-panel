@@ -1,25 +1,17 @@
-"""Optional Raspberry Pi button, motion and ambient light inputs."""
+"""Optional ESP32 USB serial inputs."""
 
 import json
 import logging
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from threading import Event, Thread
+from time import monotonic
 
 from PIL import ImageDraw
 
 from .typography import font
 
 BUTTONS = {"previous": "Previous scene", "next": "Next scene", "power": "Power"}
-GPIO_INPUTS = (*BUTTONS, "motion")
-REGULAR_GPIO = (
-    {4, 7, 8, 9, 10, 11, 15, 17, 18, 22, 23, 24, 25, 27},
-    {5, 6, 12, 13, 19, 20},
-    {2, 3, 14, 16, 21, 26},
-)
 FEEDBACK_SECONDS = 1.2
-VEML7700_ADDRESS = 0x10
-VEML7700_CONFIG = 0x1000  # Gain 1/8, integration time 100 ms, ALS enabled.
-VEML7700_LUX_PER_COUNT = 0.5376
 LOGGER = logging.getLogger(__name__)
 
 
@@ -30,132 +22,83 @@ def load_inputs(path, *, missing_ok=False):
         if missing_ok:
             return {}
         raise
-    return validate_inputs(options)
-
-
-def validate_inputs(options):
-    if not isinstance(options, dict) or options.keys() - {*GPIO_INPUTS, "veml7700_bus"}:
-        raise ValueError("Invalid input configuration")
-    pins = []
-    for name in GPIO_INPUTS:
-        if name in options:
-            pin = options[name]
-            if type(pin) is not int or not 0 <= pin <= 27 or pin in pins:
-                raise ValueError(f"{name} requires a distinct BCM GPIO number (0–27)")
-            pins.append(pin)
-    bus = options.get("veml7700_bus")
-    if "veml7700_bus" in options:
-        if type(bus) is not int or not 0 <= bus <= 255:
-            raise ValueError("veml7700_bus requires an I²C bus number (0–255)")
-        if bus == 1 and set(pins).intersection({2, 3}):
-            raise ValueError("GPIO 2 and 3 are reserved for I²C bus 1")
+    if not isinstance(options, dict):
+        raise ValueError("Expected an input configuration object")
+    legacy = {"previous", "next", "power", "motion", "veml7700_bus"}
+    if options.keys() & legacy:
+        LOGGER.warning("Ignoring retired Pi inputs in %s. Configure esp32_port for USB inputs.", path)
+        options = {key: value for key, value in options.items() if key not in legacy}
+    if options.keys() - {"esp32_port"}:
+        raise ValueError("Unknown input option. Expected esp32_port")
+    if "esp32_port" in options:
+        port = options["esp32_port"]
+        if not isinstance(port, str) or not port.startswith("/dev/") or "\0" in port:
+            raise ValueError("esp32_port requires an absolute /dev/ serial device path")
     return options
 
 
-def check_input_pins(options, profile):
-    if profile["hardware_mapping"] != "regular" or not options:
-        return
-    occupied = set().union(*REGULAR_GPIO[:profile["parallel"]])
-    pins = {options[name] for name in GPIO_INPUTS if name in options}
-    if options.get("veml7700_bus") == 1:
-        pins.update({2, 3})
-    conflicts = sorted(occupied & pins)
-    if conflicts:
-        raise ValueError(f"Raspberry Pi inputs overlap the regular matrix mapping on BCM GPIO {conflicts}")
-
-
-def sample_lux(bus_number, update, stop):
+def watch_esp32(port, press, lux, stop):
     try:
-        from smbus2 import SMBus
+        import serial
     except ImportError as exc:
-        LOGGER.warning("VEML7700 unavailable: %s", exc)
+        LOGGER.warning("ESP32 inputs unavailable: %s", exc)
         return
+
     failing = False
     while not stop.is_set():
         try:
-            with SMBus(bus_number) as bus:
-                bus.write_word_data(VEML7700_ADDRESS, 0x00, VEML7700_CONFIG)
-                if not stop.wait(0.25):
-                    while not stop.is_set():
-                        counts = bus.read_word_data(VEML7700_ADDRESS, 0x04)
-                        update(round(counts * VEML7700_LUX_PER_COUNT, 2))
-                        failing = False
-                        stop.wait(1)
+            with serial.Serial(port, baudrate=115200, timeout=0.25, exclusive=True) as device:
+                failing = False
+                line = bytearray()
+                discard = False
+                last_lux = None
+                while not stop.is_set():
+                    chunk = device.read_until(b"\n", size=128)
+                    if not discard:
+                        line.extend(chunk)
+                        discard = len(line) > 128
+                    if chunk.endswith(b"\n"):
+                        if not discard:
+                            try:
+                                event = json.loads(line.decode("ascii"))
+                            except (UnicodeError, ValueError, RecursionError):
+                                event = None
+                            if isinstance(event, dict):
+                                action = event.get("button")
+                                value = event.get("lux")
+                                if isinstance(action, str) and action in BUTTONS:
+                                    press(action, "esp32")
+                                elif "lux" in event and (
+                                    value is None or type(value) in (int, float) and 0 <= value <= 1_000_000
+                                ):
+                                    lux(value)
+                                    last_lux = monotonic() if value is not None else None
+                        line.clear()
+                        discard = False
+                    if last_lux is not None and monotonic() - last_lux > 4:
+                        lux(None)
+                        last_lux = None
         except OSError as exc:
             if not failing:
-                LOGGER.warning("VEML7700 unavailable: %s", exc)
+                LOGGER.warning("ESP32 inputs unavailable on %s: %s", port, exc)
             failing = True
-            update(None)
-            stop.wait(5)
-
-
-class GPIOBindings:
-    def __init__(self, press, motion):
-        self.press, self.motion = press, motion
-        self.devices = ExitStack()
-        self.options = {}
-
-    def setup(self, options, *, strict=False):
-        self.devices.close()
-        self.motion(None)
-        if not options:
-            return
-        try:
-            from gpiozero import DigitalInputDevice
-        except ImportError as exc:
-            if strict:
-                raise RuntimeError("GPIO Zero is unavailable in the Pi environment") from exc
-            LOGGER.warning("GPIO inputs unavailable: %s", exc)
-            return
-        for name, pin in options.items():
-            try:
-                with ExitStack() as device_stack:
-                    device = device_stack.enter_context(DigitalInputDevice(
-                        pin, pull_up=name != "motion", bounce_time=0.07))
-                    if name == "motion":
-                        device.when_activated = lambda: self.motion(True)
-                        device.when_deactivated = lambda: self.motion(False)
-                        self.motion(device.is_active)
-                    else:
-                        device.when_activated = lambda action=name: self.press(action, "gpio")
-                    self.devices.callback(device_stack.pop_all().close)
-            except Exception as exc:
-                message = f"Input {name} on BCM GPIO {pin} unavailable: {exc}"
-                if strict:
-                    raise RuntimeError(message) from exc
-                LOGGER.warning("%s", message)
-
-    def prepare(self, options):
-        previous = self.options
-
-        def rollback():
-            self.setup(previous)
-            self.options = previous
-
-        gpio = {name: options[name] for name in GPIO_INPUTS if name in options}
-        try:
-            self.setup(gpio, strict=True)
-        except (OSError, RuntimeError):
-            rollback()
-            raise
-        self.options = gpio
-        return rollback
+            lux(None)
+            stop.wait(2)
 
 
 @contextmanager
-def watch_inputs(options, press, motion, lux):
-    with ExitStack() as stack:
-        gpio = GPIOBindings(press, motion)
-        stack.callback(gpio.devices.close)
-        gpio.options = {name: options[name] for name in GPIO_INPUTS if name in options}
-        gpio.setup(gpio.options)
-        if "veml7700_bus" in options:
-            stop = Event()
-            worker = Thread(target=sample_lux, args=(options["veml7700_bus"], lux, stop), daemon=True)
-            worker.start()
-            stack.callback(worker.join, 1)
-            stack.callback(stop.set)
-        yield gpio
+def watch_inputs(options, press, lux):
+    if "esp32_port" not in options:
+        yield
+        return
+    stop = Event()
+    worker = Thread(target=watch_esp32, args=(options["esp32_port"], press, lux, stop), daemon=True)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join(1)
 
 
 def draw_feedback(frame, message):

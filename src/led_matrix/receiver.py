@@ -113,7 +113,7 @@ class Handler(PreviewHandler):
             self.reply(403)
             return
         profile = None
-        if action in ("apply", "apply_inputs"):
+        if action == "apply":
             try:
                 size = int(self.headers.get("Content-Length", "-1"))
                 if not 0 < size <= MAX_REQUEST:
@@ -126,19 +126,13 @@ class Handler(PreviewHandler):
             except (ValueError, RecursionError) as exc:
                 self.reply(400, json.dumps({"error": str(exc)}).encode(), "application/json")
                 return
-        if action == "apply_inputs":
-            status, response = self.server.hardware.request(action, profile, prepare=self.server.gpio.prepare)
-        else:
-            status, response = self.server.hardware.request(action, profile)
+        status, response = self.server.hardware.request(action, profile)
         self.reply(status, json.dumps(response).encode(), "application/json")
 
     def do_PUT(self):
         name = self.path[1:]
         if name == "hardware":
             self.hardware_request("apply")
-            return
-        if name == "hardware/inputs":
-            self.hardware_request("apply_inputs")
             return
         if not self.control_allowed():
             self.reply(403)
@@ -181,7 +175,7 @@ class Receiver(ThreadingHTTPServer):
         self.hardware = hardware
         self.layout_lock = Lock()
         self.power = True
-        self.motion = self.lux = None
+        self.lux = None
         self.feedback = None
         self.feedback_until = 0
         self.session = uuid4().hex
@@ -210,7 +204,7 @@ class Receiver(ThreadingHTTPServer):
     def input_status(self):
         with self.layout_lock:
             return {"session": self.session, "scene": self.scene, "power": self.power,
-                    "motion": self.motion, "lux": self.lux, "events": list(self.events)}
+                    "motion": None, "lux": self.lux, "events": list(self.events)}
 
     def press(self, action, source):
         with self.layout_lock:
@@ -226,10 +220,6 @@ class Receiver(ThreadingHTTPServer):
             self.feedback_until = time.monotonic() + FEEDBACK_SECONDS
             self.serial += 1
             self.events.append({"id": self.serial, "button": action, "source": source, "message": message})
-
-    def set_motion(self, value):
-        with self.layout_lock:
-            self.motion = value
 
     def set_lux(self, value):
         with self.layout_lock:
@@ -267,8 +257,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     forecast = WeatherCache(daily=True)
     layer_states = {}
     with Receiver(directory, port, bind, initial_path, initial_directory, hardware) as server, \
-            watch_inputs(input_options or {}, server.press, server.set_motion, server.set_lux) as gpio:
-        server.gpio = gpio
+            watch_inputs(input_options or {}, server.press, server.set_lux):
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         start = time.monotonic()
         published = (server.scenes, server.frame_directory)

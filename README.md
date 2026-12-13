@@ -62,6 +62,8 @@ Choose a title under **Image**, or select **Slideshow** and pick a **Style**.
 
 ![Six Art layer examples: a Waterhouse-inspired portrait, an ukiyo-e wave, an Art Deco skyline, a Cubist still life, the fantasy tower Orthanc, and a ringed planet](previews/readme/art-styles.png)
 
+![Four images per row from Wildlife, Ocean, Travel, Neon City and Stained Glass](previews/readme/art-themes.png)
+
 ### Mandelbrot zoom
 
 The **Mandelbrot** layer zooms into four regions in turn. These frames show the
@@ -145,7 +147,8 @@ these include the dial style, font, antialiasing and colors of individual parts.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Select the photo layer and browse for an image to replace the demo landscape.
 - Enable the **Art** layer to loop through the bundled artwork. Under **Style**,
-  choose **All**, **Art**, **Fantasy**, **Space**, or an individual art style
+  choose **All**, **Art**, **Fantasy**, **Space**, **Wildlife**, **Ocean**,
+  **Travel**, **Neon City**, **Stained Glass**, or an individual art style
   such as **Waterhouse**, **Japan**, or **Cubism**. **Time per image** defaults
   to 10 seconds. Choose a title under **Image** to keep one picture on screen,
   or choose **Slideshow** to resume the loop.
@@ -191,6 +194,8 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   Pixel layers, Life, photos and test patterns bypass overrendering.
   **Display → Downscale filter** selects BOX (default), Bilinear, Hamming,
   Bicubic, Lanczos or Nearest for the final reduction of overrendered layers.
+  **Art** and **Photo** also use this filter when shrinking images to fit
+  or fill a window, independently of the overrender resolution.
   The visible Display layer controls the resolution, including in live sync.
 - Enable **weather** and set latitude and longitude in its properties (default:
   Tübingen). **Compact** displays the current temperature in Celsius and a weather
@@ -339,9 +344,24 @@ optional VEML7700 or its local `ambient-lux.txt`. Clocks, ticker phase
 and weather updates run independently on each machine.
 
 The controls below the preview can test scene and power buttons and show physical
-presses, motion and light readings. Open **Hardware…** to edit the button and
-motion GPIO assignments and see their physical pin numbers. See the
-[Raspberry Pi input wiring](docs/operation.md#wire-the-optional-raspberry-pi-inputs).
+presses and light readings. **Hardware…** shows the configured ESP32 serial port.
+Set the input pins in [platformio.ini](esp32-inputs/platformio.ini) and follow
+the [PlatformIO installation and flashing instructions for ledi](esp32-inputs/README.md#build-and-flash-on-ledi).
+
+> [!WARNING]
+> **Select the matching diagram and firmware.** The default is now the
+> [Waveshare C3-Zero](esp32-inputs/README.md#waveshare-esp32-c3-zero-perfboard).
+> The [SuperMini](esp32-inputs/README.md#esp32-c3-supermini-perfboard) requires
+> `-e esp32-c3-supermini` and a different socket. [Check 5V and 3V3 against GND
+> with USB-C power](esp32-inputs/README.md#check-the-board-before-mounting)
+> before mounting the module.
+
+Use the [ESP32 input controller](esp32-inputs/README.md) to connect the VEML7700
+and scene and power buttons over one USB serial port. With three HUB75 outputs
+active, the Joy-IT RB-MatrixCtrl uses all regular Raspberry Pi GPIOs, including
+GPIO 2 and 3 for the third output. Moving the inputs to the ESP32 keeps the
+matrix wiring available for all three outputs and leaves room for a future
+IR receiver on the ESP32.
 
 The [HTTP API reference](docs/http-api.md) lists all preview, asset, layout and
 hardware endpoints, with request formats, examples and status codes.

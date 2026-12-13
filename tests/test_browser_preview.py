@@ -86,7 +86,7 @@ class BrowserPreviewTests(unittest.TestCase):
                     patch("led_matrix.hardware_panel.monotonic", return_value=10) as clock:
                 controls.show_status("pi", receiver.input_status())
                 self.assertEqual(simulator.render_preview(10).getpixel((0, 0)), (255, 0, 0))
-                receiver.press("next", "gpio")
+                receiver.press("next", "esp32")
                 controls.show_status("pi", receiver.input_status())
                 self.assertEqual(simulator.render_preview(10).getpixel((0, 0)), (0, 255, 0))
                 self.assertEqual(controls.feedback[0], "B")

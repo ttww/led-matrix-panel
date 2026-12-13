@@ -70,10 +70,9 @@ class HardwareBridge:
         self.lock = Lock()
         self.connected = True
 
-    def request(self, action, profile=None, *, prepare=None):
+    def request(self, action, profile=None):
         if not self.lock.acquire(blocking=False):
             return 503, {"error": "A hardware request is already in progress"}
-        rollback = None
         try:
             if not self.connected:
                 return 503, {"error": "Hardware supervisor is unavailable"}
@@ -83,27 +82,12 @@ class HardwareBridge:
                 return 413, {"error": "Oversized hardware profile"}
             self.control.sendall(data)
             response = read_message(self.incoming, MAX_RESPONSE)
-            if response.get("status") == 100:
-                try:
-                    rollback = prepare(response["inputs"])
-                    confirmation = {"ok": True}
-                except (KeyError, OSError, RuntimeError, TypeError) as exc:
-                    confirmation = {"error": str(exc)}
-                self.control.sendall(json.dumps(confirmation).encode() + b"\n")
-                response = read_message(self.incoming, MAX_RESPONSE)
-            status = response.pop("status", 200)
-            if status == 200:
-                rollback = None
-            return status, response
+            return response.pop("status", 200), response
         except (OSError, ValueError):
             self.connected = False
             return 503, {"error": "Hardware supervisor is unavailable"}
         finally:
-            try:
-                if rollback is not None:
-                    rollback()
-            finally:
-                self.lock.release()
+            self.lock.release()
 
 
 def write_profile(path, options):
@@ -149,9 +133,10 @@ def receiver_request(address, method, path, body=None, timeout=25):
 def http_request(address, request):
     action = request["action"]
     method = "GET" if action == "read" else "PUT"
-    path = "/hardware/inputs" if action == "apply_inputs" else "/hardware"
+    if action not in ("read", "apply"):
+        raise ValueError("Unknown hardware action")
     body = None if method == "GET" else json.dumps(request["profile"]).encode()
-    details = receiver_request(address, method, path, body)
+    details = receiver_request(address, method, "/hardware", body)
     if details is None or not all(isinstance(details.get(key), dict)
                                   for key in ("profile", "cli", "defaults", "overrides")):
         raise ValueError("The hardware service must be updated to report parameter sources")

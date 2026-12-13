@@ -76,6 +76,12 @@ class DeploymentScriptsTest(unittest.TestCase):
         (cache / "cached.py").write_text("not source", encoding="utf-8")
         (self.local / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
         (self.local / ".gitignore").write_text(".ledi-assets/\n", encoding="utf-8")
+        firmware = self.local / "esp32-inputs"
+        (firmware / "src").mkdir(parents=True)
+        (firmware / "src/main.cpp").write_text("void setup() {}")
+        (firmware / "platformio.ini").write_text("[env:esp32dev]")
+        (firmware / ".pio").mkdir()
+        (firmware / ".pio/cache").write_text("local cache")
         photo = self.local.parent / "photo.jpg"
         photo.write_bytes(b"photo bytes")
         font = self.local.parent / "font.ttf"
@@ -101,6 +107,9 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertEqual((self.remote / copied["windows"][1]["settings"]["font"]).read_bytes(),
                          b"font bytes")
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
+        self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
+        self.assertTrue((self.remote / "esp32-inputs/src/main.cpp").exists())
+        self.assertFalse((self.remote / "esp32-inputs/.pio").exists())
         self.assertEqual((self.remote / "src/led_matrix/artwork/santa-sleigh.png").read_bytes(),
                          b"bundled scene image")
         self.assertFalse((self.remote / "src/led_matrix/ignored.txt").exists())

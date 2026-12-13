@@ -37,13 +37,14 @@ ART_STYLES = {
     for style, numbers in ORIGINAL_STYLES.items()
 }
 FINE_ART = ORIGINAL_ARTWORK + tuple(image for images in NEW_ARTWORK.values() for image in images)
-FANTASY = collection("fantasy")
-SPACE = collection("space")
+THEMES = {
+    name: collection(name.lower().replace(" ", "-"))
+    for name in ("Fantasy", "Space", "Wildlife", "Ocean", "Travel", "Neon City", "Stained Glass")
+}
 COLLECTIONS = {
-    "All": FINE_ART + FANTASY + SPACE,
+    "All": FINE_ART + tuple(image for images in THEMES.values() for image in images),
     "Art": FINE_ART,
-    "Fantasy": FANTASY,
-    "Space": SPACE,
+    **THEMES,
     **ART_STYLES,
 }
 SLIDESHOW = "Slideshow"
@@ -59,12 +60,12 @@ IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
 
 def art(tile, window, settings, context):
     if settings["image"] != SLIDESHOW:
-        draw_photo(tile, IMAGES_BY_TITLE[settings["image"]], mode="fit", zoom=100)
+        draw_photo(tile, IMAGES_BY_TITLE[settings["image"]], mode="fit", zoom=100, resample=context.resample)
         return
     images = COLLECTIONS[settings["style"]]
     if images:
         index = int(context.elapsed // settings["interval"]) % len(images)
-        draw_photo(tile, images[index], mode="fit", zoom=100)
+        draw_photo(tile, images[index], mode="fit", zoom=100, resample=context.resample)
 
 
 ART = Module(

@@ -36,7 +36,7 @@ def main():
     parser.add_argument("--no-hardware-pulse", action="store_true", help="Disable hardware pulsing (needed if the sound module is loaded)")
     parser.add_argument("--hardware-config", type=Path, help="Matrix hardware JSON reloaded on SIGHUP")
     parser.add_argument("--input-config", type=Path,
-                        help="Raspberry Pi inputs JSON (default: .hardware-inputs.json next to the layout)")
+                        help="ESP32 serial input JSON (default: .hardware-inputs.json next to the layout)")
     parser.add_argument("--run-as", help="Non-root account for a privileged matrix launch")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
