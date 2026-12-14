@@ -64,7 +64,7 @@ def art(tile, window, settings, context):
         return
     images = COLLECTIONS[settings["style"]]
     if images:
-        index = int(context.elapsed // settings["interval"]) % len(images)
+        index = int(context.now.timestamp() // settings["interval"]) % len(images)
         draw_photo(tile, images[index], mode="fit", zoom=100, resample=context.resample)
 
 

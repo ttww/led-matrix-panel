@@ -7,10 +7,7 @@ name = "led-matrix-panel"
 version = "0.1.0"
 description = "Layered RGB LED matrix display with a desktop editor and Raspberry Pi output"
 requires-python = ">=3.9"
-dependencies = ["Pillow>=10.1"]
-
-[project.optional-dependencies]
-esp32-inputs = ["pyserial>=3.5"]
+dependencies = ["Pillow>=10.1", "pyserial>=3.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

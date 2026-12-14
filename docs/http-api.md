@@ -79,6 +79,11 @@ layout changes or on graceful shutdown. The default receiver directory is
 
 ## Test buttons and read input events
 
+The `brightness` object in `GET /inputs` reports the last frame's `source`
+(`lux`, `file`, `solar`, `manual`, `unscaled` or `off`), its input `lux` or
+`null`, and the `target` and `current` percentages before driver brightness.
+The top-level `lux` remains the latest live sensor reading.
+
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
 The legacy `motion` field is always `null`. The `events` array
 holds the 32 most recent presses, oldest first. Each event contains an increasing
@@ -101,7 +106,7 @@ The hardware routes return a JSON object with these maps.
 | `cli` | Explicit matrix command-line options |
 | `defaults` | The application's built-in matrix defaults |
 | `overrides` | Options from the saved hardware profile |
-| `inputs` | The configured ESP32 serial port, or an empty map when disabled. |
+| `inputs` | The configured ESP32 serial port (`auto` or a device path), or an empty map when disabled. |
 
 Configure the port locally as described in the [ESP32 guide](../esp32-inputs/README.md).
 

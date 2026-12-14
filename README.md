@@ -274,11 +274,17 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   start with 90° clockwise and verify it on the hardware.
   Manual sets a fixed percentage. Solar estimates daylight from the UTC instant
   and coordinates, rising from minimum at −6° solar elevation to maximum at 20°.
-  Lux reads a nonnegative illuminance value from a text file once per second
-  (relative to the layout or absolute, e.g. a sensor's Linux sysfs input).
-  Zero lux selects the minimum; the configured full-lux value selects the maximum.
-  Missing or invalid readings fall back to solar. Sensor integration must supply
-  the file in lux. The simulator and PNG output currently dim RGB pixel values.
+  **Lux** uses the live ESP32 reading, then the configured lux file (checked
+  once per second), then solar if neither is available. Zero lux selects the
+  automatic minimum and the full-lux threshold selects the maximum.
+  **Lux smoothing** sets the time to cover about 95% of a brightness change
+  in either direction (default 5 seconds, 0 for immediate changes). It also
+  smooths transitions to and from fallback sources. The first frame uses the
+  current target immediately. Below the preview, **Target** shows the mapped
+  brightness and **Now** shows the smoothed percentage applied to RGB values
+  before the separate driver brightness setting. The mapping is logarithmic.
+  With a 7% minimum, 88% maximum and 500 lx threshold, 10 lx maps to 38.2%,
+  100 lx to 67.1% and 500 lx or more to 88%.
 - Clock and date support German or English names. For example, use
   `%A, %d. %B` for full names or `%a, %d. %b` for abbreviations.
   Supported tokens include `%Y %y %m %d %H %I %M %S %p` and `%%`.
@@ -357,7 +363,12 @@ the [PlatformIO installation and flashing instructions for ledi](esp32-inputs/RE
 > before mounting the module.
 
 Use the [ESP32 input controller](esp32-inputs/README.md) to connect the VEML7700
-and scene and power buttons over one USB serial port. With three HUB75 outputs
+and scene and power buttons over one USB serial port. Matrix mode automatically
+detects a single native Espressif USB device (`303a:1001`). The normal install
+includes pyserial. See [serial port overrides and disabling detection](esp32-inputs/README.md#configure-the-matrix-receiver)
+for other USB adapters or multiple boards.
+
+With three HUB75 outputs
 active, the Joy-IT RB-MatrixCtrl uses all regular Raspberry Pi GPIOs, including
 GPIO 2 and 3 for the third output. Moving the inputs to the ESP32 keeps the
 matrix wiring available for all three outputs and leaves room for a future

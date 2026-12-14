@@ -241,21 +241,30 @@ resets the counter. This does not power-cycle the sensor or reboot the ESP32.
 
 ### Configure the matrix receiver
 
-For the checkout deployed by `copy_to_ledi.sh`, install the serial dependency
-in the matrix application's existing virtual environment.
+The matrix receiver automatically opens a single Espressif USB Serial/JTAG
+device (USB ID `303a:1001`) at 115200 baud. No configuration file is needed
+for the C3-Zero. The receiver checks every two seconds while disconnected
+and scans again after unplugging. This USB ID identifies the interface, so
+other Espressif boards can match even if they run unrelated firmware.
 
-```sh
-cd ~/led-matrix-panel
-.venv/bin/python -m pip install -e '.[esp32-inputs]'
-```
+The normal project install includes pyserial. For an existing checkout,
+`copy_to_ledi.sh` installs it in the Pi's existing `.venv` if missing.
+For a manual upgrade, run `.venv/bin/python -m pip install -e .` in
+`~/led-matrix-panel`. The receiver user needs serial port access (see
+[the dialout setup](#build-and-flash-on-ledi)).
 
-Set `.hardware-inputs.json` next to the startup layout to the following,
-using the same device path as above. The receiver reads only `esp32_port`.
-Remove old Raspberry Pi GPIO assignments and `veml7700_bus` from this file.
+If several devices match, the receiver waits without opening any of them.
+For multiple boards or a generic USB UART, set a specific port in
+`.hardware-inputs.json` next to the startup layout. Prefer a stable
+`/dev/serial/by-id/...` path if available.
 
 ```json
 {"esp32_port": "/dev/ttyACM0"}
 ```
+
+An explicit port never falls back to another device. Use `{}` to disable
+inputs or `{"esp32_port":"auto"}` to restore detection. Restart the receiver
+after editing the file. Deployment preserves existing settings.
 
 Start the receiver from the checkout and press a button to check the display.
 
@@ -265,9 +274,8 @@ sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0
 
 For the supplied systemd installation, follow the main README's
 [service installation steps](../README.md#install-the-systemd-service-on-the-pi)
-to update the application in `/opt/led-matrix-panel`. Install the extra there
-with `sudo /opt/led-matrix-panel/.venv/bin/python -m pip install '/opt/led-matrix-panel[esp32-inputs]'`,
-set `/opt/led-matrix-panel/.hardware-inputs.json` and run
+to update the application in `/opt/led-matrix-panel`. For an optional override,
+use `/opt/led-matrix-panel/.hardware-inputs.json`. Run
 `sudo systemctl restart led-matrix@pi.service` in place of the manual start.
 
 Check the live reading below the editor preview. Set the Display layer's

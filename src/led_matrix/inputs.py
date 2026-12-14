@@ -20,7 +20,7 @@ def load_inputs(path, *, missing_ok=False):
         options = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         if missing_ok:
-            return {}
+            return {"esp32_port": "auto"}
         raise
     if not isinstance(options, dict):
         raise ValueError("Expected an input configuration object")
@@ -32,9 +32,21 @@ def load_inputs(path, *, missing_ok=False):
         raise ValueError("Unknown input option. Expected esp32_port")
     if "esp32_port" in options:
         port = options["esp32_port"]
+        if port == "auto":
+            return options
         if not isinstance(port, str) or not port.startswith("/dev/") or "\0" in port:
-            raise ValueError("esp32_port requires an absolute /dev/ serial device path")
+            raise ValueError("esp32_port requires auto or an absolute /dev/ serial device path")
     return options
+
+
+def detect_esp32():
+    from serial.tools.list_ports import comports
+
+    # Only match native Espressif USB Serial/JTAG, never generic USB UARTs.
+    matches = [p.device for p in comports() if (p.vid, p.pid) == (0x303A, 0x1001)]
+    if len(matches) > 1:
+        raise OSError("Multiple Espressif devices found. Set esp32_port in .hardware-inputs.json")
+    return matches[0] if matches else None
 
 
 def watch_esp32(port, press, lux, stop):
@@ -47,7 +59,13 @@ def watch_esp32(port, press, lux, stop):
     failing = False
     while not stop.is_set():
         try:
-            with serial.Serial(port, baudrate=115200, timeout=0.25, exclusive=True) as device:
+            device_path = detect_esp32() if port == "auto" else port
+            if device_path is None:
+                failing = False
+                stop.wait(2)
+                continue
+            with serial.Serial(device_path, baudrate=115200, timeout=0.25, exclusive=True) as device:
+                LOGGER.info("ESP32 serial connected on %s", device_path)
                 failing = False
                 line = bytearray()
                 discard = False

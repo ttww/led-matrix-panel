@@ -29,14 +29,20 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                  "commit", "-qm", "Initial")
         self.write_executable(
-            "ssh", '#!/bin/sh\n[ "$5" = pi@ledi.local ] || exit 1\n'
-            'shift 5\nHOME="$FAKE_REMOTE_HOME" exec sh -c "$1"\n'
+            "ssh", '#!/bin/sh\n'
+            'if [ "$1" = -S ]; then echo "$2" >> "$FAKE_REMOTE_HOME/sockets"; fi\n'
+            'while [ "$1" = -S ] || [ "$1" = -o ]; do shift 2; done\n'
+            '[ "$1" = pi@ledi.local ] || exit 1\nshift\nHOME="$FAKE_REMOTE_HOME" exec sh -c "$1"\n'
         )
         self.write_executable(
             "rsync",
             "#!/usr/bin/env python3\n"
             "import os, sys\n"
             "prefix = 'pi@ledi.local:led-matrix-panel/'\n"
+            "if '-e' in sys.argv:\n"
+            "    transport = sys.argv[sys.argv.index('-e') + 1].split()\n"
+            "    with open(os.path.join(os.environ['FAKE_REMOTE_HOME'], 'sockets'), 'a') as log:\n"
+            "        print(transport[transport.index('-S') + 1], file=log)\n"
             "args = [os.path.join(os.environ['FAKE_REMOTE_HOME'], 'led-matrix-panel', "
             "arg[len(prefix):]) if arg.startswith(prefix) else arg for arg in sys.argv[1:]]\n"
             "os.execv(os.environ['REAL_RSYNC'], [os.environ['REAL_RSYNC'], *args])\n",
@@ -114,6 +120,28 @@ class DeploymentScriptsTest(unittest.TestCase):
                          b"bundled scene image")
         self.assertFalse((self.remote / "src/led_matrix/ignored.txt").exists())
         self.assertFalse((self.remote / "src/led_matrix/__pycache__").exists())
+
+    def test_copy_reuses_socket_and_checks_contents_without_overwriting_settings(self):
+        self.prepare_copy()
+        settings = self.remote / ".hardware-inputs.json"
+        settings.write_text("{}")
+        extra = self.local / "src/example.egg-info"
+        extra.mkdir()
+        (extra / "ignored.py").write_text("skip")
+        source = self.local / "src/led_matrix/new.py"
+        deployed = self.remote / "src/led_matrix/new.py"
+        deployed.parent.mkdir(parents=True)
+        deployed.write_text("value = 2\n")
+        shutil.copystat(source, deployed)
+        result = self.run_script("copy_to_ledi.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sockets = (self.remote.parent / "sockets").read_text().splitlines()
+        self.assertEqual(len(sockets), 4)
+        self.assertEqual(len(set(sockets)), 1)
+        self.assertFalse(Path(sockets[0]).parent.exists())
+        self.assertEqual(deployed.read_bytes(), source.read_bytes())
+        self.assertFalse((self.remote / "src/example.egg-info").exists())
+        self.assertEqual(settings.read_text(), "{}")
 
     def test_copy_fails_before_remote_changes_when_asset_is_missing(self):
         self.prepare_copy()

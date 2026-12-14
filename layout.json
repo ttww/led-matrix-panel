@@ -178,10 +178,10 @@
       "content": "",
       "settings": {
         "pattern": "layout",
-        "mode": "solar",
-        "brightness": 76,
-        "minimum": 47,
-        "rotation": "270",
+        "mode": "lux",
+        "brightness": 88,
+        "minimum": 7,
+        "rotation": "180",
         "downscale_filter": "NEAREST",
         "contrast": 137,
         "saturation": 135
@@ -203,6 +203,17 @@
         "style": "Dashboard",
         "divider_color": "#ff2600"
       }
+    },
+    {
+      "id": "mandelbrot",
+      "module": "mandelbrot",
+      "x": 0,
+      "y": 0,
+      "width": 128,
+      "height": 128,
+      "visible": false,
+      "content": "",
+      "settings": {}
     }
   ],
   "active_set": "Test",

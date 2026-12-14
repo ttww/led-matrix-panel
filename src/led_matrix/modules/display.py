@@ -51,7 +51,21 @@ def read_lux(path, second):
     return None
 
 
-def output_frame(frame, now, directory, settings, ambient_lux=None):
+def smooth_lux(target, elapsed, seconds, state):
+    """Filter the brightness fraction independently of the render frame rate."""
+    if state is None:
+        return target
+    previous, timestamp = state.get("lux", (target, elapsed))
+    if seconds and elapsed >= timestamp:
+        # Three time constants bring the output within 5% of the target.
+        remaining = (previous - target) * math.exp(-3 * (elapsed - timestamp) / seconds)
+        if abs(remaining) > 0.0001:
+            target += remaining
+    state["lux"] = target, elapsed
+    return target
+
+
+def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0, state=None):
     pattern = settings["pattern"]
     if pattern == "layout":
         if settings["saturation"] != 100:
@@ -69,19 +83,28 @@ def output_frame(frame, now, directory, settings, ambient_lux=None):
             draw.rectangle((x, y, x+half-1, y+half-1), outline=color)
             draw.rectangle((x+3, y+3, x+10, y+10), fill=color)
             draw.text((x+half//2, y+half//2), str(index+1), anchor="mm", fill=color)
-    level = settings["brightness"]
-    mode = settings["mode"]
+    level = target = settings["brightness"]
+    mode = source = settings["mode"]
+    lux = None
     if mode != "manual":
-        fraction = sunlight(now, settings["location"])
         if mode == "lux":
             lux = ambient_lux
             if lux is None:
                 lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
-            if lux is not None:
-                fraction = min(1, math.log1p(lux) / math.log1p(settings["full_lux"]))
+                source = "file" if lux is not None else "solar"
+        fraction = (sunlight(now, settings["location"]) if lux is None else
+                    min(1, math.log1p(lux) / math.log1p(settings["full_lux"])))
         floor = min(settings["minimum"], level)
+        target = floor + fraction * (level - floor)
+        if mode == "lux":
+            fraction = smooth_lux(fraction, elapsed, settings["lux_smoothing"], state)
         level = floor + fraction * (level - floor)
-    return frame if level == 100 else ImageEnhance.Brightness(frame).enhance(level / 100)
+    if level != 100:
+        frame = ImageEnhance.Brightness(frame).enhance(level / 100)
+    # Keep the measurement and both percentages tied to the same rendered frame.
+    frame.info["brightness"] = {"source": source, "lux": lux,
+                                "target": round(target, 1), "current": round(level, 1)}
+    return frame
 
 
 DISPLAY = Module(
@@ -93,11 +116,13 @@ DISPLAY = Module(
         "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
         "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),
         "brightness": Field("Brightness / maximum", 100, bounds=(0, 100), unit="%"),
+        "minimum": Field("Automatic minimum", 10, bounds=(0, 100), unit="%"),
+        "full_lux": Field("Illuminance for maximum brightness", 500, bounds=(1, 100000), unit="lx"),
+        "lux_smoothing": Field("Lux smoothing", 5, bounds=(0, 60), unit="s"),
+        "location": LOCATION, "lux_file": Field("Lux sensor file", "ambient-lux.txt"),
         "contrast": Field("Contrast", 100, bounds=(0, 200), unit="%"),
         "saturation": Field("Color saturation", 100, bounds=(0, 200), unit="%"),
-        "minimum": Field("Automatic minimum", 10, bounds=(0, 100), unit="%"),
-        "location": LOCATION, "lux_file": Field("Lux sensor file", "ambient-lux.txt"),
-        "full_lux": Field("Illuminance for maximum brightness", 500, bounds=(1, 100000), unit="lx"),
     },
     None,
+    stateful=True,
 )

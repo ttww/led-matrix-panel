@@ -26,8 +26,9 @@ at all times, regardless of `style` and `interval`. **All** plays **Art**,
 and starts with the original 16 images. Individual styles play their original
 images first, followed by new images in filename order. The layer fits each
 image inside its bounds without cropping. Enable it with
-`"module": "art"` and `"visible": true`. The slideshow uses the renderer's
-elapsed time.
+`"module": "art"` and `"visible": true`. The slideshow uses Unix time. The editor and receiver
+show the same slide across restarts and time zones when their clocks are
+synchronized and they use the same collection, artwork and interval.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |

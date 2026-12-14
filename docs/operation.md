@@ -85,8 +85,10 @@ flowchart TD
 
 Follow the [wiring, PlatformIO setup and flashing guide](../esp32-inputs/README.md).
 The ESP32 reads the buttons and VEML7700. Set the input GPIOs in the firmware
-profile and configure `esp32_port` in `.hardware-inputs.json` next to the Pi's
-startup layout. Use `--input-config /path/to/inputs.json` for another file.
+profile. Matrix mode automatically detects one Espressif USB Serial/JTAG
+device (`303a:1001`). To [override the port](../esp32-inputs/README.md#configure-the-matrix-receiver),
+set `esp32_port` in `.hardware-inputs.json` next to the Pi's startup layout.
+Use `{}` to disable inputs. Use `--input-config /path/to/inputs.json` for another file.
 Restart the matrix application after changing the serial port. The receiver
 ignores legacy Pi GPIO and I²C settings and logs a warning.
 

@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 try:
-    from led_matrix.hardware_panel import FIELDS, HardwarePanel, load_panel_preferences
+    from led_matrix.hardware_panel import FIELDS, HardwarePanel, InputPanel, load_panel_preferences
 except ImportError as exc:
     if exc.name not in {"tkinter", "_tkinter"}:
         raise
@@ -15,6 +15,15 @@ from led_matrix.matrix_service import DEFAULT_OPTIONS
 
 @unittest.skipIf(HardwarePanel is None, "Tk is required for hardware panel logic")
 class HardwarePanelPreferencesTests(unittest.TestCase):
+    def test_lux_status_with_and_without_receiver_brightness(self):
+        panel = Mock(snapshot=None)
+        state = dict(lux=100, power=True, events=[], session="a", scene="Art")
+        InputPanel.show_status(panel, "ledi", state)
+        self.assertIn("Lux 100 lx", panel.state.configure.call_args.kwargs["text"])
+        state["brightness"] = dict(source="lux", lux=100, target=67.1, current=42.3)
+        InputPanel.show_status(panel, "ledi", state)
+        self.assertIn("100 lx → Target 67.1% · Now 42.3%", panel.state.configure.call_args.kwargs["text"])
+
     def make_panel(self, path, host):
         panel = HardwarePanel.__new__(HardwarePanel)
         panel.preferences_path = path

@@ -120,11 +120,21 @@ class InputPanel(ttk.Frame):
 
     def show_status(self, target, state):
         lux = "—" if state["lux"] is None else f'{state["lux"]:g} lx'
+        reading = f"Lux {lux}"
+        brightness = state.get("brightness")
+        if brightness:
+            source = brightness["source"]
+            if source in ("lux", "file"):
+                prefix = "File " if source == "file" else ""
+                reading = f'{prefix}{brightness["lux"]:g} lx → Target {brightness["target"]:g}%'
+            else:
+                reading += f" · {source.capitalize()}"
+            reading += f' · Now {brightness["current"]:g}%'
         power = "On" if state["power"] else "Off"
         events = state["events"]
         lines = [f'{event["source"].upper()} · {BUTTONS[event["button"]]} · {event["message"]}'
                  for event in events[-3:]]
-        self.state.configure(text=f'{target} · {state["scene"]} · {power}\nLux {lux}')
+        self.state.configure(text=f'{target} · {state["scene"]} · {power}\n{reading}')
         self.events.configure(text="\n".join(reversed(lines)))
         previous = self.snapshot
         if previous is None or previous["session"] != state["session"]:

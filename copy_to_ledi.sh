@@ -4,22 +4,30 @@ set -eu
 DEST_HOST=ledi.local
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-stage=$(mktemp -d)
-trap 'rm -rf -- "$stage"' EXIT
+# A short, private path fits macOS Unix socket limits and rsync's -e syntax.
+stage=$(mktemp -d /tmp/ledi.XXXXXXXX)
+socket=$stage/ssh
+remote=pi@$DEST_HOST
+transport="ssh -S $socket -o BatchMode=yes -o ConnectTimeout=10"
+cleanup() {
+    if [ -S "$socket" ]; then
+        ssh -S "$socket" -O exit "$remote" >/dev/null 2>&1 || :
+    fi
+    rm -rf -- "$stage"
+}
+trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 printf 'Source: %s\nDestination: pi@%s:~/led-matrix-panel\n' "$root" "$DEST_HOST"
 printf '%s\n' '[1/5] Preparing layout and referenced images and fonts...'
-python3 - "$root" "$stage" <<'PY'
+time -p python3 - "$root" "$stage" <<'PY'
 import hashlib
 import json
-import shutil
 import sys
 from pathlib import Path
 
 root, stage = map(Path, sys.argv[1:])
-data = json.loads((root / "layout.json").read_text(encoding="utf-8"))
-layout = data
+layout = json.loads((root / "layout.json").read_text(encoding="utf-8"))
 assets_dir = stage / ".ledi-assets"
 assets_dir.mkdir()
 count = 0
@@ -38,9 +46,11 @@ for window in (window for scene in scenes for window in scene["windows"]):
         source = root / owner[key]
         if not source.is_file():
             raise FileNotFoundError(f"Referenced {key} file not found: {source}")
-        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        data = source.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
         destination = assets_dir / digest
-        shutil.copyfile(source, destination)
+        if not destination.exists():
+            destination.write_bytes(data)
         owner[key] = f".ledi-assets/{digest}"
         count += 1
 (stage / "layout.json").write_text(
@@ -49,21 +59,28 @@ for window in (window for scene in scenes for window in scene["windows"]):
 print(f"Prepared {count} referenced image(s) and font(s).")
 PY
 
-printf '%s\n' '[2/5] Checking the remote Git checkout and preparing directories...'
-ssh -o BatchMode=yes -o ConnectTimeout=10 "pi@$DEST_HOST" 'git -C "$HOME/led-matrix-panel" rev-parse --is-inside-work-tree >/dev/null && mkdir -p "$HOME/led-matrix-panel/src/led_matrix" "$HOME/led-matrix-panel/.ledi-assets"'
-printf '%s\n' '[3/5] Synchronizing Python source and bundled fonts...'
-rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    --exclude='__pycache__/' --include='*/' --include='*.py' --include='/fonts/***' --include='/artwork/***' --exclude='*' \
-    "$root/src/led_matrix/" "pi@$DEST_HOST:led-matrix-panel/src/led_matrix/"
-printf '%s\n' '[4/5] Synchronizing project configuration, ESP32 sources and referenced assets...'
-rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    "$root/pyproject.toml" "$root/.gitignore" "pi@$DEST_HOST:led-matrix-panel/"
-rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    --exclude='.pio/' --exclude='.vscode/' \
-    "$root/esp32-inputs/" "pi@$DEST_HOST:led-matrix-panel/esp32-inputs/"
-rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    "$stage/.ledi-assets/" "pi@$DEST_HOST:led-matrix-panel/.ledi-assets/"
+printf '%s\n' '[2/5] Connecting and checking the remote Git checkout...'
+time -p ssh -S "$socket" -o ControlMaster=yes -o ControlPersist=60 \
+    -o BatchMode=yes -o ConnectTimeout=10 "$remote" \
+    'git -C "$HOME/led-matrix-panel" rev-parse --is-inside-work-tree >/dev/null'
+
+printf '%s\n' '[3/5] Synchronizing source, configuration, firmware and assets...'
+time -p rsync -acv -e "$transport" \
+    --exclude='__pycache__/' --exclude='.pio/' --exclude='.vscode/' \
+    --include='/src/led_matrix/' --exclude='/src/*' \
+    --include='*/' --include='*.py' --include='/src/led_matrix/fonts/***' \
+    --include='/src/led_matrix/artwork/***' --exclude='/src/**' \
+    "$root/src" "$root/pyproject.toml" "$root/.gitignore" \
+    "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
+
+printf '%s\n' '[4/5] Checking the receiver serial dependency...'
+time -p ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=10 "$remote" '
+    cd "$HOME/led-matrix-panel" || exit 1
+    if [ -x .venv/bin/python ] && ! .venv/bin/python -c "from serial.tools.list_ports import comports; from serial import Serial" 2>/dev/null; then
+        .venv/bin/python -m pip install "pyserial>=3.5"
+    fi
+'
 printf '%s\n' '[5/5] Synchronizing the adjusted layout...'
-rsync -acv -e 'ssh -o BatchMode=yes -o ConnectTimeout=10' \
-    "$stage/layout.json" "pi@$DEST_HOST:led-matrix-panel/layout.json"
+time -p rsync -acv -e "$transport" \
+    "$stage/layout.json" "$remote:led-matrix-panel/layout.json"
 printf 'Copy to %s complete. Restart the application to load changed Python files.\n' "$DEST_HOST"

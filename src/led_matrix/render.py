@@ -15,17 +15,21 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
     frame = Image.new("RGB", (SIZE, SIZE))
-    display = next((settings_for("display", window.settings)
-                    for window in reversed(layout.windows)
-                    if window.visible and window.module == "display"), None)
+    display_window = next((window for window in reversed(layout.windows)
+                           if window.visible and window.module == "display"), None)
+    display = settings_for("display", display_window.settings) if display_window else None
+    display_state = None
     resample = DOWNSCALE_FILTERS[display["downscale_filter"] if display else "BOX"]
     resolution = int(display["render_resolution"]) if display else 512
-    if layer_states:
-        ids = {w.id for w in layout.windows if MODULES[w.module].stateful}
+    if layer_states is not None:
+        ids = {w.id for w in layout.windows if MODULES[w.module].stateful and w.module != "display"}
+        if display and display["mode"] == "lux":
+            ids.add(display_window.id)
+            display_state = layer_states.setdefault(display_window.id, {})
         for removed in layer_states.keys() - ids:
             del layer_states[removed]
     if display and display["pattern"] != "layout":
-        return output_frame(frame, now, directory, display, ambient_lux)
+        return output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state)
     for window in layout.windows:
         if window.visible and window.module != "display":
             settings = settings_for(window.module, window.settings)
@@ -42,4 +46,4 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
                     tile.paste((red, green, blue), (0, 0, *size), Image.new("L", size, alpha))
             MODULES[window.module].render(tile, window, settings, context)
             frame.paste(tile, (window.x, window.y))
-    return output_frame(frame, now, directory, display, ambient_lux) if display else frame
+    return output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state) if display else frame

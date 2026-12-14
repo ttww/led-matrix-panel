@@ -203,7 +203,11 @@ class Receiver(ThreadingHTTPServer):
 
     def input_status(self):
         with self.layout_lock:
-            return {"session": self.session, "scene": self.scene, "power": self.power,
+            brightness = self.frame.info.get("brightness", {
+                "source": "unscaled", "lux": None, "target": 100, "current": 100})
+            if not self.power:
+                brightness = {"source": "off", "lux": None, "target": 0, "current": 0}
+            return {"brightness": brightness, "session": self.session, "scene": self.scene, "power": self.power,
                     "motion": None, "lux": self.lux, "events": list(self.events)}
 
     def press(self, action, source):
