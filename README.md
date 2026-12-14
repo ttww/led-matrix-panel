@@ -57,6 +57,10 @@ order and colors.
 
 ### Art gallery
 
+Search the [artwork catalog](docs/artwork-catalog.md) by category, title or
+subject before adding a new image. Include a short description in the catalog
+for each new motif. Select **M.C. Escher** for optical illusions and tilings.
+
 The **Art** layer can show a single artwork or cycle through its collections.
 Choose a title under **Image**, or select **Slideshow** and pick a **Style**.
 

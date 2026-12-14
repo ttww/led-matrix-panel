@@ -20,6 +20,7 @@ ORIGINAL_STYLES = {
     "Dutch Still Life": ("14",),
     "Art Nouveau": ("15",),
     "Romanticism": ("16",),
+    "M.C. Escher": (),
 }
 
 
@@ -28,7 +29,7 @@ def collection(directory):
 
 
 NEW_ARTWORK = {
-    style: collection("styles/" + style.lower().replace(" ", "-"))
+    style: collection("styles/" + style.lower().replace(".", "").replace(" ", "-"))
     for style in ORIGINAL_STYLES
 }
 ART_STYLES = {
