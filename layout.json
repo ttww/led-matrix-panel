@@ -181,11 +181,12 @@
         "pattern": "layout",
         "mode": "lux",
         "brightness": 88,
-        "minimum": 69,
+        "minimum": 2,
         "rotation": "270",
-        "downscale_filter": "NEAREST",
+        "downscale_filter": "BOX",
         "contrast": 137,
-        "saturation": 135
+        "saturation": 135,
+        "render_resolution": "512"
       }
     },
     {
