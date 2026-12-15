@@ -19,30 +19,12 @@ from .hardware_panel import HardwarePanel, InputPanel, load_panel_preferences
 from .inputs import draw_feedback
 from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
-from .registry import MODULES
+from .registry import LAYER_NAMES, MODULES
 from .receiver import BrowserPreview
 from .render import render
 from .settings import settings_for
 
 from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
-
-
-LAYER_NAMES = {
-    "analog": "Clock-Analog",
-    "art": "Art",
-    "clock": "Clock-Digital",
-    "date": "Date",
-    "display": "Display",
-    "eyes": "Eyes",
-    "forecast": "Forecast",
-    "life": "Game of Life",
-    "mandelbrot": "Mandelbrot",
-    "photo": "Photo",
-    "seasonal": "Seasonal Scenes",
-    "tesseract": "Tesseract",
-    "ticker": "Text Ticker",
-    "weather": "Weather",
-}
 
 
 def layer_name(window):
@@ -611,7 +593,7 @@ class Simulator:
             try:
                 port = int(self.sync_port.get())
                 self.publisher = Publisher(self.path.parent, port, self.sync_host.get().strip(),
-                                           ssh=self.sync_mode.get() == "SSH tunnel")
+                                           ssh=self.sync_mode.get() == "SSH tunnel", resume=not persist)
             except ValueError as exc:
                 self.sync_enabled.set(False)
                 self.sync_status.configure(text=f"Error • {exc}")

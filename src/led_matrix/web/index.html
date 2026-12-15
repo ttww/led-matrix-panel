@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101416">
+  <title>Matrix editor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/editor.css">
+  <script defer src="/editor.js"></script>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 32 32" width="32" height="32" fill="currentColor" aria-hidden="true">
+    <path d="M1 1h8v8H1zM12 1h8v8h-8zM23 1h8v8h-8zM1 12h8v8H1zM12 12h8v8h-8zM1 23h8v8H1z"/>
+    <path opacity=".36" d="M23 12h8v8h-8zM12 23h8v8h-8zM23 23h8v8h-8z"/>
+  </svg>Matrix editor</h1>
+  <span id="status" role="status">Connecting…</span>
+  <button id="retry" hidden>Retry</button>
+  <button id="reload">Reload</button>
+  <button id="hardware" hidden>Hardware</button>
+</header>
+<div id="notice" role="alert" hidden></div>
+<main hidden>
+  <div id="toolbar">
+    <label for="sets">Layout set</label>
+    <select id="sets"></select>
+    <button id="copy">+ Copy</button>
+    <button id="rename">Rename</button>
+  </div>
+  <section class="preview">
+    <div class="bar">
+      <h2><i id="live"></i>Live preview</h2>
+      <span class="mono" id="resolution"></span>
+      <a href="/" target="_blank" rel="noopener">Full screen ↗</a>
+    </div>
+    <div id="stage">
+      <img id="frame" draggable="false" alt="Receiver frame">
+      <div id="selection" hidden><span id="move"></span><span id="resize"></span></div>
+    </div>
+    <div class="transport">
+      <button data-action="previous" aria-label="Previous set">‹ &nbsp; Previous</button>
+      <button data-action="power" id="power"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/></svg>Power</button>
+      <button data-action="next" aria-label="Next set">Next &nbsp; ›</button>
+    </div>
+    <div class="readings">
+      <div>Ambient light<strong id="lux">—</strong></div>
+      <div>Brightness<strong id="brightness">—</strong></div>
+      <div>Target<strong id="target">—</strong></div>
+      <div>Source<strong id="source">—</strong></div>
+    </div>
+    <p id="event"></p>
+  </section>
+  <section class="layers">
+    <div class="bar"><h2>Layers</h2><small>Front first</small></div>
+    <div id="layers"></div>
+    <div class="order">
+      <button id="up">↑ &nbsp; Up</button><button id="down">↓ &nbsp; Down</button>
+    </div>
+  </section>
+  <section class="properties">
+    <div class="bar"><h2 id="title">Properties</h2><button id="revert">Revert</button></div>
+    <div id="geometry"></div>
+    <div id="fields"></div>
+  </section>
+</main>
+<dialog id="settings">
+  <form id="profile">
+    <div class="bar"><h2>Hardware</h2><button type="button" id="close">Close</button></div>
+    <p>Leave fields blank to inherit startup values. Applying changes may restart the driver.</p>
+    <div id="options"></div>
+    <p id="hardwareError" role="alert"></p>
+    <div class="order"><button type="button" id="reset">Clear overrides</button><button class="primary" id="apply">Apply changes</button></div>
+  </form>
+</dialog>
+</body>
+</html>

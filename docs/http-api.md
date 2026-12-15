@@ -10,6 +10,10 @@ routes on the same port as layout sync.
 | --- | --- | --- |
 | `GET /` | None | `200` HTML browser preview |
 | `GET /frame.png` | None | `200` PNG, logical 128 × 128 RGB frame |
+| `GET /editor` | None | `200` browser layout editor |
+| `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
+| `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
+| `POST /assets/photo`, `POST /assets/font` | Raw file, up to 32 MiB | `200` JSON with a `path` such as `assets/<sha256>` |
 | `HEAD /assets/<sha256>` | None | `204` if the asset is cached, `404` if missing |
 | `PUT /assets/<sha256>` | Raw file, up to 32 MiB | `204` |
 | `PUT /layout` | UTF-8 JSON snapshot, up to 512 KiB | `204` |
@@ -21,10 +25,32 @@ routes on the same port as layout sync.
 The server sends `Cache-Control: no-store`. The built-in browser page
 polls `/frame.png` about every 100 ms and retries after a second if the image
 fails to load. The PNG shows the renderer's output before physical-panel
-rotation or scaling. The API has no login or API key. An `Origin` header
-causes writes and requests to hardware or input routes to return `403`.
+rotation or scaling. The API has no login or API key. For writes and reads
+of layout, module, hardware and input data, the server permits requests with
+no `Origin` header or a single `Origin` matching `http://` plus the request's
+`Host`, including the port. Other origins receive `403`.
 On receivers bound to loopback, those requests require a `Host` of
 `localhost` or `127.0.0.1`, optionally with the port.
+
+## Edit the running layout
+
+The [web editor](../README.md#web-editor) loads the layout and module metadata
+from the same receiver. The first read of a startup layout imports its images
+and fonts into the receiver cache. The browser uploads new files as raw bytes
+using the POST routes. The receiver checks the file format and computes the
+digest, so uploads work over plain HTTP on a trusted LAN.
+
+Send the latest quoted `ETag` in `If-Match` on `PUT /layout`. Each successful
+PUT returns the current tag. A stale tag returns `412` without changing the
+display. The `etag` in `GET /inputs` lets editors detect changes while polling.
+Tags change on receiver restart. Legacy PUT requests without a precondition
+can still replace the entire layout.
+
+- `X-Select-Set: 1` selects the submitted active set even if a physical button
+  previously selected a different one. The web editor uses this when saving.
+- `X-Resume-Sync: 1` protects automatic desktop reconnects. A different,
+  nonempty receiver snapshot returns `412`. A manual reconnect publishes the
+  desktop copy, then uses `If-Match` on subsequent writes.
 
 ## Upload assets and publish a layout
 
@@ -155,6 +181,7 @@ and its supported combinations.
 | `400` | Invalid JSON, layout, profile or digest, or incomplete upload |
 | `403` | Origin or loopback host check failed |
 | `404` | Unknown path, missing asset, or hardware routes on a preview-only receiver |
+| `412` | Layout revision or automatic sync conflict |
 | `413` | Request size outside the permitted limit or hardware message too large |
 | `500` | Receiver I/O error, profile save error, or driver start failure |
 | `501` | HTTP method has no handler |

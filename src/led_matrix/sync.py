@@ -59,8 +59,12 @@ def assets(window):
         yield settings, "font"
 
 
+class LayoutConflict(Exception):
+    """The receiver has newer edits than this publisher."""
+
+
 class Publisher:
-    def __init__(self, directory, port, host="127.0.0.1", ssh=False):
+    def __init__(self, directory, port, host="127.0.0.1", ssh=False, resume=False):
         if not 1 <= port <= 65535:
             raise ValueError("Port must be between 1 and 65535")
         pattern = r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?" if ssh else ""
@@ -79,6 +83,8 @@ class Publisher:
         self.status = "Connecting…"
         self.files = {}
         self.last = None
+        self.resume = resume
+        self.etag = None
         self.heartbeat = 0
 
     @property
@@ -131,13 +137,23 @@ class Publisher:
         host, port = ("127.0.0.1", self.local_port) if self.ssh else (self.host, self.port)
         connection = HTTPConnection(host, port, timeout=5)
         try:
-            connection.request(method, path, body)
+            headers = {}
+            if path == "/layout":
+                if self.etag:
+                    headers["If-Match"] = self.etag
+                elif self.resume:
+                    headers["X-Resume-Sync"] = "1"
+            connection.request(method, path, body, headers)
             response = connection.getresponse()
             message = response.read()
             if response.status == 404 and method == "HEAD":
                 return False
+            if response.status == 412:
+                raise LayoutConflict()
             if response.status != 204:
                 raise ValueError(message.decode(errors="replace")[:100] or str(response.status))
+            if path == "/layout":
+                self.etag = response.getheader("ETag")
             return True
         finally:
             connection.close()
@@ -201,6 +217,9 @@ class Publisher:
                 self.status = "Connected"
                 if self.ssh:
                     self.status += f" • 127.0.0.1:{self.local_port}"
+            except LayoutConflict:
+                self.status = "Sync paused • receiver changed. Reconnect to replace it with this layout."
+                self.next_check = float("inf")
             except (OSError, HTTPException, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
                 self.status = f"Error • retrying • {str(exc)[:140]}"
                 self.heartbeat = 0

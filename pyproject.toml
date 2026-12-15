@@ -16,6 +16,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 rgb_frame_driver = ["COPYING", "README.md"]
 led_matrix = [
+    "web/*.html", "web/*.css", "web/*.js",
     "fonts/*/*.ttf", "fonts/*/OFL.txt", "artwork/*.png",
     "artwork/*/*.png", "artwork/styles/*/*.png",
 ]

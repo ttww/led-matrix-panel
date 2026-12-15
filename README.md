@@ -1,7 +1,7 @@
 # LED Matrix Panel
 
 Python application for composing and displaying layered content on a 128 × 128
-RGB LED matrix. Includes a desktop simulator and layout editor, PNG export,
+RGB LED matrix. Includes web and desktop layout editors, a simulator, PNG export,
 and Raspberry Pi output using
 [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix).
 
@@ -153,6 +153,39 @@ lights and snow outside the window to the room scene. Enable **Animation** in
 the seasonal layer to play these effects; the photo layer displays still images.
 
 ![Animated sleigh with snowfall and Christmas room with twinkling lights](previews/readme/christmas-images.gif)
+
+## Web editor
+
+Open [the web editor on ledi](http://ledi.local:8765/editor) when the matrix
+service is running on your trusted LAN. Substitute your own receiver hostname
+if needed. The existing [full-screen preview](http://ledi.local:8765/) stays
+available at the root URL. Both pages use the same Python renderer. The editor
+uses plain HTML, CSS and JavaScript and needs no additional dependencies.
+
+To try the editor locally without Tk or a Raspberry Pi, run the following
+command after [installation](#installation) and open
+[the local editor](http://127.0.0.1:8765/editor).
+
+```sh
+.venv/bin/python -m led_matrix --output receiver --layout layout.json --receiver-dir .receiver/web
+```
+
+- Choose a set or copy one to experiment. Select a layer to edit its properties.
+  The checkboxes control visibility. The list shows the front layer first.
+- Drag a layer or its upper-left handle to move it. Drag the lower-right
+  handle to resize, or enter exact pixel coordinates. **Revert** restores the
+  selected layer to its state when selected.
+- Changes go live automatically. **In sync** means the receiver accepted the
+  layout. It saves to its own directory after two seconds of inactivity.
+  A saved receiver layout takes precedence over the startup file. The editor
+  leaves the original `layout.json` intact.
+- Use **Hardware** in matrix mode to change driver settings. Anyone who can
+  reach the port can control the display. Keep the port on a trusted network.
+
+Disconnect desktop Live sync before switching to web editing. Updated clients
+pause on conflicting edits. **Reload** in the browser discards the local draft
+and reads the receiver again. Manually reconnecting the desktop editor replaces
+the receiver layout with the desktop copy.
 
 ## Local simulator
 
@@ -354,8 +387,8 @@ Start the desktop simulator with `.venv/bin/python -m led_matrix`, click
 Set the receiver HTTP port (default 8765) and check **Connect**. The editor
 immediately publishes its layout. The simulator saves the last mode, host,
 port and **Connect** checkbox in a local `.live-sync.json` beside the layout.
-When **Connect** was checked, the simulator reconnects and publishes the loaded
-layout on startup. Uncheck **Connect** before switching targets or to disable
+When **Connect** was checked, the simulator reconnects on startup. It pauses
+if the receiver already has a different nonempty layout. Uncheck **Connect** before switching targets or to disable
 autoconnect.
 
 - **SSH tunnel**: set Host to your Raspberry Pi's SSH destination, for example

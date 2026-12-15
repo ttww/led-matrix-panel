@@ -141,3 +141,22 @@ def http_request(address, request):
                                   for key in ("profile", "cli", "defaults", "overrides")):
         raise ValueError("The hardware service must be updated to report parameter sources")
     return details
+
+FIELDS = (
+    ("rows", "Panel rows", "--rows", "Pixel height of one panel."),
+    ("cols", "Panel columns", "--cols", "Pixel width of one panel."),
+    ("chain", "Panels per chain", "--chain", "Number of panels wired in series per output."),
+    ("parallel", "Parallel outputs", "--parallel", "Number of independent chains connected to the adapter."),
+    ("hardware_mapping", "GPIO mapping", "--hardware-mapping", "Adapter wiring name, for example regular."),
+    ("pixel_mapper_config", "Pixel mapper", "--pixel-mapper-config", "Physical arrangement, for example U-mapper."),
+    ("panel_type", "Panel chipset", "--panel-type", "Initialization sequence, for example FM6126A."),
+    ("brightness", "Driver brightness (%)", "--brightness", "Brightness limit from 1 to 100 percent."),
+    ("gpio_slowdown", "GPIO slowdown", "--gpio-slowdown", "Adds time between GPIO writes."),
+    ("pwm_bits", "PWM bits", "--pwm-bits", "Color depth from 1 to 11 bits."),
+    ("pwm_lsb_nanoseconds", "PWM LSB (ns)", "--pwm-lsb-ns", "Duration of the shortest PWM pulse."),
+    ("limit_refresh_rate_hz", "Refresh limit (Hz)", "--refresh-limit", "Use 0 for no explicit limit."),
+    ("multiplexing", "Multiplexing", "--multiplexing", "Panel-specific multiplexing mapping."),
+    ("row_address_type", "Row addressing", "--row-address-type", "Panel-specific row addressing protocol."),
+    ("scan_mode", "Scan mode", "--scan-mode", "0 for progressive, 1 for interlaced."),
+    ("disable_hardware_pulsing", "Disable hardware pulsing", "--no-hardware-pulse", "Use software-timed pulses."),
+)

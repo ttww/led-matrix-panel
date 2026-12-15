@@ -19,3 +19,20 @@ MODULES = {
     for module in (PHOTO, CLOCK, WEATHER, DATE, FORECAST, ANALOG,
                    EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, ART, MANDELBROT)
 }
+
+LAYER_NAMES = {
+    "analog": "Clock-Analog",
+    "art": "Art",
+    "clock": "Clock-Digital",
+    "date": "Date",
+    "display": "Display",
+    "eyes": "Eyes",
+    "forecast": "Forecast",
+    "life": "Game of Life",
+    "mandelbrot": "Mandelbrot",
+    "photo": "Photo",
+    "seasonal": "Seasonal Scenes",
+    "tesseract": "Tesseract",
+    "ticker": "Text Ticker",
+    "weather": "Weather",
+}

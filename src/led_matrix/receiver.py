@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PIL import Image
 
+from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layout import Layout, SIZE
@@ -34,10 +35,15 @@ class PreviewHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, status, data=b"", mime="text/plain"):
+    def reply(self, status, data=b"", mime="text/plain", etag=None):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if self.path.partition("?")[0] == "/editor":
+            self.send_header("X-Frame-Options", "DENY")
+        if etag is not None:
+            self.send_header("ETag", etag)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         if data:
@@ -75,19 +81,52 @@ class BrowserPreview(ThreadingHTTPServer):
 class Handler(PreviewHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
-        if path == "/hardware":
+        if path in PAGES:
+            filename, mime = PAGES[path]
+            self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
+        elif path == "/hardware":
             self.hardware_request("read")
-        elif path == "/inputs":
-            if self.control_allowed():
-                self.reply(200, json.dumps(self.server.input_status()).encode(), "application/json")
-            else:
+        elif path in ("/inputs", "/modules", "/layout"):
+            if not self.control_allowed():
                 self.reply(403)
+                return
+            etag = None
+            if path == "/inputs":
+                payload = self.server.input_status()
+            elif path == "/modules":
+                payload = editor_schema(self.server.hardware is not None)
+            else:
+                try:
+                    with self.server.layout_lock:
+                        payload = self.server.snapshot()
+                        etag = self.server.etag
+                except (OSError, ValueError):
+                    self.reply(500, b"Cannot import startup assets")
+                    return
+            self.reply(200, json.dumps(payload).encode(), "application/json", etag)
         else:
             super().do_GET()
 
     def do_POST(self):
         prefix, _, action = self.path.rpartition("/")
-        if prefix != "/inputs" or action not in BUTTONS:
+        if prefix == "/assets" and action in ("photo", "font"):
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 < size <= MAX_ASSET:
+                    self.reply(413)
+                    return
+                data = self.rfile.read(size)
+                if len(data) != size:
+                    raise ValueError("Incomplete upload")
+                name = store_asset(self.server.directory, data, action)
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                self.reply(400, b"Cannot read or store this file")
+                return
+            self.reply(200, json.dumps({"path": name}).encode(), "application/json")
+        elif prefix != "/inputs" or action not in BUTTONS:
             self.reply(404)
         elif not self.control_allowed():
             self.reply(403)
@@ -101,9 +140,11 @@ class Handler(PreviewHandler):
         self.reply(204 if found else 404)
 
     def control_allowed(self):
-        host = self.headers.get("Host", "").partition(":")[0].lower()
-        return not self.headers.get("Origin") and (
-            not self.server.local_only or host in ("127.0.0.1", "localhost"))
+        host = self.headers.get("Host", "").lower()
+        if self.server.local_only and host.partition(":")[0] not in ("127.0.0.1", "localhost"):
+            return False
+        origins = self.headers.get_all("Origin", [])
+        return not origins or origins == ["http://" + host]
 
     def hardware_request(self, action):
         if self.server.hardware is None:
@@ -148,24 +189,32 @@ class Handler(PreviewHandler):
             data = self.rfile.read(size)
             if len(data) != size:
                 raise ValueError("Incomplete upload")
-            with self.server.layout_lock:
-                if name == "layout":
+            etag = None
+            if name == "layout":
+                with self.server.layout_lock:
+                    if self.headers.get("If-Match", self.server.etag) != self.server.etag:
+                        self.reply(412, b"Layout changed on the receiver. Reload before editing.")
+                        return
+                    if (self.headers.get("X-Resume-Sync") == "1"
+                            and self.server.scenes != LayoutSets.single(Layout([]))
+                            and self.server.snapshot() != json.loads(data)):
+                        self.reply(412, b"Receiver has a different layout")
+                        return
                     self.server.accept_layout(data)
-                else:
-                    if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
-                        raise ValueError("Asset digest mismatch")
-                    path = self.server.directory / name
-                    if not path.exists():
-                        temporary = path.with_suffix(".part")
-                        temporary.write_bytes(data)
-                        temporary.replace(path)
+                    if self.headers.get("X-Select-Set") == "1":
+                        self.server.scene = self.server.scenes.active
+                    etag = self.server.etag
+            else:
+                if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
+                    raise ValueError("Asset digest mismatch")
+                store_asset(self.server.directory, data)
         except (ValueError, RecursionError, Image.DecompressionBombError) as exc:
             self.reply(400, str(exc).encode())
             return
         except OSError as exc:
             self.reply(500, str(exc).encode())
             return
-        self.reply(204)
+        self.reply(204, etag=etag)
 
 
 class Receiver(ThreadingHTTPServer):
@@ -179,6 +228,9 @@ class Receiver(ThreadingHTTPServer):
         self.feedback = None
         self.feedback_until = 0
         self.session = uuid4().hex
+        self.etag = f'"{uuid4().hex}"'
+        self.startup = False
+        self.portable = None
         self.serial = 0
         self.events = deque(maxlen=32)
         (directory / "assets").mkdir(parents=True, exist_ok=True)
@@ -188,7 +240,8 @@ class Receiver(ThreadingHTTPServer):
         elif initial_path is not None:
             scenes = (LayoutSets.load(initial_path, MODULES) if initial_path.exists()
                       else LayoutSets.single(Layout.demo()))
-            frame_directory = initial_directory
+            frame_directory = initial_directory or initial_path.parent
+            self.startup = True
         else:
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.scenes, self.frame_directory = scenes, frame_directory
@@ -201,13 +254,21 @@ class Receiver(ThreadingHTTPServer):
     def layout(self):
         return self.scenes.layouts[self.scene]
 
+    def snapshot(self):
+        if not self.startup:
+            return self.scenes.to_dict()
+        if self.portable is None:
+            self.portable = startup_snapshot(self.scenes, self.frame_directory, self.directory)
+        return self.portable
+
     def input_status(self):
         with self.layout_lock:
             brightness = self.frame.info.get("brightness", {
                 "source": "unscaled", "lux": None, "target": 100, "current": 100})
             if not self.power:
                 brightness = {"source": "off", "lux": None, "target": 0, "current": 0}
-            return {"brightness": brightness, "session": self.session, "scene": self.scene, "power": self.power,
+            return {"brightness": brightness, "session": self.session, "etag": self.etag,
+                    "scene": self.scene, "power": self.power,
                     "motion": None, "lux": self.lux, "events": list(self.events)}
 
     def press(self, action, source):
@@ -253,6 +314,9 @@ class Receiver(ThreadingHTTPServer):
             if candidate.active != self.scenes.active or self.scene not in candidate.layouts:
                 self.scene = candidate.active
             self.scenes, self.frame_directory = candidate, self.directory
+            self.startup = False
+            self.portable = None
+            self.etag = f'"{uuid4().hex}"'
 
 
 def serve(directory, port, bind="127.0.0.1", frame_output=None,
@@ -263,6 +327,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     with Receiver(directory, port, bind, initial_path, initial_directory, hardware) as server, \
             watch_inputs(input_options or {}, server.press, server.set_lux):
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
+        print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
         start = time.monotonic()
         published = (server.scenes, server.frame_directory)
         changed = start

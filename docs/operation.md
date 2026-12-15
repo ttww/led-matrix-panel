@@ -1,6 +1,11 @@
 # Operating modes
 
-The editor previews the active layout set in its own window. When connected to a
+Both receiver modes serve the [web editor](../README.md#web-editor) at
+`/editor` on the preview port. It edits the receiver directly, follows the
+current scene and uses the same display controls as the desktop editor.
+No desktop process is required.
+
+The desktop editor previews the active layout set in its own window. When connected to a
 receiver, preview mode follows its scene selection and power state. Editing keeps
 the current layout draft visible. **Local browser…**
 button opens the same rendered frame at `http://127.0.0.1:<local-port>/`.
@@ -29,7 +34,8 @@ To run a local receiver independently of the editor, start
 `.venv/bin/python -m led_matrix --output receiver` and connect Live Sync to
 `127.0.0.1:8765`. **Receiver browser…** then opens that receiver. Its preview
 starts from the last accepted layout in `.receiver/layout.json` or is blank
-until it receives a layout.
+until it receives a layout. Pass `--layout layout.json` to seed a new receiver
+from the local layout instead.
 
 ## 2. Local editor with a remote RGB display
 

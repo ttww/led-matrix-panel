@@ -11,7 +11,7 @@ from .render import render
 
 def main():
     parser = argparse.ArgumentParser(description="Preview the 128 × 128 house display")
-    parser.add_argument("--layout", type=Path, default=Path("layout.json"))
+    parser.add_argument("--layout", type=Path)
     parser.add_argument("--output", choices=["window", "png", "receiver", "matrix"], default="window")
     parser.add_argument("--png", type=Path, default=Path("preview.png"))
     parser.add_argument("--scale", type=int, choices=range(2, 13), default=5)
@@ -41,11 +41,12 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Expected a port between 1 and 65535")
-    path = args.layout.resolve()
+    path = (args.layout or Path("layout.json")).resolve()
     try:
         if args.output == "receiver":
             from .receiver import serve
-            serve(args.receiver_dir.resolve(), args.port, args.bind)
+            serve(args.receiver_dir.resolve(), args.port, args.bind,
+                  initial_path=path if args.layout else None, initial_directory=path.parent)
             return
         if args.output == "matrix":
             from .matrix_service import serve_matrix

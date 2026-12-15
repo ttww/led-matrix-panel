@@ -78,6 +78,7 @@ class DeploymentScriptsTest(unittest.TestCase):
         source.mkdir(parents=True)
         (source / "new.py").write_text("value = 1\n", encoding="utf-8")
         (source / "ignored.txt").write_text("not Python", encoding="utf-8")
+        shutil.copytree(ROOT / "src/led_matrix/web", source / "web")
         artwork = source / "artwork"
         artwork.mkdir()
         (artwork / "santa-sleigh.png").write_bytes(b"bundled scene image")
@@ -121,6 +122,8 @@ class DeploymentScriptsTest(unittest.TestCase):
         for name in ("__main__.py", "__init__.py", "README.md", "COPYING"):
             self.assertTrue((self.remote / "src/rgb_frame_driver" / name).is_file(), name)
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
+        for name in ("index.html", "editor.css", "editor.js"):
+            self.assertTrue((self.remote / "src/led_matrix/web" / name).is_file())
         self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
         self.assertTrue((self.remote / "esp32-inputs/src/main.cpp").exists())
         self.assertFalse((self.remote / "esp32-inputs/.pio").exists())
