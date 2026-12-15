@@ -6,7 +6,7 @@ from random import Random
 
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import SIZE, Window
-from .photo import draw_photo
+from .photo import IMAGE_MODE, draw_photo, prefetch
 
 
 ARTWORK_DIR = Path(__file__).resolve().parents[1] / "artwork"
@@ -92,16 +92,43 @@ def random_image(style, cycle, index):
     return images[index]
 
 
+def slide_at(style, mode, slot):
+    images = COLLECTIONS[style]
+    cycle, index = divmod(slot, len(images))
+    return random_image(style, cycle, index) if mode == RANDOM else images[index]
+
+
+def matching_variant(path, size):
+    width, height = size
+    if width == height:
+        return path
+    folder = "wide" if width > height else "portrait"
+    variant = path.parent / folder / path.name
+    return variant if variant.is_file() else path
+
+
 def art(tile, window, settings, context):
-    if settings["image"] not in (SLIDESHOW, RANDOM):
-        draw_photo(tile, IMAGES_BY_TITLE[settings["image"]], mode="fit", zoom=100, resample=context.resample)
-        return
-    images = COLLECTIONS[settings["style"]]
-    if images:
+    selection = settings["image"]
+    mode = settings.get("mode", "fit")
+    upcoming = None
+    if selection in (SLIDESHOW, RANDOM):
+        style = settings["style"]
+        if not COLLECTIONS[style]:
+            return
         slot = int(context.now.timestamp() // settings["interval"])
-        cycle, index = divmod(slot, len(images))
-        image = random_image(settings["style"], cycle, index) if settings["image"] == RANDOM else images[index]
-        draw_photo(tile, image, mode="fit", zoom=100, resample=context.resample)
+        image = slide_at(style, selection, slot)
+        if len(COLLECTIONS[style]) > 1:
+            upcoming = slide_at(style, selection, slot + 1)
+    else:
+        image = IMAGES_BY_TITLE[selection]
+    if mode == "auto":
+        image = matching_variant(image, tile.size)
+        if upcoming:
+            upcoming = matching_variant(upcoming, tile.size)
+        mode = "fit"
+    draw_photo(tile, image, mode, 100, context.resample)
+    if upcoming and tile is not None:
+        prefetch(upcoming, tile.size, mode, context.resample)
 
 
 ART = Module(
@@ -109,6 +136,7 @@ ART = Module(
     {
         "image": Field("Image", SLIDESHOW, (SLIDESHOW, RANDOM, *sorted(IMAGES_BY_TITLE))),
         "style": Field("Style", "All", tuple(COLLECTIONS)),
+        "mode": Field("Image mode", "fit", (*IMAGE_MODE.choices, "auto")),
         "background": BACKGROUND,
         "interval": Field("Time per image", 10, bounds=(1, 120), unit="s"),
     },

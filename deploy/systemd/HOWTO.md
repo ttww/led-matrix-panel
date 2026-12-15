@@ -4,9 +4,20 @@ The service loads Python code from `/home/pi/led-matrix-panel/src` using
 the checkout's `.venv`. The supervisor starts as root, so anyone who can
 modify the checkout or virtual environment can run code as root.
 
+## Web editor
+
+Open [the editor](http://ledi.local:8765/editor) or
+[the full-screen preview](http://ledi.local:8765/). Both run in the matrix
+service. Keep port 8765 on a trusted network. The editor has no login.
+
+**Save** and autosave write to `/var/lib/led-matrix-pi/receiver/layout.json`.
+This file takes precedence over the checkout's initial `layout.json` on restart.
+
 ## Update the application
 
-Run `./copy_to_ledi.sh` on the development machine. Then run this on the Pi:
+Run `./copy_to_ledi.sh` on the development machine. If the unit changed,
+follow the installation steps below. For code changes alone, restart the
+service on the Pi. A reload only refreshes the hardware profile.
 
 ```sh
 sudo systemctl restart led-matrix.service

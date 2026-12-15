@@ -16,10 +16,10 @@ from PIL import Image
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
-from .layout import Layout, SIZE
+from .layout import Layout
 from .layout_sets import LayoutSets
 from .registry import MODULES
-from .render import render
+from .render import blank_frame, render
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
 from .weather import WeatherCache
 
@@ -27,7 +27,7 @@ ASSET = re.compile(r"assets/[0-9a-f]{64}")
 PREVIEW = b"""<!doctype html><title>LED Matrix</title>
 <style>body{background:#161616;display:grid;place-items:center;height:100vh;margin:0}
 img{width:90vmin;image-rendering:pixelated}</style>
-<img alt="Matrix" onload="setTimeout(refresh,100)" onerror="setTimeout(refresh,1000)">
+<img alt="Matrix" onload="this.style.imageRendering=this.naturalWidth>128?'auto':'pixelated';setTimeout(refresh,100)" onerror="setTimeout(refresh,1000)">
 <script>function refresh(){document.querySelector('img').src='/frame.png?'+Date.now()}refresh()</script>"""
 
 
@@ -55,7 +55,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.reply(200, PREVIEW, "text/html")
         elif path == "/frame.png":
             buffer = io.BytesIO()
-            self.server.frame.save(buffer, format="PNG")
+            self.server.frame.save(buffer, format="PNG", compress_level=1)
             self.reply(200, buffer.getvalue(), "image/png")
         else:
             self.reply(404)
@@ -200,7 +200,7 @@ class Handler(PreviewHandler):
                             and self.server.snapshot() != json.loads(data)):
                         self.reply(412, b"Receiver has a different layout")
                         return
-                    self.server.accept_layout(data)
+                    self.server.accept_layout(data, save=self.headers.get("X-Save-Layout") == "1")
                     if self.headers.get("X-Select-Set") == "1":
                         self.server.scene = self.server.scenes.active
                     etag = self.server.etag
@@ -245,6 +245,7 @@ class Receiver(ThreadingHTTPServer):
         else:
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.scenes, self.frame_directory = scenes, frame_directory
+        self.saved = (scenes, frame_directory)
         self.scene = scenes.active
         self.frame = render(self.layout, datetime.now().astimezone(), 0, frame_directory)
         super().__init__((bind, port), Handler)
@@ -295,7 +296,7 @@ class Receiver(ThreadingHTTPServer):
         connection.settimeout(10)
         return connection, address
 
-    def accept_layout(self, data):
+    def accept_layout(self, data, *, save=False):
         snapshot = json.loads(data)
         candidate = LayoutSets.from_dict(snapshot, MODULES)
         for layout in candidate.layouts.values():
@@ -306,11 +307,16 @@ class Receiver(ThreadingHTTPServer):
                         raise ValueError("Missing or invalid asset")
                 if "lux_file" in window.settings:
                     raise ValueError("The lux source is local to the receiver")
-        if (candidate, self.directory) != (self.scenes, self.frame_directory):
+        changed = (candidate, self.directory) != (self.scenes, self.frame_directory)
+        if changed:
             now = datetime.now().astimezone()
             for name, layout in candidate.layouts.items():
                 if self.frame_directory != self.directory or self.scenes.layouts.get(name) != layout:
                     render(layout, now, 0, self.directory)
+        if save:
+            candidate.save(self.path)
+            self.saved = (candidate, self.directory)
+        if changed:
             if candidate.active != self.scenes.active or self.scene not in candidate.layouts:
                 self.scene = candidate.active
             self.scenes, self.frame_directory = candidate, self.directory
@@ -331,7 +337,6 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
         start = time.monotonic()
         published = (server.scenes, server.frame_directory)
         changed = start
-        saved = published
         previous_scene = server.scene
         Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -345,10 +350,12 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                 if published != current:
                     published = current
                     changed = now
-                if saved != published and now - changed >= 2:
+                if server.saved != published and now - changed >= 2:
                     try:
-                        published[0].save(server.path)
-                        saved = published
+                        with server.layout_lock:
+                            if published == (server.scenes, server.frame_directory) and server.saved != published:
+                                published[0].save(server.path)
+                                server.saved = published
                     except OSError as exc:
                         print(f"Cannot persist layout: {exc}", flush=True)
                         changed = now
@@ -357,7 +364,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     previous_scene = scene
                 frame = (render(layout, datetime.now().astimezone(), now-start, current[1],
                                 weather.get, forecast.get, layer_states=layer_states, ambient_lux=lux)
-                         if power else Image.new("RGB", (SIZE, SIZE)))
+                         if power else blank_frame(layout))
                 if feedback:
                     draw_feedback(frame, feedback)
                 server.frame = frame
@@ -371,5 +378,5 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
             weather.close()
             forecast.close()
             with server.layout_lock:
-                if saved != (server.scenes, server.frame_directory):
+                if server.saved != (server.scenes, server.frame_directory):
                     server.scenes.save(server.path)

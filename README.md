@@ -91,6 +91,11 @@ phenomena and scientific instruments. **National Landmarks** includes the
 Eiffel Tower, Sydney Opera House and Hamburg’s Elbphilharmonie. Try
 **Blacklight** or **Silhouettes** for strong contrast on the matrix.
 
+New ART masters use **2048 × 2048 px** square PNGs. Run
+`./scripts/export_artwork.sh` with ImageMagick 7 to export the complete
+collection to `build/Art-2048x2048/`. Older 512 px assets are enlarged with
+Lanczos, preserving their framing. The export stays off the Pi.
+
 The **Art** layer can show a single artwork or cycle through its collections.
 Choose a title under **Image**, or select **Slideshow** or **Random** and pick a **Style**.
 
@@ -175,6 +180,8 @@ command after [installation](#installation) and open
 - Drag a layer or its upper-left handle to move it. Drag the lower-right
   handle to resize, or enter exact pixel coordinates. **Revert** restores the
   selected layer to its state when selected.
+- Click **Save** in the header or press **Ctrl+S** / **⌘S** to write all sets
+  immediately to the receiver's layout file. **Saved** confirms the write.
 - Changes go live automatically. **In sync** means the receiver accepted the
   layout. It saves to its own directory after two seconds of inactivity.
   A saved receiver layout takes precedence over the startup file. The editor
@@ -242,7 +249,7 @@ copy referenced photos alongside the layout when moving it to another device.
 The **Properties** pane beside the layer list follows the selection. Drag the selected layer on the preview to reposition it while editing. Missing keys
 use module defaults. Valid edits update the preview immediately. **Revert edits** restores values from when the layer was selected, and **Save layout** writes them to disk. Built-in modules missing from an older layout appear as unchecked layers.
 
-- Photos support **fit** (whole image) and **fill** (center crop), plus centered
+- Photos support **fit** (whole image), **fill** (center crop) and **stretch**, plus centered
   zoom from 10% to 400%. PNG alpha is respected.
 - Choose a font from the **Font** dropdown for text layers, Flip clock digits, and Ocean or
   Amber dial numerals. **Silkscreen** and **Press Start 2P** are pixel-style
@@ -255,24 +262,36 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   at panel resolution, or to **Smooth** to enable smoothing. For pixel fonts,
   start with an explicit size such as 8 or 16 px. The Text clock uses native
   font proportions in Pixel mode.
-- Set **Display → Overrender resolution** to **128**, **256** or **512**
-  (default). Smooth layers render at 1×, 2× or 4× and return to 128×128 for
-  composition. At 128, Smooth text still uses grayscale font rasterization.
-  Pixel layers, Life, photos and test patterns bypass overrendering.
-  **Display → Downscale filter** selects BOX (default), Bilinear, Hamming,
-  Bicubic, Lanczos or Nearest for the final reduction of overrendered layers.
+- Enable **Display** and choose **Preview resolution** for the browser and
+  PNG exports. Sizes range from 128 × 128 (default) to 1024 × 1024 in steps
+  of 128, with an additional 2048 × 2048 option. Layout coordinates stay on the original 128 × 128 grid. Higher
+  resolutions cost more CPU and network bandwidth. The panel driver still
+  receives a 128 × 128 frame.
+- **Smoothing target** (default 256) sets the upper limit for extra sampling.
+  Smooth layers use the largest whole multiple of the preview size that fits,
+  with a minimum of 1×. For example, a 512 preview with a 1024 target uses 2×.
+  Pixel layers, Life, photos and test patterns bypass supersampling.
+  Above 128 × 128, **Smooth** draws weather icons at the requested size and
+  substitutes Barlow Condensed for Silkscreen and Press Start 2P (IBM Plex Mono
+  for digital clocks). Choose **Pixel** to preserve the original pixel designs.
+  Custom fonts and saved font settings are unchanged.
+  **Display → Downscale filter** selects BOX, Bilinear, Hamming,
+  Bicubic, Lanczos (default) or Nearest for the final reduction of overrendered layers.
   **Art** and **Photo** also use this filter when shrinking images to fit
   or fill a window, independently of the overrender resolution.
+  Art and Photo share a 32 MiB LRU cache of resized images. Art preloads the
+  next slide in the background. Clocks, dates and weather reuse rendered tiles
+  until their inputs or visible backgrounds change. Frames are composited in full.
   The visible Display layer controls the resolution, including in live sync.
 - Enable **weather** and set latitude and longitude in its properties (default:
   Tübingen). **Compact** displays the current temperature in Celsius and a weather
-  icon. **Dashboard** adds a large pixel icon and today's high and low.
+  icon. **Dashboard** adds a large weather icon and today's high and low.
   The simulator refreshes every 15 minutes, retries after a minute on failure,
   and keeps the last successful reading for that location until it closes.
   Missing readings are shown as dashes. Weather data by [Open-Meteo](https://open-meteo.com/).
 - Enable **forecast** and choose **Single day** or **Four days**. **Start day**
   selects today, tomorrow (default), or the following day. The four-day strip
-  includes weekday labels in English or German, pixel icons and high/low
+  includes weekday labels in English or German, weather icons and high/low
   temperatures. Both styles have configurable high and low colors. The four-day
   strip also has a divider color for its columns.
   The provider returns dates in the location's time zone.
@@ -359,7 +378,7 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   selected window one layer per click. A transparent background reveals lower
   layers. The saved JSON array retains its back-to-front ordering.
 
-For a single 128 × 128 frame without a GUI, run:
+For a single frame at the selected preview resolution without a GUI, run:
 
 ```sh
 .venv/bin/python -m led_matrix --output png --png preview.png

@@ -19,4 +19,6 @@ led_matrix = [
     "web/*.html", "web/*.css", "web/*.js",
     "fonts/*/*.ttf", "fonts/*/OFL.txt", "artwork/*.png",
     "artwork/*/*.png", "artwork/styles/*/*.png",
+    "artwork/*/wide/*.png", "artwork/styles/*/wide/*.png",
+    "artwork/*/portrait/*.png", "artwork/styles/*/portrait/*.png",
 ]

@@ -1,5 +1,8 @@
 # Art widget catalog
 
+Create new masters at **2048 × 2048 pixels (1:1)** in PNG format.
+Keep wider monitor versions separate from the square originals.
+
 Search across categories for the main subject and setting before adding a motif.
 Titles match the Image menu. Artist names indicate inspiration.
 

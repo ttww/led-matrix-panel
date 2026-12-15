@@ -73,7 +73,11 @@ def mandelbrot(tile, window, settings, context):
     # The return trip reuses the same frames in reverse.
     step = min(frame, CYCLE_FRAMES - frame)
     target = tour % len(TARGETS) if step else 0
-    colors, mask = fractal_frame(tile.size, target, step)
+    # Cache the bounded simulation grid, never a full monitor-sized animation.
+    colors, mask = fractal_frame((window.width, window.height), target, step)
+    if colors.size != tile.size:
+        colors = colors.convert("RGB").resize(tile.size, Image.Resampling.BILINEAR)
+        mask = mask.resize(tile.size, Image.Resampling.BILINEAR)
     tile.paste(colors, (0, 0), mask)
 
 

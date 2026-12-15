@@ -1,15 +1,21 @@
 [Unit]
-Description=LED matrix display
+Description=LED matrix display and web editor
+Documentation=http://ledi.local:8765/editor
 After=network.target
 
 [Service]
 Type=exec
 WorkingDirectory=/home/pi/led-matrix-panel
+Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH=/home/pi/led-matrix-panel/src
 StateDirectory=led-matrix-pi
 StateDirectoryMode=0755
 ExecStartPre=/usr/bin/install -d -m 0750 -o pi /var/lib/led-matrix-pi/receiver
-ExecStart=/home/pi/led-matrix-panel/.venv/bin/python -m led_matrix --output matrix --run-as pi --bind 0.0.0.0 --receiver-dir /var/lib/led-matrix-pi/receiver
+ExecStart=/home/pi/led-matrix-panel/.venv/bin/python -m led_matrix \
+    --output matrix --run-as pi \
+    --bind 0.0.0.0 --port 8765 \
+    --layout /home/pi/led-matrix-panel/layout.json \
+    --receiver-dir /var/lib/led-matrix-pi/receiver
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=2s

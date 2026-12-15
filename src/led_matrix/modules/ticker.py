@@ -10,11 +10,11 @@ from ..typography import font, font_path
 
 def ticker(tile, window, settings, context):
     path = font_path(settings, context.directory)
-    size = settings["size"] or min(15, tile.height)
+    size = settings["size"] or min(15 * context.scale, tile.height)
     face = font(size, path)
     draw = ImageDraw.Draw(tile)
     span = int(draw.textlength(window.content, font=face)) + tile.width
-    x = tile.width - int(context.elapsed * 24 + tile.width) % span
+    x = tile.width - int(context.elapsed * 24 * context.scale + tile.width) % span
     draw_text(tile, (x, tile.height // 2), window.content, size, path, "lm", settings, context)
 
 

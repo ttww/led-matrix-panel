@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const clone = value => JSON.parse(JSON.stringify(value));
 let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
-let uploads = 0;
+let uploads = 0, savePending = false, saved = false;
 const windows = () => sets.get(active).windows;
 const definition = w => schema.modules[w.module];
 const label = w => {
@@ -43,6 +43,7 @@ function notice(message = "") {
 
 function pause() {
   conflict = true;
+  $("save").disabled = true;
   status("Layout changed elsewhere", true);
   notice("Reload to use the current receiver layout. Your edits have been paused.");
   document.querySelector("main").inert = true;
@@ -51,8 +52,9 @@ function pause() {
 
 function change() {
   dirty = true;
+  saved = false;
   if (conflict) return;
-  status("Sending…");
+  status(savePending ? "Saving…" : "Sending…");
   if (!timer && !writing) timer = setTimeout(send, 100);
 }
 
@@ -62,22 +64,31 @@ async function send() {
   if (!dirty || writing || conflict) return;
   dirty = false;
   writing = true;
+  const persist = savePending;
+  savePending = false;
   error = false;
   $("retry").hidden = true;
+  const headers = {"Content-Type": "application/json", "If-Match": etag, "X-Select-Set": "1"};
+  if (persist) headers["X-Save-Layout"] = "1";
   const snapshot = {active_set: active, windows: windows(),
     sets: Object.fromEntries([...sets].filter(([name]) => name !== active))};
   try {
     const response = await request("/layout", {
-      method: "PUT", headers: {"Content-Type": "application/json", "If-Match": etag, "X-Select-Set": "1"},
+      method: "PUT", headers,
       body: JSON.stringify(snapshot)
     });
     etag = response.headers.get("ETag");
     notice();
-    if (!dirty) status("In sync");
+    if (!dirty) {
+      saved = persist;
+      if (saved) original = clone(selected);
+      status(saved ? "Saved" : "In sync");
+    }
   } catch (e) {
+    savePending ||= persist;
     if (e.status === 412) pause();
     else if (!dirty) {
-      status("Edits pending", true);
+      status(persist ? "Save failed" : "Edits pending", true);
       notice(e.message);
       error = true;
       $("retry").hidden = false;
@@ -88,6 +99,18 @@ async function send() {
   }
 }
 
+$("save").onclick = () => {
+  savePending = true;
+  change();
+  clearTimeout(timer);
+  send();
+};
+window.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    $("save").click();
+  }
+});
 $("retry").onclick = change;
 $("reload").onclick = () => location.reload();
 window.addEventListener("beforeunload", e => {
@@ -289,6 +312,7 @@ function fileField(parent, kind, value, update) {
     if (!file) return;
     if (file.size > schema.max_asset) return notice("Choose a file up to 32 MiB.");
     uploads++;
+    $("save").disabled = true;
     input.disabled = true;
     try {
       const response = await request("/assets/" + kind, {method: "POST", body: file});
@@ -298,7 +322,7 @@ function fileField(parent, kind, value, update) {
         properties();
       } else notice("Selection changed. Choose the file again to apply it.");
     } catch (e) { notice(e.message); }
-    finally { input.disabled = false; uploads--; }
+    finally { input.disabled = false; uploads--; $("save").disabled = conflict || uploads > 0; }
   };
   row.append(input, clear);
   parent.append(row);
@@ -356,8 +380,20 @@ function properties() {
     } else if (field.choices?.length) {
       const select = element("select");
       options(select, field.choices.filter(x => x !== "Built-in / custom"), value);
+      if (key === "preview_resolution" || key === "render_resolution") {
+        for (const option of select.options) {
+          option.textContent = option.value + " × " + option.value;
+        }
+      }
       select.onchange = () => update(select.value);
       title.append(select);
+      if (key === "preview_resolution") {
+        group.append(element("small", {textContent: "Browser and PNG size. Layout coordinates stay at 128 × 128."}));
+      } else if (key === "antialias" && m.fields.font_preset) {
+        group.append(element("small", {textContent: "Above 128 × 128, Smooth replaces pixel fonts. Choose Pixel to keep them."}));
+      } else if (key === "render_resolution") {
+        group.append(element("small", {textContent: "Smooth layers use whole multiples of the preview size up to this limit."}));
+      }
     } else if (field.bounds?.length) {
       slider(group, field.label, value, field.bounds, field.unit, update);
     } else if (typeof value === "boolean") {
@@ -441,8 +477,11 @@ async function poll() {
     if (!writing && !dirty && !error && !drag && !uploads && before === etag && !conflict) {
       if (state.etag !== etag) pause();
       else {
-        if (state.scene !== active) showSet(state.scene);
-        status("In sync");
+        if (state.scene !== active) {
+          showSet(state.scene);
+          saved = false;
+        }
+        status(saved ? "Saved" : "In sync");
       }
     }
   } catch (e) {
@@ -465,14 +504,20 @@ function refresh() {
   if (document.hidden) setTimeout(refresh, 500);
   else $("frame").src = "/frame.png?" + Date.now();
 }
-$("frame").onload = () => { $("live").classList.add("on"); setTimeout(refresh, 100); };
+$("frame").onload = () => {
+  const frame = $("frame");
+  frame.style.imageRendering = frame.naturalWidth > size ? "auto" : "pixelated";
+  $("resolution").textContent = frame.naturalWidth + " × " + frame.naturalHeight;
+  $("live").classList.add("on");
+  setTimeout(refresh, 100);
+};
 $("frame").onerror = () => { $("live").classList.remove("on"); setTimeout(refresh, 1000); };
 
 async function start() {
   const [meta, layout, inputs] = await Promise.all(["/modules", "/layout", "/inputs"].map(path => request(path)));
   schema = await meta.json();
   size = schema.size;
-  $("resolution").textContent = size + " × " + size;
+  $("resolution").title = "Layout grid: " + size + " × " + size;
   $("hardware").hidden = !schema.hardware.length;
   etag = layout.headers.get("ETag");
   const snapshot = await layout.json();
@@ -481,6 +526,7 @@ async function start() {
   sets.set(snapshot.active_set, {windows: snapshot.windows});
   showSet(sets.has(state.scene) ? state.scene : snapshot.active_set);
   readings(state);
+  $("save").disabled = false;
   document.querySelector("main").hidden = false;
   refresh();
   poll();

@@ -71,6 +71,27 @@ class WebEditorTests(unittest.TestCase):
         self.request("PUT", "/hardware", {"brightness": 67})
         self.server.hardware.request.assert_called_once_with("apply", {"brightness": 67})
 
+    def test_explicit_save_persists_all_sets_and_checks_revision(self):
+        self.assertIn(b'id="save"', self.request("GET", "/editor")[1])
+        tag, snapshot = self.request("GET", "/layout")
+        snapshot["sets"]["Other"] = {"windows": []}
+        new, _ = self.request("PUT", "/layout", snapshot, {"If-Match": tag}, 204)
+        self.assertFalse(self.server.path.exists())
+        headers = {"If-Match": new, "X-Save-Layout": "1"}
+        self.request("PUT", "/layout", snapshot, headers, 204)
+        self.assertEqual(self.receiver().snapshot(), snapshot)
+        snapshot["sets"]["Third"] = {"windows": []}
+        self.request("PUT", "/layout", snapshot, headers, 204)
+        self.request("PUT", "/layout", {"windows": []}, headers, 412)
+        self.assertEqual(self.receiver().snapshot(), snapshot)
+
+    def test_save_failure_keeps_previous_revision(self):
+        tag, snapshot = self.request("GET", "/layout")
+        headers = {"If-Match": tag, "X-Save-Layout": "1"}
+        with patch.object(LayoutSets, "save", side_effect=OSError("Disk full")):
+            self.request("PUT", "/layout", {"windows": [], "active_set": "New", "sets": {}}, headers, 500)
+        self.assertEqual(self.request("GET", "/layout"), (tag, snapshot))
+
     def test_origin_and_host(self):
         for method, path in [("GET", "/layout"), ("PUT", "/layout"), ("POST", "/inputs/next"),
                              ("POST", "/assets/font"), ("GET", "/modules")]:

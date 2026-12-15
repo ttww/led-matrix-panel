@@ -14,7 +14,7 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 | Key | Default | Accepted values |
 | --- | --- | --- |
 | `background` | `"#000000"` | RGBA color |
-| `mode` | `"fit"` | `"fit"`, `"fill"` |
+| `mode` | `"fit"` | `"fit"`, `"fill"`, `"stretch"` |
 | `zoom` | `100` | Integer 10–400 % |
 
 ## art
@@ -23,14 +23,17 @@ Set **Image** to **Slideshow** to loop through the selected collection in order.
 **Random** shuffles the collection once per round and avoids consecutive repeats
 when there are at least two images. **All** includes every style and theme.
 Select a title such as **Orthanc** to show one image regardless of `style`
-and `interval`. The layer fits each
-image inside its bounds without cropping. Enable it with
+and `interval`. **fit** preserves the entire image, **fill** crops centrally,
+and **stretch** changes the proportions to fill the window. **auto** looks
+for the same filename in a sibling subdirectory (`wide/` or `portrait/`)
+and falls back to the square original. It fits the chosen image without cropping. Enable it with
 `"module": "art"` and `"visible": true`. Both modes use Unix time. The editor and receiver
 show the same slide across restarts and time zones when their clocks are
 synchronized and they use the same mode, collection, artwork and interval.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
+| `mode` | `"fit"` | `"fit"`, `"fill"`, `"stretch"`, `"auto"` |
 | `image` | `"Slideshow"` | `"Slideshow"`, `"Random"` or a bundled image title from the **Image** menu |
 | `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Wildlife"`, `"Ocean"`, `"Travel"`, `"Neon City"`, `"Stained Glass"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"`, `"M.C. Escher"`, `"Dali"`, `"Science"`, `"Van Gogh"`, `"Klimt"`, `"Hundertwasser"`, `"Magritte"`, `"Hokusai"`, `"Pop Art"`, `"Op Art"`, `"Expressionism"`, `"Pointillism"`, `"Bioluminescence"`, `"Fire & Ice"`, `"Blacklight"`, `"Fractal Art"`, `"Kaleidoscope"`, `"Silhouettes"`, `"Macro"`, `"Weather Extremes"`, `"Retro Pixel Art"`, `"Paper Cut"`, `"National Landmarks"` |
 | `background` | `"#000000"` | RGBA color |
@@ -184,8 +187,9 @@ set.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
-| `render_resolution` | `"512"` | `"128"`, `"256"`, `"512"` |
-| `downscale_filter` | `"BOX"` | `"BOX"`, `"BILINEAR"`, `"HAMMING"`, `"BICUBIC"`, `"LANCZOS"`, `"NEAREST"` |
+| `preview_resolution` | `"128"` | Square browser and PNG size, strings from `"128"` to `"1024"` in steps of 128, plus `"2048"` |
+| `render_resolution` | `"256"` | Smoothing target, same choices. Uses whole multiples of preview size, minimum 1× |
+| `downscale_filter` | `"LANCZOS"` | `"BOX"`, `"BILINEAR"`, `"HAMMING"`, `"BICUBIC"`, `"LANCZOS"`, `"NEAREST"` |
 | `pattern` | `"layout"` | `"layout"`, `"test"`, `"test white"`, `"test red"`, `"test green"`, `"test blue"` |
 | `rotation` | `"0"` | `"0"`, `"90"`, `"180"`, `"270"` |
 | `mode` | `"manual"` | `"manual"`, `"solar"`, `"lux"` |

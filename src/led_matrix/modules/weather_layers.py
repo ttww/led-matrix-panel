@@ -1,5 +1,6 @@
 """Current weather and forecast display layers."""
 
+import math
 from functools import lru_cache
 
 from PIL import Image, ImageDraw
@@ -52,7 +53,8 @@ def forecast(tile, window, settings, context):
 
 def dashboard_font(settings, context):
     if settings["font_preset"] == FONT_LEGACY and not settings["font"]:
-        settings = {**settings, "font_preset": "Silkscreen"}
+        preset = "Barlow Condensed" if smooth_preview(settings, context) else "Silkscreen"
+        settings = {**settings, "font_preset": preset}
     return font_path(settings, context.directory)
 
 
@@ -72,7 +74,11 @@ def fit_label(tile, box, text, settings, context, path, color=None):
     width, height = box[2] - box[0], box[3] - box[1]
     if min(width, height) < 1:
         return
-    size, center = fitted_label(text, width, height, min(settings["size"] or 128, height * 2),
+    if smooth_preview(settings, context):
+        padding = min(height // 8, 2 * context.scale)
+        box = (box[0], box[1] + padding, box[2], box[3] - padding)
+        height -= 2 * padding
+    size, center = fitted_label(text, width, height, min(settings["size"] or 128 * context.scale, height * 2),
                                 context.samples, path)
     if size == 0:
         return
@@ -86,12 +92,17 @@ def degrees(value):
     return "--" if value is None else f"{value:.0f}°"
 
 
-def paste_pixel_icon(tile, code, box, face=False):
+def smooth_preview(settings, context):
+    return context.scale > 1 and settings["antialias"] == "Smooth"
+
+
+def paste_icon(tile, code, box, settings, context, face=False):
     left, top, right, bottom = box
     side = min(right - left, bottom - top)
     if code is None or side < 1:
         return
-    icon = pixel_weather_icon(code, side, face)
+    renderer = smooth_weather_icon if smooth_preview(settings, context) else pixel_weather_icon
+    icon = renderer(code, side, face)
     tile.paste(icon, ((left + right - side) // 2, (top + bottom - side) // 2), icon)
 
 
@@ -102,7 +113,7 @@ def dashboard(tile, temperature, code, today, settings, context):
     band = height * 67 // 100
     _, low, high, _ = today if today else (None, None, None, None)
     path = dashboard_font(settings, context)
-    paste_pixel_icon(tile, code, (1, 0, split, height - 1), face=True)
+    paste_icon(tile, code, (1, 0, split, height - 1), settings, context, face=True)
     fit_label(tile, (split, 1, width - 1, band), degrees(temperature), settings, context, path)
     fit_label(tile, (split, band, middle, height - 2), degrees(high), settings, context,
               path, settings["high_color"])
@@ -127,11 +138,66 @@ def outlook(tile, readings, settings, context):
             x0 += 1
         inset = 2 if x1 - x0 > 8 else 0
         fit_label(tile, (x0+inset, 0, x1-inset, icon_top), caption, settings, context, path)
-        paste_pixel_icon(tile, code, (x0, icon_top, x1, icon_bottom))
+        paste_icon(tile, code, (x0, icon_top, x1, icon_bottom), settings, context)
         fit_label(tile, (x0, icon_bottom, x1, low_top), degrees(high),
                   settings, context, path, settings["high_color"])
         fit_label(tile, (x0, low_top, x1, height), degrees(low),
                   settings, context, path, settings["low_color"])
+
+
+@lru_cache(maxsize=32)
+def smooth_weather_icon(code, side, face):
+    """Draw curves at the requested size with subpixel edge coverage."""
+    size = side * (4 if side <= 256 else 2)
+    icon = Image.new("RGBA", (size, size))
+    pen = ImageDraw.Draw(icon)
+    scale = size / 100
+
+    def xy(*values):
+        return tuple(round(v * scale) for v in values)
+
+    def disc(x, y, radius, color):
+        pen.ellipse(xy(x-radius, y-radius, x+radius, y+radius), fill=color)
+
+    def stroke(x, y, end_x, end_y, width, color):
+        pen.line(xy(x, y, end_x, end_y), fill=color, width=max(1, round(width * scale)))
+        disc(x, y, width/2, color)
+        disc(end_x, end_y, width/2, color)
+
+    if code in (0, 1, 2):
+        x, y, radius = (50, 50, 27) if code == 0 else (34, 34, 18)
+        for ray in range(12):
+            angle = ray * math.pi / 6
+            dx, dy = math.cos(angle) * radius, math.sin(angle) * radius
+            stroke(x+1.25*dx, y+1.25*dy, x+1.58*dx, y+1.58*dy, 4, "#ffc247")
+        disc(x, y, radius, "#ffad30")
+        disc(x, y-2, radius-2, "#ffda61")
+        if face and code == 0:
+            for eye in (40, 60):
+                stroke(eye, 43, eye, 47, 4, "#593825")
+            pen.arc(xy(38, 42, 62, 63), 18, 162, fill="#593825", width=max(1, round(3*scale)))
+    if code != 0:
+        offset = 8 if code < 45 else 0
+        for shift, color in ((5, "#a9c8e3"), (0, "#eef7ff")):
+            baseline = 66 + shift + offset
+            for x, radius in ((28, 17), (51, 24), (73, 16)):
+                disc(x, baseline-radius, radius, color)
+            pen.rectangle(xy(28, baseline-18, 73, baseline), fill=color)
+        if code in (45, 48):
+            for y in (80, 90):
+                stroke(22, y, 78, y, 4, "#acbfd4")
+        elif code >= 95:
+            pen.polygon([xy(x, y) for x, y in ((48, 57), (65, 57), (53, 73),
+                         (65, 73), (38, 97), (46, 79), (35, 79))], fill="#ffc638")
+        elif code in (71, 73, 75, 77, 85, 86):
+            for x in (28, 50, 72):
+                for angle in (0, math.pi/3, -math.pi/3):
+                    dx, dy = 7*math.cos(angle), 7*math.sin(angle)
+                    stroke(x-dx, 84-dy, x+dx, 84+dy, 2.8, "#d5f3ff")
+        elif code >= 51:
+            for x, y in ((31, 78), (52, 81), (73, 78)):
+                stroke(x, y, x-6, y+11, 5, "#54bdff")
+    return icon.resize((side, side), Image.Resampling.LANCZOS)
 
 
 @lru_cache(maxsize=128)
@@ -206,7 +272,10 @@ def weather_icon(side, samples, code, resample):
 def condition_tile(tile, label, code, settings, context):
     side = min(tile.height, tile.width // 3)
     if side and code is not None:
-        icon = weather_icon(side, context.samples, code, context.resample)
+        if smooth_preview(settings, context):
+            icon = smooth_weather_icon(code, side, False)
+        else:
+            icon = weather_icon(side, context.samples, code, context.resample)
         tile.paste(icon, (0, (tile.height-side)//2), icon)
     path = font_path(settings, context.directory)
     size = settings["size"] or max(1, min(tile.height, (tile.width-side)//3))

@@ -8,6 +8,7 @@ from time import monotonic
 
 from PIL import ImageDraw
 
+from .layout import SIZE
 from .typography import font
 
 BUTTONS = {"previous": "Previous scene", "next": "Next scene", "power": "Power"}
@@ -121,12 +122,13 @@ def watch_inputs(options, press, lux):
 
 def draw_feedback(frame, message):
     draw = ImageDraw.Draw(frame)
-    typeface = font(12)
-    width = frame.width - 16
+    scale = max(1, frame.width // SIZE)
+    typeface = font(12 * scale)
+    width = frame.width - 16 * scale
     if draw.textlength(message, font=typeface) > width:
         while draw.textlength(message + "…", font=typeface) > width:
             message = message[:-1]
         message += "…"
-    draw.rounded_rectangle((3, frame.height - 25, frame.width - 4, frame.height - 4),
-                           radius=3, fill="black", outline="#69bfd1")
-    draw.text((frame.width // 2, frame.height - 15), message, fill="white", font=typeface, anchor="mm")
+    draw.rounded_rectangle((3*scale, frame.height - 25*scale, frame.width - 4*scale, frame.height - 4*scale),
+                           radius=3*scale, width=scale, fill="black", outline="#69bfd1")
+    draw.text((frame.width // 2, frame.height - 15*scale), message, fill="white", font=typeface, anchor="mm")

@@ -107,11 +107,15 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
     return frame
 
 
+RESOLUTIONS = tuple(str(SIZE * factor) for factor in range(1, 9)) + ("2048",)
+
+
 DISPLAY = Module(
     Window("display", "display", 0, 0, SIZE, SIZE, visible=False),
     {
-        "render_resolution": Field("Overrender resolution", "512", ("128", "256", "512")),
-        "downscale_filter": Field("Downscale filter", "BOX", tuple(DOWNSCALE_FILTERS)),
+        "preview_resolution": Field("Preview resolution", str(SIZE), RESOLUTIONS),
+        "render_resolution": Field("Smoothing target (px)", "256", RESOLUTIONS),
+        "downscale_filter": Field("Downscale filter", "LANCZOS", tuple(DOWNSCALE_FILTERS)),
         "pattern": Field("Output", "layout", ("layout", "test", *SOLID_TEST_COLORS)),
         "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
         "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),

@@ -36,6 +36,8 @@ input, select { background: #121719; width: 100%; padding-inline: 8px }
 button, select, input[type=checkbox], input[type=color], input[type=range] { cursor: pointer }
 button { font-size: 13px; font-weight: 550; white-space: nowrap }
 button:hover:not(:disabled) { background: #354146 }
+#save { background: var(--accent); color: var(--bg); border-color: transparent; padding-inline: 20px; font-weight: 650 }
+#save:hover:not(:disabled) { background: #99f5db }
 button:disabled { opacity: .38; cursor: default }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 input { accent-color: var(--accent) }

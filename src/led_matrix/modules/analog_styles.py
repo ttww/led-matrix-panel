@@ -156,6 +156,7 @@ def analog(tile, window, settings, context):
         tile.paste(face, ((tile.width-size)//2, (tile.height-size)//2), face)
         return
     image = Image.new("RGBA", (tile.width*samples, tile.height*samples))
+    stroke = samples * context.scale
     cx, cy = (image.width-1)/2, (image.height-1)/2
     radius = min(cx, cy)
 
@@ -165,22 +166,22 @@ def analog(tile, window, settings, context):
                 round(cy - radius * length * math.cos(angle)))
 
     paint(image, lambda draw: draw.ellipse(
-        (cx-radius, cy-radius, cx+radius, cy+radius), fill=colors["face_color"], outline=colors["color"], width=samples
+        (cx-radius, cy-radius, cx+radius, cy+radius), fill=colors["face_color"], outline=colors["color"], width=stroke
     ))
 
     def marks(draw):
         for hour in range(12):
-            draw.line([point(hour/12, 0.83), point(hour/12, 1)], fill=colors["hour_mark_color"], width=samples)
+            draw.line([point(hour/12, 0.83), point(hour/12, 1)], fill=colors["hour_mark_color"], width=stroke)
 
     paint(image, marks)
     minute = now.minute + now.second/60
     paint(image, lambda draw: draw.line([(cx, cy), point((now.hour + minute/60)/12, 0.53)],
-                                        fill=colors["hour_color"], width=2*samples))
+                                        fill=colors["hour_color"], width=2*stroke))
     paint(image, lambda draw: draw.line([(cx, cy), point(minute/60, 0.80)],
-                                        fill=colors["minute_color"], width=samples))
+                                        fill=colors["minute_color"], width=stroke))
     if settings["seconds"] == "on":
         paint(image, lambda draw: draw.line([(cx, cy), point(now.second/60, 0.88)],
-                                            fill=colors["second_color"], width=samples))
+                                            fill=colors["second_color"], width=stroke))
     image = downsample(image, tile.size, context.resample)
     tile.paste(image, (0, 0), image)
 

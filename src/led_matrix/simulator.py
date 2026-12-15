@@ -21,7 +21,7 @@ from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
 from .registry import LAYER_NAMES, MODULES
 from .receiver import BrowserPreview
-from .render import render
+from .render import blank_frame, render
 from .settings import settings_for
 
 from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
@@ -634,7 +634,7 @@ class Simulator:
             self.layer_states.clear()
             self.preview_scene = scene
         if remote is not None and not remote["power"]:
-            frame = Image.new("RGB", (SIZE, SIZE))
+            frame = blank_frame(layout)
         else:
             frame = render(layout, datetime.now().astimezone(), now-self.started, self.path.parent,
                            self.weather.get, self.forecast.get, layer_states=self.layer_states)
@@ -661,7 +661,8 @@ class Simulator:
         if self.browser_preview:
             self.browser_preview.frame = frame
         side = SIZE*self.scale
-        self.image = ImageTk.PhotoImage(frame.resize((side, side), Image.Resampling.NEAREST))
+        method = Image.Resampling.LANCZOS if frame.width > SIZE or frame.width > side else Image.Resampling.NEAREST
+        self.image = ImageTk.PhotoImage(frame.resize((side, side), method))
         self.canvas.itemconfigure(self.image_id, image=self.image)
         self.canvas.delete("selection")
         w = self.selected

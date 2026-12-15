@@ -9,7 +9,7 @@ routes on the same port as layout sync.
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /` | None | `200` HTML browser preview |
-| `GET /frame.png` | None | `200` PNG, logical 128 × 128 RGB frame |
+| `GET /frame.png` | None | `200` PNG, RGB preview at the selected resolution (default 128 × 128) |
 | `GET /editor` | None | `200` browser layout editor |
 | `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
@@ -46,6 +46,8 @@ display. The `etag` in `GET /inputs` lets editors detect changes while polling.
 Tags change on receiver restart. Legacy PUT requests without a precondition
 can still replace the entire layout.
 
+- `X-Save-Layout: 1` writes all sets to the receiver layout file before
+  returning `204`, even when the submitted layout is unchanged.
 - `X-Select-Set: 1` selects the submitted active set even if a physical button
   previously selected a different one. The web editor uses this when saving.
 - `X-Resume-Sync: 1` protects automatic desktop reconnects. A different,
