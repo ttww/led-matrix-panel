@@ -76,6 +76,10 @@ order and colors.
 
 ### Art gallery
 
+<a href="previews/matrix-overview.jpg">
+  <img src="previews/matrix-overview-small.jpg" width="360" alt="Overview of all matrix scenes and artworks. Open the full-resolution image.">
+</a>
+
 [Download the full matrix overview (JPEG, 51 MB)](previews/matrix-overview.jpg)
 with 36 scene previews and 420 artworks from 40 categories.
 
