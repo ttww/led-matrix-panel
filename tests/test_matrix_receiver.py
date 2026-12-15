@@ -16,7 +16,8 @@ from unittest.mock import Mock, patch
 
 from PIL import Image, ImageChops
 
-from led_matrix.hardware import create_matrix, show_frame
+from led_matrix.hardware import panel_rotation
+from rgb_frame_driver.__main__ import create_matrix, swap_frame
 from led_matrix.hardware_control import http_request
 from led_matrix.layout import Layout, Window
 from led_matrix.layout_sets import LayoutSets
@@ -38,7 +39,7 @@ class RotationTests(unittest.TestCase):
         next_canvas = Canvas()
         matrix = Mock()
         matrix.SwapOnVSync.return_value = next_canvas
-        self.assertIs(show_frame(matrix, canvas, image, layout, 2, 2), next_canvas)
+        self.assertIs(swap_frame(matrix, canvas, image, panel_rotation(layout), 2, 2), next_canvas)
         matrix.SwapOnVSync.assert_called_once_with(canvas)
         self.assertEqual(canvas.frame.getpixel((0, 0)), (0, 0, 255))
         self.assertEqual(canvas.frame.getpixel((1, 0)), (255, 0, 0))
@@ -46,7 +47,7 @@ class RotationTests(unittest.TestCase):
         self.assertEqual(canvas.frame.getpixel((1, 1)), (0, 255, 0))
         self.assertEqual(image.getpixel((0, 0)), (255, 0, 0))
         window.visible = False
-        show_frame(matrix, next_canvas, image, layout, 2, 2)
+        swap_frame(matrix, next_canvas, image, panel_rotation(layout), 2, 2)
         matrix.SwapOnVSync.assert_called_with(next_canvas)
         self.assertIsNone(ImageChops.difference(next_canvas.frame, image).getbbox())
 

@@ -66,12 +66,12 @@ time -p ssh -S "$socket" -o ControlMaster=yes -o ControlPersist=60 \
 
 printf '%s\n' '[3/5] Synchronizing source, configuration, firmware and assets...'
 time -p rsync -acv -e "$transport" \
-    --exclude='__pycache__/' --exclude='.pio/' --exclude='.vscode/' \
-    --include='/src/led_matrix/' --exclude='/src/*' \
+    --exclude='__pycache__/' --exclude='.DS_Store' --exclude='.pio/' --exclude='.vscode/' \
+    --include='/src/rgb_frame_driver/***' --include='/src/led_matrix/' --exclude='/src/*' \
     --include='*/' --include='*.py' --include='/src/led_matrix/fonts/***' \
     --include='/src/led_matrix/artwork/***' --exclude='/src/**' \
     "$root/src" "$root/pyproject.toml" "$root/.gitignore" \
-    "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
+    "$root/LICENSE" "$root/README.md" "$root/deploy" "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
 
 printf '%s\n' '[4/5] Checking the receiver serial dependency...'
 time -p ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=10 "$remote" '

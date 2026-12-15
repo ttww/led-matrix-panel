@@ -70,6 +70,10 @@ class DeploymentScriptsTest(unittest.TestCase):
         )
 
     def prepare_copy(self):
+        for name in ("README.md", "LICENSE"):
+            shutil.copyfile(ROOT / name, self.local / name)
+        shutil.copytree(ROOT / "deploy", self.local / "deploy")
+        shutil.copytree(ROOT / "src/rgb_frame_driver", self.local / "src/rgb_frame_driver")
         source = self.local / "src" / "led_matrix"
         source.mkdir(parents=True)
         (source / "new.py").write_text("value = 1\n", encoding="utf-8")
@@ -112,6 +116,10 @@ class DeploymentScriptsTest(unittest.TestCase):
                          b"photo bytes")
         self.assertEqual((self.remote / copied["windows"][1]["settings"]["font"]).read_bytes(),
                          b"font bytes")
+        for name in ("README.md", "LICENSE", "deploy/systemd/led-matrix.service", "deploy/systemd/HOWTO.md"):
+            self.assertTrue((self.remote / name).is_file(), name)
+        for name in ("__main__.py", "__init__.py", "README.md", "COPYING"):
+            self.assertTrue((self.remote / "src/rgb_frame_driver" / name).is_file(), name)
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
         self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
         self.assertTrue((self.remote / "esp32-inputs/src/main.cpp").exists())

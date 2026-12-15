@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from .hardware import matrix_user
 from .hardware_control import manual_profile_path, poll_control, read_message, write_profile
 from .inputs import load_inputs
+from .layout import SIZE
 from .matrix_worker import FRAME_BYTES
 
 NUMBER_OPTIONS = {
@@ -86,13 +87,26 @@ def process_signals():
             signal.signal(sig, handler)
 
 
-def start_driver(command, fd, profile, run_as):
+@contextmanager
+def frame_channel():
+    frames = (os.fdopen(os.memfd_create("rgb24"), "r+b") if hasattr(os, "memfd_create")
+              else tempfile.TemporaryFile())
+    with frames:
+        frames.truncate(FRAME_BYTES)
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(read_fd, "rb", buffering=0) as reader, os.fdopen(write_fd, "wb", buffering=0) as writer:
+            yield frames.fileno(), reader.fileno(), writer
+
+
+def start_driver(fd, notify, profile, run_as):
     read_fd, write_fd = os.pipe()
     process = None
     try:
         process = subprocess.Popen(
-            [*command, "driver", str(fd), str(write_fd), json.dumps(profile), run_as or ""],
-            pass_fds=(fd, write_fd), start_new_session=True,
+            [sys.executable, "-m", "rgb_frame_driver", "--shared", str(fd), str(notify),
+             "--size", str(SIZE), str(SIZE), "--ready-fd", str(write_fd), "--profile", json.dumps(profile),
+             *(["--run-as", run_as] if run_as else [])],
+            pass_fds=(fd, notify, write_fd), start_new_session=True,
         )
         os.close(write_fd)
         write_fd = None
@@ -128,15 +142,15 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
     input_options = load_inputs(input_path, missing_ok=input_config is None)
     command = [sys.executable, "-m", "led_matrix.matrix_worker"]
     control, client = socket.socketpair()
-    with control, client, control.makefile("rb") as incoming, tempfile.TemporaryFile() as frames, process_signals() as pending:
-        frames.truncate(FRAME_BYTES)
-        fd = frames.fileno()
+    with control, client, control.makefile("rb") as incoming, process_signals() as pending, frame_channel() as channel:
+        fd, notify, writer = channel
         client_fd = client.fileno()
         receiver = subprocess.Popen(
-            [*command, "receiver", str(fd), str(layout), str(directory), str(port), bind,
+            [*command, str(fd), str(writer.fileno()), str(layout), str(directory), str(port), bind,
              str(client_fd), json.dumps(input_options)],
-            pass_fds=(fd, client_fd), start_new_session=True, **credentials,
+            pass_fds=(fd, writer.fileno(), client_fd), start_new_session=True, **credentials,
         )
+        writer.close()
         client.close()
         driver = None
         next_attempt = 0
@@ -146,7 +160,7 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
             if candidate != profile or driver is None or driver.poll() is not None:
                 stop_process(driver)
                 driver = None
-                driver = start_driver(command, fd, candidate, run_as)
+                driver = start_driver(fd, notify, candidate, run_as)
 
         def dispatch(request):
             nonlocal profile, driver, overrides
@@ -190,7 +204,7 @@ def serve_matrix(layout, directory, port, bind, cli_options, config, run_as, inp
                 poll_control(control, incoming, dispatch)
                 if (driver is None or driver.poll() is not None) and time.monotonic() >= next_attempt:
                     try:
-                        driver = start_driver(command, fd, profile, run_as)
+                        driver = start_driver(fd, notify, profile, run_as)
                     except (OSError, RuntimeError) as exc:
                         print(f"{exc}; retrying in 2 seconds", file=sys.stderr, flush=True)
                     next_attempt = time.monotonic() + 2

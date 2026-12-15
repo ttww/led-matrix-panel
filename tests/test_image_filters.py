@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from led_matrix.modules.art import COLLECTIONS, SLIDESHOW, art, image_title
+from led_matrix.modules.art import COLLECTIONS, RANDOM, SLIDESHOW, art, image_title
 from led_matrix.modules.photo import photo
 from led_matrix.typography import DOWNSCALE_FILTERS
 
@@ -20,6 +20,26 @@ class ImageFilterTests(unittest.TestCase):
                                           elapsed=elapsed, resample=Image.Resampling.BOX)
                 art(None, None, settings, context)
                 self.assertEqual(draw.call_args.args[1], COLLECTIONS["All"][index])
+
+    @patch("led_matrix.modules.art.draw_photo")
+    def test_random_shuffles_each_round_and_stays_in_sync(self, draw):
+        settings = {"image": RANDOM, "style": "Japan", "interval": 10}
+        images = COLLECTIONS["Japan"]
+
+        def slide(timestamp):
+            context = SimpleNamespace(now=datetime.fromtimestamp(timestamp, timezone.utc),
+                                      resample=Image.Resampling.BOX)
+            art(None, None, settings, context)
+            return draw.call_args.args[1]
+
+        size = len(images)
+        slides = [slide(i * 10) for i in range(3 * size)]
+        for start in range(0, len(slides), size):
+            self.assertCountEqual(slides[start:start + size], images)
+        self.assertNotEqual(slides[:size], slides[size:2 * size])
+        self.assertTrue(all(a != b for a, b in zip(slides, slides[1:])))
+        for i, image in enumerate(slides):
+            self.assertEqual(slide(i * 10 + 9.99), image)
 
     def test_filter_changes_for_cached_images(self):
         path = COLLECTIONS["All"][0]

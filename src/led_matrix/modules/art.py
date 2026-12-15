@@ -1,6 +1,8 @@
 """Show a slideshow or a single piece of bundled artwork."""
 
+from functools import lru_cache
 from pathlib import Path
+from random import Random
 
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import SIZE, Window
@@ -21,6 +23,16 @@ ORIGINAL_STYLES = {
     "Art Nouveau": ("15",),
     "Romanticism": ("16",),
     "M.C. Escher": (),
+    "Dali": (),
+    "Van Gogh": (),
+    "Klimt": (),
+    "Hundertwasser": (),
+    "Magritte": (),
+    "Hokusai": (),
+    "Pop Art": (),
+    "Op Art": (),
+    "Expressionism": (),
+    "Pointillism": (),
 }
 
 
@@ -39,8 +51,12 @@ ART_STYLES = {
 }
 FINE_ART = ORIGINAL_ARTWORK + tuple(image for images in NEW_ARTWORK.values() for image in images)
 THEMES = {
-    name: collection(name.lower().replace(" ", "-"))
-    for name in ("Fantasy", "Space", "Wildlife", "Ocean", "Travel", "Neon City", "Stained Glass")
+    name: collection(name.lower().replace(" & ", "-and-").replace(" ", "-"))
+    for name in (
+        "Fantasy", "Space", "Wildlife", "Ocean", "Travel", "Neon City", "Stained Glass", "Science",
+        "Bioluminescence", "Fire & Ice", "Blacklight", "Fractal Art", "Kaleidoscope",
+        "Silhouettes", "Macro", "Weather Extremes", "Retro Pixel Art", "Paper Cut", "National Landmarks",
+    )
 }
 COLLECTIONS = {
     "All": FINE_ART + tuple(image for images in THEMES.values() for image in images),
@@ -49,6 +65,7 @@ COLLECTIONS = {
     **ART_STYLES,
 }
 SLIDESHOW = "Slideshow"
+RANDOM = "Random"
 
 
 def image_title(path):
@@ -59,20 +76,38 @@ def image_title(path):
 IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
 
 
+@lru_cache(maxsize=64)
+def shuffled_images(style, cycle):
+    images = list(COLLECTIONS[style])
+    Random(f"{style}:{cycle}").shuffle(images)
+    return tuple(images)
+
+
+def random_image(style, cycle, index):
+    # Two images must alternate to avoid consecutive repeats.
+    images = shuffled_images(style, cycle if len(COLLECTIONS[style]) > 2 else 0)
+    # Swapping only the first two keeps the previous cycle's last image predictable.
+    if len(images) > 2 and index < 2 and images[0] == shuffled_images(style, cycle - 1)[-1]:
+        index = 1 - index
+    return images[index]
+
+
 def art(tile, window, settings, context):
-    if settings["image"] != SLIDESHOW:
+    if settings["image"] not in (SLIDESHOW, RANDOM):
         draw_photo(tile, IMAGES_BY_TITLE[settings["image"]], mode="fit", zoom=100, resample=context.resample)
         return
     images = COLLECTIONS[settings["style"]]
     if images:
-        index = int(context.now.timestamp() // settings["interval"]) % len(images)
-        draw_photo(tile, images[index], mode="fit", zoom=100, resample=context.resample)
+        slot = int(context.now.timestamp() // settings["interval"])
+        cycle, index = divmod(slot, len(images))
+        image = random_image(settings["style"], cycle, index) if settings["image"] == RANDOM else images[index]
+        draw_photo(tile, image, mode="fit", zoom=100, resample=context.resample)
 
 
 ART = Module(
     Window("Art", "art", 0, 0, SIZE, SIZE, visible=False),
     {
-        "image": Field("Image", SLIDESHOW, (SLIDESHOW, *sorted(IMAGES_BY_TITLE))),
+        "image": Field("Image", SLIDESHOW, (SLIDESHOW, RANDOM, *sorted(IMAGES_BY_TITLE))),
         "style": Field("Style", "All", tuple(COLLECTIONS)),
         "background": BACKGROUND,
         "interval": Field("Time per image", 10, bounds=(1, 120), unit="s"),

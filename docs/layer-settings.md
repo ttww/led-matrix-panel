@@ -19,21 +19,20 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 
 ## art
 
-With **Image** set to **Slideshow**, the Art layer loops through the selected
-collection. Select a bundled image title, such as **Orthanc**, to display it
-at all times, regardless of `style` and `interval`. **All** plays **Art**,
-**Fantasy**, and **Space** in that order. **Art** combines the ten art styles
-and starts with the original 16 images. Individual styles play their original
-images first, followed by new images in filename order. The layer fits each
+Set **Image** to **Slideshow** to loop through the selected collection in order.
+**Random** shuffles the collection once per round and avoids consecutive repeats
+when there are at least two images. **All** includes every style and theme.
+Select a title such as **Orthanc** to show one image regardless of `style`
+and `interval`. The layer fits each
 image inside its bounds without cropping. Enable it with
-`"module": "art"` and `"visible": true`. The slideshow uses Unix time. The editor and receiver
+`"module": "art"` and `"visible": true`. Both modes use Unix time. The editor and receiver
 show the same slide across restarts and time zones when their clocks are
-synchronized and they use the same collection, artwork and interval.
+synchronized and they use the same mode, collection, artwork and interval.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
-| `image` | `"Slideshow"` | `"Slideshow"` or a bundled image title from the **Image** menu |
-| `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Wildlife"`, `"Ocean"`, `"Travel"`, `"Neon City"`, `"Stained Glass"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"`, `"M.C. Escher"` |
+| `image` | `"Slideshow"` | `"Slideshow"`, `"Random"` or a bundled image title from the **Image** menu |
+| `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Wildlife"`, `"Ocean"`, `"Travel"`, `"Neon City"`, `"Stained Glass"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"`, `"M.C. Escher"`, `"Dali"`, `"Science"`, `"Van Gogh"`, `"Klimt"`, `"Hundertwasser"`, `"Magritte"`, `"Hokusai"`, `"Pop Art"`, `"Op Art"`, `"Expressionism"`, `"Pointillism"`, `"Bioluminescence"`, `"Fire & Ice"`, `"Blacklight"`, `"Fractal Art"`, `"Kaleidoscope"`, `"Silhouettes"`, `"Macro"`, `"Weather Extremes"`, `"Retro Pixel Art"`, `"Paper Cut"`, `"National Landmarks"` |
 | `background` | `"#000000"` | RGBA color |
 | `interval` | `10` | Integer 1–120 s per image |
 

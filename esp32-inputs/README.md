@@ -188,7 +188,7 @@ ls -l /dev/serial/by-id/
 ### Upload and test
 
 Stop the running matrix process with Ctrl+C in its terminal, or use
-`sudo systemctl stop led-matrix@pi.service` for the supplied systemd unit.
+`sudo systemctl stop led-matrix.service` for the supplied systemd unit.
 Close any other serial monitor. Set `PORT` to the ESP32 shown above.
 Prefer its full `/dev/serial/by-id/...` path when available. The example
 assumes the board appears on `/dev/ttyACM0`.
@@ -272,11 +272,9 @@ Start the receiver from the checkout and press a button to check the display.
 sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0
 ```
 
-For the supplied systemd installation, follow the main README's
-[service installation steps](../README.md#install-the-systemd-service-on-the-pi)
-to update the application in `/opt/led-matrix-panel`. For an optional override,
-use `/opt/led-matrix-panel/.hardware-inputs.json`. Run
-`sudo systemctl restart led-matrix@pi.service` in place of the manual start.
+The [systemd service](../deploy/systemd/HOWTO.md) uses the same checkout.
+For an optional override, use `/home/pi/led-matrix-panel/.hardware-inputs.json`.
+Run `sudo systemctl restart led-matrix.service` in place of the manual start.
 
 Check the live reading below the editor preview. Set the Display layer's
 **Brightness source** to `lux` for automatic dimming.

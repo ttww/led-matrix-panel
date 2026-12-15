@@ -9,6 +9,25 @@ The default hardware configuration is four 64 × 64 RGB modules arranged in a
 2 × 2 grid. The simulator and hardware output use the same rendering code.
 Local preview and PNG export do not require a Raspberry Pi.
 
+## License
+
+Copyright © 2026 Thomas Welsch. The application and ESP32 firmware are free
+for private hobby projects and other uses permitted by the
+[PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0).
+You may modify and share the software under those terms. See [LICENSE](LICENSE)
+for the required notice.
+
+For commercial use outside those terms, such as selling displays with this
+software preinstalled, [contact Thomas Welsch](https://github.com/ttww/led-matrix-panel/issues)
+to arrange a separate license. Please keep confidential details out of public issues.
+
+The [standalone RGB frame driver](src/rgb_frame_driver/README.md) is licensed
+separately under [GPL-2.0-or-later](src/rgb_frame_driver/COPYING).
+The separately installed [matrix library](https://github.com/hzeller/rpi-rgb-led-matrix)
+is GPL-2.0-or-later. The bundled fonts retain their own [licenses](src/led_matrix/fonts).
+Before distributing a complete device or system image, review the GPL obligations
+for the combined software.
+
 ## Documentation
 
 - [Operating modes](docs/operation.md) covers local preview, Live Sync to a Pi,
@@ -57,12 +76,19 @@ order and colors.
 
 ### Art gallery
 
+[Download the full matrix overview (JPEG, 51 MB)](previews/matrix-overview.jpg)
+with 36 scene previews and 420 artworks from 40 categories.
+
 Search the [artwork catalog](docs/artwork-catalog.md) by category, title or
 subject before adding a new image. Include a short description in the catalog
-for each new motif. Select **M.C. Escher** for optical illusions and tilings.
+for each new motif. Select **M.C. Escher** for optical illusions and tilings,
+**Dali** for surreal landscapes or **Science** for illustrations of natural
+phenomena and scientific instruments. **National Landmarks** includes the
+Eiffel Tower, Sydney Opera House and Hamburg’s Elbphilharmonie. Try
+**Blacklight** or **Silhouettes** for strong contrast on the matrix.
 
 The **Art** layer can show a single artwork or cycle through its collections.
-Choose a title under **Image**, or select **Slideshow** and pick a **Style**.
+Choose a title under **Image**, or select **Slideshow** or **Random** and pick a **Style**.
 
 ![Six Art layer examples: a Waterhouse-inspired portrait, an ukiyo-e wave, an Art Deco skyline, a Cubist still life, the fantasy tower Orthanc, and a ringed planet](previews/readme/art-styles.png)
 
@@ -155,7 +181,7 @@ these include the dial style, font, antialiasing and colors of individual parts.
   **Travel**, **Neon City**, **Stained Glass**, or an individual art style
   such as **Waterhouse**, **Japan**, or **Cubism**. **Time per image** defaults
   to 10 seconds. Choose a title under **Image** to keep one picture on screen,
-  or choose **Slideshow** to resume the loop.
+  or choose **Slideshow** for a fixed order or **Random** to shuffle each round.
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 
@@ -428,19 +454,18 @@ profile, send its overrides as a JSON object to `PUT /hardware`. There is no
 login or API key. The regular manual start command
 `sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0`
 enables hardware control automatically on the Pi and saves its hardware
-overrides in `/var/lib/led-matrix-manual-<UID>/hardware.json`. Restart the
-manual process once after updating. For existing systemd installs,
-update the installed application and unit, run `sudo systemctl daemon-reload`,
-then restart the service once to enable the endpoint.
+overrides in `/var/lib/led-matrix-manual-<UID>/hardware.json`. The systemd
+service shares this profile when you launch manually with sudo as `pi`.
+Without a saved profile, the driver uses its built-in defaults.
 
 Matrix mode runs a supervisor, an unprivileged HTTP receiver and a separate
-LED driver process. The receiver continuously renders and publishes the latest
-frame. Changing the hardware profile restarts the driver alone. Live sync and
+[LED driver process](src/rgb_frame_driver/README.md). The receiver writes
+the latest RGB frame to shared memory and signals the driver through a pipe.
+The driver waits for updates without polling. Changing the hardware profile restarts the driver alone. Live sync and
 the HTTP preview keep running while the panel briefly goes dark.
 
-Use `--hardware-config PATH` to load a JSON profile. The sample
-[`hardware.json`](deploy/systemd/hardware.json) matches the four 64 × 64
-panels on two chains. Values in the file override the equivalent command-line
+The defaults match four 64 × 64 panels on two chains.
+Use `--hardware-config PATH` to select a separate, existing JSON profile. Values in the file override the equivalent command-line
 settings. Optional keys are `pixel_mapper_config`, `multiplexing`,
 `row_address_type`, `scan_mode`, `panel_type`, `gpio_slowdown`, `pwm_bits`,
 `pwm_lsb_nanoseconds`, `limit_refresh_rate_hz` and `disable_hardware_pulsing`.
@@ -456,43 +481,34 @@ the previous configuration again.
 
 ### Install the systemd service on the Pi
 
-The unit expects a root-owned application and virtual environment at
-`/opt/led-matrix-panel`. Run these commands on the Pi from the project
-checkout. Stop any manually launched matrix process before enabling the unit.
+The service runs directly from `/home/pi/led-matrix-panel`. The supervisor
+starts as root and runs the receiver as `pi`. Only trusted administrators
+should have write access to the checkout and its virtual environment.
+
+For a new checkout, run these commands as `pi`:
 
 ```sh
-sudo install -d /opt/led-matrix-panel
-sudo rsync -a --chown=root:root --exclude=.git --exclude=.venv \
-  --exclude=.receiver ./ /opt/led-matrix-panel/
-sudo python3 -m venv /opt/led-matrix-panel/.venv
-sudo /opt/led-matrix-panel/.venv/bin/python -m pip install /opt/led-matrix-panel
+cd /home/pi/led-matrix-panel
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
 ```
 
-Install the [matrix driver](#matrix-driver) into that virtual environment as
-well, using its absolute Python path and `sudo`. Then install the unit and
-profile. Replace `pi` throughout with the intended non-root account.
-
-```sh
-sudo install -d /etc/led-matrix
-sudo install -m 0644 deploy/systemd/hardware.json /etc/led-matrix/pi.json
-sudo install -m 0644 deploy/systemd/led-matrix@.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now led-matrix@pi.service
-journalctl -u led-matrix@pi.service -f
-```
+Install the [matrix driver](#matrix-driver) in the same environment.
+Stop any manually launched matrix process and follow the
+[systemd installation instructions](deploy/systemd/HOWTO.md#install-or-update-the-unit).
 
 The service listens on port 8765 on all IPv4 interfaces. Select **Direct (LAN)**
 in the editor and enter the Pi's address. Layouts and uploaded assets
-persist under `/var/lib/led-matrix-pi/receiver`. To carry over an existing
-live layout and its assets, copy the old receiver directory's contents into
-that location and give the service account ownership before starting the unit.
+persist under `/var/lib/led-matrix-pi/receiver`.
 
 ```sh
-sudoedit /etc/led-matrix/pi.json
-sudo systemctl reload led-matrix@pi.service
+sudoedit "/var/lib/led-matrix-manual-$(id -u pi)/hardware.json"
+sudo systemctl reload led-matrix.service
 ```
 
-Restart the service after updating the application or changing the unit.
+After running `./copy_to_ledi.sh` on your development machine, run
+`sudo systemctl restart led-matrix.service` on the Pi to load updated code.
+Reinstall the unit only when the service file changes.
 
 ## Matrix driver
 

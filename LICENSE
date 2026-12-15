@@ -1,0 +1,27 @@
+LED Matrix Panel
+Required Notice: Copyright (c) 2026 Thomas Welsch
+
+Except for the standalone driver described below, the original software
+in this repository, including the Python application
+and ESP32 firmware, is licensed under the PolyForm Noncommercial License
+1.0.0, available at
+
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+When distributing copies, pass on the license terms or the URL above and
+the Required Notice above.
+
+For commercial use outside the permissions of that license, contact
+Thomas Welsch for a separate agreement via
+https://github.com/ttww/led-matrix-panel/issues
+
+The standalone RGB frame driver in src/rgb_frame_driver is licensed under
+the GNU General Public License, version 2 or (at your option) any later
+version. See src/rgb_frame_driver/COPYING. The PolyForm terms above do
+not apply to that directory.
+
+Third-party components retain their own licenses. In particular, the
+separately installed rpi-rgb-led-matrix library is licensed under GPL-2.0
+or later (https://github.com/hzeller/rpi-rgb-led-matrix). The bundled fonts
+are covered by the OFL.txt files in their respective directories.
+No commercial agreement for LED Matrix Panel overrides third-party terms.

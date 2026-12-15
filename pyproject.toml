@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "led-matrix-panel"
 version = "0.1.0"
+license = {file = "LICENSE"}
 description = "Layered RGB LED matrix display with a desktop editor and Raspberry Pi output"
 requires-python = ">=3.9"
 dependencies = ["Pillow>=10.1", "pyserial>=3.5"]
@@ -13,6 +14,7 @@ dependencies = ["Pillow>=10.1", "pyserial>=3.5"]
 where = ["src"]
 
 [tool.setuptools.package-data]
+rgb_frame_driver = ["COPYING", "README.md"]
 led_matrix = [
     "fonts/*/*.ttf", "fonts/*/OFL.txt", "artwork/*.png",
     "artwork/*/*.png", "artwork/styles/*/*.png",
