@@ -9,7 +9,7 @@ from .digital_styles import GLYPHS, digital_face
 from ..layer_types import CALENDAR, Field, Module, color_field, rgba_color
 from ..layout import Window
 from .text_rendering import draw_label
-from ..typography import downsample, font, font_path, text_draw
+from ..typography import FONT_LEGACY, downsample, font, font_path, text_draw
 
 
 CLOCK_PALETTES = {
@@ -80,9 +80,12 @@ def clock(tile, window, settings, context):
     if style == "Segment":
         red, green, blue, alpha = palette[0]
         palette = ((red, green, blue, round(alpha * (100-settings["dim"]) / 100)),)
+    path = font_path(settings, context.directory)
+    if style == "Flip" and settings["font_preset"] == FONT_LEGACY and path is None:
+        path = font_path({"font_preset": "Barlow Condensed"}, context.directory)
     face = digital_face(label, style, clock_foreground(settings), (tile.width, height), palette,
                         context.samples, settings["antialias"] == "Smooth",
-                        font_path(settings, context.directory), context.resample, show_separators)
+                        path, context.resample, show_separators)
     alpha = face.getchannel("A")
     if settings["opacity"] != 100:
         alpha = alpha.point(lambda value: round(value * settings["opacity"] / 100))

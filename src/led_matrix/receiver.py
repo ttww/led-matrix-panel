@@ -7,6 +7,7 @@ import re
 import time
 from collections import deque
 from datetime import datetime
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 from uuid import uuid4
@@ -16,10 +17,10 @@ from PIL import Image
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
-from .layout import Layout
+from .layout import SIZE, Layout
 from .layout_sets import LayoutSets
 from .registry import MODULES
-from .render import blank_frame, render
+from .render import active_display, blank_frame, render
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
 from .weather import WeatherCache
 
@@ -27,8 +28,74 @@ ASSET = re.compile(r"assets/[0-9a-f]{64}")
 PREVIEW = b"""<!doctype html><title>LED Matrix</title>
 <style>body{background:#161616;display:grid;place-items:center;height:100vh;margin:0}
 img{width:90vmin;image-rendering:pixelated}</style>
-<img alt="Matrix" onload="this.style.imageRendering=this.naturalWidth>128?'auto':'pixelated';setTimeout(refresh,100)" onerror="setTimeout(refresh,1000)">
-<script>function refresh(){document.querySelector('img').src='/frame.png?'+Date.now()}refresh()</script>"""
+<img alt="Matrix">
+<script src="/preview.js"></script>
+<script>watchPreview(document.querySelector('img'), '/frame.png?live')</script>"""
+
+
+FRAME_INTERVAL = 0.04
+
+
+def next_tick(deadline, now):
+    # Skip missed deadlines instead of queueing a burst of late frames.
+    deadline += FRAME_INTERVAL
+    if deadline < now:
+        deadline += (int((now - deadline) / FRAME_INTERVAL) + 1) * FRAME_INTERVAL
+    return deadline
+
+
+class PreviewCache:
+    """Serialize browser requests without holding the panel or layout lock."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.pixels = None
+        self.source = None
+        self.data = None
+        self.etag = None
+
+    def png(self, source):
+        with self.lock:
+            if source is not self.source:
+                image = source() if callable(source) else source
+                # Metadata such as lux can change without affecting the RGB output.
+                pixels = (image.size, image.tobytes())
+                if pixels != self.pixels:
+                    buffer = io.BytesIO()
+                    image.save(buffer, format="PNG", compress_level=1)
+                    self.data = buffer.getvalue()
+                    self.etag = f'"{uuid4().hex}"'
+                    self.pixels = pixels
+                self.source = source
+            return self.data, self.etag
+
+
+def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback):
+    frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
+                    layer_states=states, ambient_lux=lux) if power else blank_frame(layout))
+    if feedback:
+        draw_feedback(frame, feedback)
+    return frame
+
+
+def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback):
+    """Return a native frame and an optional deferred high-resolution render."""
+    frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
+                    layer_states=states, ambient_lux=lux, native=True)
+             if power else Image.new("RGB", (SIZE, SIZE)))
+    if feedback:
+        draw_feedback(frame, feedback)
+    display = active_display(layout)
+    if not display or int(display.settings.get("preview_resolution", SIZE)) == SIZE:
+        return frame, None
+
+    # Only the panel thread advances simulations and polls weather providers.
+    snapshot = {key: value.copy() if isinstance(value, dict) else value.snapshot()
+                for key, value in states.items()}
+    current = weather.snapshot() if weather else {}
+    daily = forecast.snapshot() if forecast else {}
+    return frame, partial(render_preview, layout, now, elapsed, directory, current,
+                          daily, snapshot, lux, power, feedback)
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -44,7 +111,8 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.send_header("X-Frame-Options", "DENY")
         if etag is not None:
             self.send_header("ETag", etag)
-        self.send_header("Content-Length", str(len(data)))
+        if status != 304:
+            self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         if data:
             self.wfile.write(data)
@@ -53,10 +121,14 @@ class PreviewHandler(BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/":
             self.reply(200, PREVIEW, "text/html")
+        elif path == "/preview.js":
+            self.reply(200, (WEB / "preview.js").read_bytes(), "text/javascript")
         elif path == "/frame.png":
-            buffer = io.BytesIO()
-            self.server.frame.save(buffer, format="PNG", compress_level=1)
-            self.reply(200, buffer.getvalue(), "image/png")
+            data, tag = self.server.preview_cache.png(self.server.preview or self.server.frame)
+            if self.headers.get("If-None-Match") == tag:
+                self.reply(304, etag=tag)
+            else:
+                self.reply(200, data, "image/png", etag=tag)
         else:
             self.reply(404)
 
@@ -66,6 +138,8 @@ class BrowserPreview(ThreadingHTTPServer):
 
     def __init__(self, frame):
         self.frame = frame
+        self.preview = None
+        self.preview_cache = PreviewCache()
         super().__init__(("127.0.0.1", 0), PreviewHandler)
         Thread(target=self.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
 
@@ -247,7 +321,9 @@ class Receiver(ThreadingHTTPServer):
         self.scenes, self.frame_directory = scenes, frame_directory
         self.saved = (scenes, frame_directory)
         self.scene = scenes.active
-        self.frame = render(self.layout, datetime.now().astimezone(), 0, frame_directory)
+        self.preview_cache = PreviewCache()
+        self.frame, self.preview = render_tick(self.layout, datetime.now().astimezone(), 0,
+                                               frame_directory, {}, {}, {}, None, True, None)
         super().__init__((bind, port), Handler)
         self.local_only = self.server_address[0].startswith("127.")
 
@@ -312,7 +388,7 @@ class Receiver(ThreadingHTTPServer):
             now = datetime.now().astimezone()
             for name, layout in candidate.layouts.items():
                 if self.frame_directory != self.directory or self.scenes.layouts.get(name) != layout:
-                    render(layout, now, 0, self.directory)
+                    render(layout, now, 0, self.directory, native=True)
         if save:
             candidate.save(self.path)
             self.saved = (candidate, self.directory)
@@ -336,7 +412,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
         start = time.monotonic()
         published = (server.scenes, server.frame_directory)
-        changed = start
+        deadline = changed = start
         previous_scene = server.scene
         Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -362,15 +438,14 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                 if previous_scene != scene:
                     layer_states.clear()
                     previous_scene = scene
-                frame = (render(layout, datetime.now().astimezone(), now-start, current[1],
-                                weather.get, forecast.get, layer_states=layer_states, ambient_lux=lux)
-                         if power else blank_frame(layout))
-                if feedback:
-                    draw_feedback(frame, feedback)
-                server.frame = frame
+                frame, preview = render_tick(layout, datetime.now().astimezone(), now-start,
+                                             current[1], weather, forecast, layer_states, lux, power, feedback)
+                server.frame, server.preview = frame, preview
                 if frame_output is not None:
                     frame_output(frame, layout)
-                time.sleep(0.04)
+                finished = time.monotonic()
+                deadline = next_tick(deadline, finished)
+                time.sleep(max(0, deadline - finished))
         except KeyboardInterrupt:
             pass
         finally:

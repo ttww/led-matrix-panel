@@ -87,5 +87,8 @@ class WeatherCache:
             self.pending = self.pool.submit(fetch, location, self.daily)
         return entry.reading
 
+    def snapshot(self):
+        return {key: entry.reading for key, entry in self.entries.items()}
+
     def close(self):
         self.pool.shutdown(wait=False, cancel_futures=True)

@@ -92,6 +92,15 @@ class WebEditorTests(unittest.TestCase):
             self.request("PUT", "/layout", {"windows": [], "active_set": "New", "sets": {}}, headers, 500)
         self.assertEqual(self.request("GET", "/layout"), (tag, snapshot))
 
+    def test_preview_revalidation(self):
+        self.request("GET", "/preview.js")
+        tag, data = self.request("GET", "/frame.png?live")
+        self.assertTrue(tag and data)
+        headers = {"If-None-Match": tag}
+        self.assertEqual(self.request("GET", "/frame.png?live", headers=headers, status=304), (tag, b""))
+        self.server.frame = Image.new("RGB", (128, 128), "red")
+        self.assertNotEqual(self.request("GET", "/frame.png?live", headers=headers)[0], tag)
+
     def test_origin_and_host(self):
         for method, path in [("GET", "/layout"), ("PUT", "/layout"), ("POST", "/inputs/next"),
                              ("POST", "/assets/font"), ("GET", "/modules")]:

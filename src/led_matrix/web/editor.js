@@ -500,19 +500,6 @@ for (const button of document.querySelectorAll("[data-action]")) {
   };
 }
 
-function refresh() {
-  if (document.hidden) setTimeout(refresh, 500);
-  else $("frame").src = "/frame.png?" + Date.now();
-}
-$("frame").onload = () => {
-  const frame = $("frame");
-  frame.style.imageRendering = frame.naturalWidth > size ? "auto" : "pixelated";
-  $("resolution").textContent = frame.naturalWidth + " × " + frame.naturalHeight;
-  $("live").classList.add("on");
-  setTimeout(refresh, 100);
-};
-$("frame").onerror = () => { $("live").classList.remove("on"); setTimeout(refresh, 1000); };
-
 async function start() {
   const [meta, layout, inputs] = await Promise.all(["/modules", "/layout", "/inputs"].map(path => request(path)));
   schema = await meta.json();
@@ -528,7 +515,11 @@ async function start() {
   readings(state);
   $("save").disabled = false;
   document.querySelector("main").hidden = false;
-  refresh();
+  const frame = $("frame");
+  watchPreview(frame, "/frame.png?live", live => {
+    $("live").classList.toggle("on", live);
+    if (live) $("resolution").textContent = frame.naturalWidth + " × " + frame.naturalHeight;
+  });
   poll();
 }
 start().catch(e => { status("Cannot open editor", true); notice(e.message); });

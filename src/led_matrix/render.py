@@ -46,7 +46,7 @@ def render_widget(tile, window, settings, context, opaque):
     # Include the underlying pixels when a transparent layer overlaps animation.
     key = (tile.size, settings, context.directory, context.scale, context.samples, context.resample,
            inputs, None if opaque else tile.tobytes())
-    slot = widget_slot(kind, window.id)
+    slot = widget_slot(kind, window.id if context.scale == 1 else (window.id, "preview"))
     previous = slot.get("last")
     if previous and previous[0] == key:
         return previous[1]
@@ -69,12 +69,12 @@ def blank_frame(layout):
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *,
-           layer_states=None, life_states=None, ambient_lux=None):
+           layer_states=None, life_states=None, ambient_lux=None, native=False):
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
     display_window = active_display(layout)
     display = settings_for("display", display_window.settings if display_window else {})
-    side = int(display["preview_resolution"])
+    side = SIZE if native else int(display["preview_resolution"])
     scale = side // SIZE
     frame = Image.new("RGB", (side, side))
     display_state = None

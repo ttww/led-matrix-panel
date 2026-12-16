@@ -70,7 +70,7 @@ time -p rsync -acv -e "$transport" \
     --include='/src/rgb_frame_driver/***' --include='/src/led_matrix/' --exclude='/src/*' \
     --include='*/' --include='*.py' --include='/src/led_matrix/web/***' --include='/src/led_matrix/fonts/***' \
     --include='/src/led_matrix/artwork/***' --exclude='/src/**' \
-    "$root/src" "$root/pyproject.toml" "$root/.gitignore" \
+    "$root/start.sh" "$root/setup.sh" "$root/src" "$root/pyproject.toml" "$root/.gitignore" \
     "$root/LICENSE" "$root/README.md" "$root/deploy" "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
 
 printf '%s\n' '[4/5] Checking the receiver serial dependency...'

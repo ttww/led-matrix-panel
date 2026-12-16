@@ -2,14 +2,15 @@
 
 In receiver and matrix modes the default address is `http://127.0.0.1:8765`.
 Use `--port` to change the port and `--bind 0.0.0.0` to listen on the LAN.
-The editor's **Local browser…** button exposes only the first two routes on
+The editor's **Local browser…** button exposes only the first three routes on
 a temporary loopback port. Matrix mode additionally exposes the hardware
 routes on the same port as layout sync.
 
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /` | None | `200` HTML browser preview |
-| `GET /frame.png` | None | `200` PNG, RGB preview at the selected resolution (default 128 × 128) |
+| `GET /preview.js` | None | `200` browser preview script |
+| `GET /frame.png` | Optional `If-None-Match` with the last PNG tag | `200` PNG with an `ETag`, or `304` for unchanged pixels |
 | `GET /editor` | None | `200` browser layout editor |
 | `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
@@ -24,8 +25,9 @@ routes on the same port as layout sync.
 
 The server sends `Cache-Control: no-store`. The built-in browser page
 polls `/frame.png` about every 100 ms and retries after a second if the image
-fails to load. The PNG shows the renderer's output before physical-panel
-rotation or scaling. The API has no login or API key. For writes and reads
+fails to load. The PNG uses the selected preview size (default 128 × 128). Larger previews
+render on demand from the latest scene and animation state. The panel always
+renders independently at 128 × 128 before physical rotation or scaling. The API has no login or API key. For writes and reads
 of layout, module, hardware and input data, the server permits requests with
 no `Origin` header or a single `Origin` matching `http://` plus the request's
 `Host`, including the port. Other origins receive `403`.

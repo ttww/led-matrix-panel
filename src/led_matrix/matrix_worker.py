@@ -33,6 +33,10 @@ def publish_frame(fd, buffer, notify, frame, layout):
     turns = int(panel_rotation(layout)) // 90
     fcntl.lockf(fd, fcntl.LOCK_EX)
     try:
+        # A restarted driver reads the last complete frame before waiting.
+        serial, previous_turns = HEADER.unpack_from(buffer)
+        if serial and turns == previous_turns and buffer[HEADER.size:] == pixels:
+            return
         buffer[HEADER.size:] = pixels
         HEADER.pack_into(buffer, 0, time.monotonic_ns(), turns)
     finally:

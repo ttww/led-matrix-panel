@@ -70,6 +70,8 @@ class DeploymentScriptsTest(unittest.TestCase):
         )
 
     def prepare_copy(self):
+        for name in ("start.sh", "setup.sh"):
+            shutil.copy(ROOT / name, self.local / name)
         for name in ("README.md", "LICENSE"):
             shutil.copyfile(ROOT / name, self.local / name)
         shutil.copytree(ROOT / "deploy", self.local / "deploy")
@@ -117,6 +119,8 @@ class DeploymentScriptsTest(unittest.TestCase):
                          b"photo bytes")
         self.assertEqual((self.remote / copied["windows"][1]["settings"]["font"]).read_bytes(),
                          b"font bytes")
+        for name in ("start.sh", "setup.sh"):
+            self.assertTrue(os.access(self.remote / name, os.X_OK), name)
         for name in ("README.md", "LICENSE", "deploy/systemd/led-matrix.service", "deploy/systemd/HOWTO.md"):
             self.assertTrue((self.remote / name).is_file(), name)
         for name in ("__main__.py", "__init__.py", "README.md", "COPYING"):

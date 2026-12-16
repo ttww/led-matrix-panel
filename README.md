@@ -9,6 +9,29 @@ The default hardware configuration is four 64 × 64 RGB modules arranged in a
 2 × 2 grid. The simulator and hardware output use the same rendering code.
 Local preview and PNG export do not require a Raspberry Pi.
 
+## Quick start
+
+From the checkout, run `./start.sh` and open [the web editor](http://127.0.0.1:8765/editor).
+Stop it with Ctrl+C. The first run creates or reuses `.venv` and installs
+the project in editable mode. Later starts skip pip unless `pyproject.toml`
+changes or required imports fail. Set `PYTHON` to choose the interpreter for
+a new environment.
+
+| Command | Result |
+| --- | --- |
+| `./start.sh` | Local web editor and preview, with saved sets in `.receiver/web` |
+| `./start.sh web --port 9000` | Web editor on a different port |
+| `./start.sh desktop` | Desktop editor with Tk |
+| `./start.sh png --png preview.png` | Render one PNG and exit |
+| `./start.sh matrix` | Pi hardware and web editor on the LAN, with manual state in `.receiver` |
+| `./setup.sh` or `./setup.sh matrix` | Install dependencies without starting the app |
+
+Run the scripts as your regular user. Matrix mode requires the
+[driver build prerequisites](#matrix-driver) and uses sudo only to launch
+the hardware supervisor. If systemd already runs the panel, use
+`sudo systemctl restart led-matrix.service` instead. Additional application
+options follow the mode, for example `./start.sh desktop --layout examples/weather-dashboard.json`.
+
 ## License
 
 Copyright © 2026 Thomas Welsch. The application and ESP32 firmware are free
@@ -168,11 +191,11 @@ available at the root URL. Both pages use the same Python renderer. The editor
 uses plain HTML, CSS and JavaScript and needs no additional dependencies.
 
 To try the editor locally without Tk or a Raspberry Pi, run the following
-command after [installation](#installation) and open
+command and open
 [the local editor](http://127.0.0.1:8765/editor).
 
 ```sh
-.venv/bin/python -m led_matrix --output receiver --layout layout.json --receiver-dir .receiver/web
+./start.sh
 ```
 
 - Choose a set or copy one to experiment. Select a layer to edit its properties.
@@ -196,8 +219,7 @@ the receiver layout with the desktop copy.
 
 ## Local simulator
 
-Run `.venv/bin/python -m led_matrix` from the project directory after
-[installation](#installation). Choose **Edit layout** to open the layout editor
+Run `./start.sh desktop` from the project directory. Choose **Edit layout** to open the layout editor
 and **Close editor** to return to the preview.
 **Local browser…** opens the current editor frame on a local browser port.
 **Receiver browser…** appears below **Local browser…** when the receiver is
@@ -266,7 +288,10 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   PNG exports. Sizes range from 128 × 128 (default) to 1024 × 1024 in steps
   of 128, with an additional 2048 × 2048 option. Layout coordinates stay on the original 128 × 128 grid. Higher
   resolutions cost more CPU and network bandwidth. The panel driver still
-  receives a 128 × 128 frame.
+  receives a native 128 × 128 frame. The receiver targets 25 frames per second
+  and skips duplicate panel transfers. Larger browser previews render on request
+  using the same clock, weather and animation state. Unchanged images reuse
+  the cached PNG and browser clients receive a 304 response.
 - **Smoothing target** (default 256) sets the upper limit for extra sampling.
   Smooth layers use the largest whole multiple of the preview size that fits,
   with a minimum of 1×. For example, a 512 preview with a 1024 target uses 2×.
@@ -328,7 +353,7 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - **Clock-Digital** offers **Text**, **Segment** and **Flip** styles. When **Font size**
   is set to 0, the display uses the full width of its window. Segment and Flip
   use the available width and limit their height to the window or the selected
-  size. Flip uses smooth digit outlines. Numeric formats such as `%H:%M` and
+  size. Flip defaults to Barlow Condensed when no font is set. Numeric formats such as `%H:%M` and
   `%H:%M:%S` support both styles. Other formats use Text.
 - **Blink separators** controls the digital clock colons. By default they
   blink once per second. In Segment style, the dots show the inactive segment
@@ -336,8 +361,8 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
 - Clock color rows have independent **Color** and **Opacity** controls.
   Segment has an inactive-segment color and a **DIM** slider. Set DIM to 0%
   for the configured inactive color or to 100% to hide inactive segments.
-  Flip has separate colors for the upper
-  flap, lower flap and seam. Analog styles expose the colors of their dial
+  Flip has separate colors for the upper and lower flaps. The thin seam
+  crosses the digits. Adjust **Flap seam** opacity to soften or hide it. Analog styles expose the colors of their dial
   parts and hands. Enter `#RRGGBBAA` for a color with alpha, or `transparent`
   to hide a part. Analog color fields that show `auto` use the style palette.
 - **Clock-Analog** offers three **Style** options. **Classic** is the original dial
@@ -545,11 +570,10 @@ For a new checkout, run these commands as `pi`:
 
 ```sh
 cd /home/pi/led-matrix-panel
-python3 -m venv .venv
-.venv/bin/python -m pip install -e .
+./setup.sh matrix
 ```
 
-Install the [matrix driver](#matrix-driver) in the same environment.
+This includes the [matrix driver](#matrix-driver).
 Stop any manually launched matrix process and follow the
 [systemd installation instructions](deploy/systemd/HOWTO.md#install-or-update-the-unit).
 

@@ -1,6 +1,7 @@
 """Conway's Game of Life with fading trails and periodic pattern seeding."""
 
 from collections import Counter
+from copy import copy
 import random
 
 from PIL import Image, ImageDraw
@@ -32,6 +33,13 @@ class Life:
         self.random = random.Random()
         for _ in range(max(1, min(18, size[0] * size[1] // 400))):
             self.seed_pattern()
+
+    def snapshot(self):
+        # A preview can draw this generation while the next one advances.
+        state = copy(self)
+        state.alive = self.alive.copy()
+        state.trails = self.trails.copy()
+        return state
 
     def seed_pattern(self):
         width, height = self.size
@@ -124,7 +132,8 @@ def life(tile, window, settings, context):
         state = Life(size, elapsed, settings["step_ms"], settings["seed_interval"])
         if states is not None:
             states[window.id] = state
-    state.advance(elapsed, settings)
+    if state.last_frame != elapsed:
+        state.advance(elapsed, settings)
     state.draw(tile, elapsed, {**settings, "cell_size": cell_size})
 
 

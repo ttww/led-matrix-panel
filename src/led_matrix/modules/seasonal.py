@@ -359,6 +359,21 @@ def tree_lights():
     )
 
 
+@lru_cache(maxsize=1)
+def window_glass():
+    """Trace the exposed glass inside the curtains on the 128 px room artwork."""
+    mask = Image.new("1", (SIZE, SIZE))
+    draw = ImageDraw.Draw(mask)
+    for pane in (
+        ((43, 13), (53, 13), (53, 29), (40, 29), (42, 21)),
+        ((58, 14), (64, 14), (65, 21), (67, 29), (58, 29)),
+        ((39, 34), (53, 34), (53, 61), (39, 61), (36, 44)),
+        ((58, 34), (68, 34), (71, 45), (68, 61), (58, 61)),
+    ):
+        draw.polygon(pane, fill=1)
+    return mask
+
+
 def christmas_room(draw, time):
     # Animate the bulbs individually and leave the room lighting in the artwork.
     for index, halo in enumerate(tree_lights()):
@@ -366,11 +381,11 @@ def christmas_room(draw, time):
         for x, y, color, weight in halo:
             brightness = 1 + pulse * weight
             draw.point((x, y), fill=tuple(min(255, round(value * brightness)) for value in color))
-    # Keep snow inside the four window panes; the curtains and frame stay still.
+    glass = window_glass()
     for x, y, velocity, size in SNOW[:20]:
         x = 43 + round((x + 2*sin(time + y)) % 29)
         y = 13 + round((y + time * velocity * 0.45) % 49)
-        if (x < 54 or x > 57) and (y < 30 or y > 33):
+        if glass.getpixel((x, y)):
             draw.point((x, y), fill="#c7dbef")
 
 

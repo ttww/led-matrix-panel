@@ -63,12 +63,13 @@ def segment_face(label, color, size, inactive, samples, resample, show_separator
 @lru_cache(maxsize=64)
 def flap_glyph(char, width, height, smooth, path):
     face = font(max(1, height), path)
-    stroke = 2 if smooth else 0
+    stroke = max(1, round(height * .025)) if smooth and path is None else 0
     left, top, right, bottom = face.getbbox(char, stroke_width=stroke)
     if right <= left or bottom <= top:
         return Image.new("L", (width, height))
     mask = Image.new("L", (right-left, bottom-top))
     text_draw(mask, smooth).text((-left, -top), char, font=face, fill=255, stroke_width=stroke)
+    mask = mask.crop(mask.getbbox())
     return mask.resize((width, height), Image.Resampling.BICUBIC if smooth else Image.Resampling.NEAREST)
 
 
@@ -82,6 +83,7 @@ def flip_face(label, color, size, upper, lower, seam, samples, smooth, path, res
     image = Image.new("RGBA", (size[0]*samples, height))
     draw = ImageDraw.Draw(image)
     middle = height // 2
+    flaps = []
 
     x = 0
     for char in label:
@@ -109,11 +111,10 @@ def flip_face(label, color, size, upper, lower, seam, samples, smooth, path, res
         card = Image.new("RGBA", card_mask.size, upper)
         if middle:
             card.paste(lower, (0, middle, card_width, height))
-            card.paste(seam, (0, middle, card_width, min(height, middle+samples)))
         card.paste((0, 0, 0, 0), (0, 0, card_width, height), card_mask.point(lambda v: 255-v))
 
-        glyph_height = max(1, round(height * .70))
-        glyph_width = max(1, min(round(card_width * .66), round(glyph_height * .8)))
+        glyph_height = max(1, round(height * .79))
+        glyph_width = max(1, min(round(card_width * .69), round(glyph_height * .8)))
         if char == "1":
             glyph_width = max(1, round(glyph_width * .65))
         glyph = Image.new("RGBA", (glyph_width, glyph_height), color)
@@ -121,7 +122,18 @@ def flip_face(label, color, size, upper, lower, seam, samples, smooth, path, res
         glyph.putalpha(mask.point(lambda value: value * color[3] // 255))
         card.alpha_composite(glyph, ((card_width-glyph_width)//2, (height-glyph_height)//2))
         image.paste(card, (left, 0))
-    return downsample(image, output_size, resample)
+        flaps.append((round(left / samples), round(right / samples)))
+
+    # Draw the hinge at output resolution so nearest-neighbor sampling cannot skip it.
+    image = downsample(image, output_size, resample)
+    if image.height >= 5 and seam[3]:
+        thickness = max(1, round(image.height / 80))
+        hinge = (image.height - thickness + 1) // 2
+        for left, right in flaps:
+            if right > left:
+                line = Image.new("RGBA", (right - left, thickness), seam)
+                image.alpha_composite(line, (left, hinge))
+    return image
 
 
 @lru_cache(maxsize=64)
