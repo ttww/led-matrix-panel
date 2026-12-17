@@ -10,21 +10,60 @@ constexpr uint8_t restartAfterFailures = 5;
 constexpr unsigned long debounceInterval = 70;
 constexpr double luxPerCount = 0.5376;
 
-struct Button {
-    Button(uint8_t pin, const char* action) : pin(pin), action(action) {}
+struct DigitalInput {
+    DigitalInput(uint8_t pin, const char* name, bool activeHigh = false)
+        : pin(pin), name(name), activeHigh(activeHigh) {}
 
     uint8_t pin;
-    const char* action;
-    bool rawPressed = false;
-    bool pressed = false;
+    const char* name;
+    bool activeHigh;
+    bool raw = false;
+    bool active = false;
     unsigned long changedAt = 0;
+
+    bool read() const {
+        return digitalRead(pin) == (activeHigh ? HIGH : LOW);
+    }
+
+    void begin() {
+        pinMode(pin, activeHigh ? INPUT_PULLDOWN : INPUT_PULLUP);
+        active = raw = read();
+    }
+
+    bool changed(unsigned long now) {
+        const bool value = read();
+        if (value != raw) {
+            raw = value;
+            changedAt = now;
+        }
+        if (raw == active || now - changedAt < debounceInterval) return false;
+        active = raw;
+        return true;
+    }
+
+    void report() const {
+        Serial.printf("{\"input\":\"%s\",\"pin\":%u,\"active\":%s}\n",
+                      name, pin, read() ? "true" : "false");
+    }
 };
 
-Button buttons[] = {
+DigitalInput buttons[] = {
     {INPUT_PREVIOUS_PIN, "previous"},
     {INPUT_NEXT_PIN, "next"},
     {INPUT_POWER_PIN, "power"},
 };
+#ifdef INPUT_PIR_PIN
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+static_assert(INPUT_PIR_PIN < 12 || INPUT_PIR_PIN > 19,
+              "ESP32-C3 GPIOs 12-17 are used for flash and 18-19 for USB.");
+#endif
+DigitalInput pir(INPUT_PIR_PIN, "pir", true);
+
+void reportMotion() {
+    Serial.printf("{\"motion\":%s}\n", pir.active ? "true" : "false");
+}
+#endif
+
 bool busReady = false;
 bool sensorReady = false;
 uint8_t failedSamples = 0;
@@ -100,41 +139,48 @@ bool readSensor(uint16_t& counts) {
     return true;
 }
 
-void pollButton(Button& button, unsigned long now) {
-    const bool rawPressed = digitalRead(button.pin) == LOW;
-    if (rawPressed != button.rawPressed) {
-        button.rawPressed = rawPressed;
-        button.changedAt = now;
-    }
-    if (button.rawPressed != button.pressed && now - button.changedAt >= debounceInterval) {
-        button.pressed = button.rawPressed;
-        if (button.pressed) {
-            Serial.printf("{\"button\":\"%s\"}\n", button.action);
-        }
-    }
+void reportInputs() {
+    for (const auto& button : buttons) button.report();
+#ifdef INPUT_PIR_PIN
+    pir.report();
+#endif
+    // Sample the IR receiver output for wiring checks without decoding pulses.
+    Serial.printf("{\"input\":\"ir\",\"pin\":%d,\"level\":\"%s\"}\n",
+                  INPUT_IR_PIN, digitalRead(INPUT_IR_PIN) ? "HIGH" : "LOW");
 }
 }
 
 void setup() {
     Serial.begin(115200);
-    for (Button& button : buttons) {
-        pinMode(button.pin, INPUT_PULLUP);
-        button.pressed = button.rawPressed = digitalRead(button.pin) == LOW;
-    }
+    for (auto& button : buttons) button.begin();
+    pinMode(INPUT_IR_PIN, INPUT_PULLUP);
+#ifdef INPUT_PIR_PIN
+    pir.begin();
+    reportMotion();
+#endif
+    reportInputs();
     sensorReady = configureSensor(true);
     lastSample = millis();
 }
 
 void loop() {
     if (Serial.available() && Serial.read() == 's') {
+        reportInputs();
         sensorReady = configureSensor(true);
         lastSample = millis();
     }
     const unsigned long now = millis();
-    for (Button& button : buttons) {
-        pollButton(button, now);
+    for (auto& button : buttons) {
+        if (button.changed(now) && button.active) {
+            Serial.printf("{\"button\":\"%s\"}\n", button.name);
+        }
     }
-    if (now - lastSample >= sampleInterval) {
+    const bool sampleDue = now - lastSample >= sampleInterval;
+#ifdef INPUT_PIR_PIN
+    // Repeat the state so a newly connected receiver need not wait for motion.
+    if (pir.changed(now) || sampleDue) reportMotion();
+#endif
+    if (sampleDue) {
         lastSample = now;
         uint16_t counts = 0;
         if (sensorReady && readSensor(counts)) {

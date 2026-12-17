@@ -24,8 +24,9 @@ routes on the same port as layout sync.
 | `POST /inputs/<button>` | No body. Button is `previous`, `next` or `power` | `204` |
 
 The server sends `Cache-Control: no-store`. The built-in browser page
-polls `/frame.png` about every 100 ms and retries after a second if the image
-fails to load. The PNG uses the selected preview size (default 128 × 128). Larger previews
+polls `/frame.png` every 40 ms for changing previews up to 256 × 256 and
+every 100 ms for larger or idle previews. Requests never overlap. A failed
+request is retried after one second. The PNG uses the selected preview size (default 128 × 128). Larger previews
 render on demand from the latest scene and animation state. The panel always
 renders independently at 128 × 128 before physical rotation or scaling. The API has no login or API key. For writes and reads
 of layout, module, hardware and input data, the server permits requests with

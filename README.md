@@ -247,7 +247,9 @@ these include the dial style, font, antialiasing and colors of individual parts.
   **Travel**, **Neon City**, **Stained Glass**, or an individual art style
   such as **Waterhouse**, **Japan**, or **Cubism**. **Time per image** defaults
   to 10 seconds. Choose a title under **Image** to keep one picture on screen,
-  or choose **Slideshow** for a fixed order or **Random** to shuffle each round.
+  or choose **Slideshow** for a fixed order. **Random** picks from the first
+  ten images of a shuffled queue (fewer for small collections) and moves
+  each displayed image to the back.
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 

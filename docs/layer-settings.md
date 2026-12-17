@@ -20,8 +20,13 @@ Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180
 ## art
 
 Set **Image** to **Slideshow** to loop through the selected collection in order.
-**Random** shuffles the collection once per round and avoids consecutive repeats
-when there are at least two images. **All** includes every style and theme.
+**Random** starts with a shuffled queue. Each time the slide changes, it picks
+one of the first ten images at random and moves it to the back of the queue.
+For collections with fewer than 20 images, the selection window is half the
+collection size, rounded down to at least one. With 200 images, at least 190
+other slides appear before the same image can return.
+
+**All** includes every style and theme.
 Select a title such as **Orthanc** to show one image regardless of `style`
 and `interval`. **fit** preserves the entire image, **fill** crops centrally,
 and **stretch** changes the proportions to fill the window. **auto** looks

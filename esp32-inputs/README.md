@@ -13,8 +13,8 @@
 The Joy-IT RB-MatrixCtrl uses the Pi's I²C pins for RGB data on its third HUB75
 output. With all three outputs enabled, it uses BCM GPIO 2–27. The ESP32 reads
 the VEML7700 and debounces the buttons locally. One USB data cable powers the
-ESP32 and carries all input events to the Pi. A spare ESP32 GPIO is available
-for an IR receiver.
+ESP32 and carries all input events to the Pi. The serial monitor can also
+show the raw IR receiver level.
 
 ## Check the board before mounting
 
@@ -56,27 +56,35 @@ button between its GPIO and GND. The firmware enables the internal pull-ups.
 | VEML7700 | Green · SCL | GPIO 5 | GPIO 1 | GPIO 22 |
 | VEML7700 | Yellow · SDA | GPIO 4 | GPIO 0 | GPIO 21 |
 | Previous scene | Switch to GND | GPIO 0 | GPIO 4 | GPIO 25 |
-| Next scene | Switch to GND | GPIO 1 | GPIO 5 | GPIO 26 |
-| Power | Switch to GND | GPIO 3 | GPIO 3 | GPIO 32 |
-| Future IR receiver | Signal | GPIO 6 | GPIO 6 | GPIO 27 |
-| Future PIR sensor | Signal | GPIO 7 | GPIO 7 | — |
+| Next scene | Switch to GND | GPIO 21 (TX) | GPIO 5 | GPIO 26 |
+| Power | Switch to GND | GPIO 2 | GPIO 3 | GPIO 32 |
+| IR receiver | Signal | GPIO 20 (RX) | GPIO 6 | GPIO 27 |
+| PIR motion sensor | Active-high OUT | GPIO 7 | GPIO 7 | — |
 
 Use a 3.3 V-compatible VEML7700 breakout with I²C pull-ups to 3.3 V.
+
+Connect PIR OUT to the GPIO in the table and share GND. Use a 3.3 V logic output and
+power the sensor according to its datasheet. The internal pull-down keeps
+an unused input low, so an unplugged PIR also reads as idle. Both C3
+profiles enable this input. Remove the `-DINPUT_PIR_PIN` line to disable it.
 
 ### Waveshare ESP32-C3-Zero perfboard
 
 With USB-C at the top and the components facing you, count down the left
 header. **SDA is the second pin from the bottom (GPIO 4, pad 8)** and
-**SCL is the bottom pin (GPIO 5, pad 9)**. These are the I²C pins chosen for
-this project. See the [Waveshare pinout](https://docs.waveshare.com/ESP32-C3-Zero#pinout).
+**SCL is the bottom pin (GPIO 5, pad 9)**. On the right header, **PIR OUT
+goes to GPIO 7, second from the bottom** (pad 11 in the
+[Waveshare pinout](https://docs.waveshare.com/ESP32-C3-Zero#pinout)).
 
 > [!WARNING]
-> An earlier C3 setup lost USB with the sensor on GPIO 4/5. The cause was
-> never confirmed. Native USB uses [GPIO 18/19](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-guides/usb-serial-jtag-console.html).
-> Test the bare board first. When migrating from the previous Zero firmware,
-> disconnect power and move **both** scene buttons to GPIO 0/1 before moving
-> SDA/SCL to GPIO 4/5. If USB disappears, disconnect power and recheck
-> orientation and supply voltages before reconnecting the sensor.
+> Leave GPIO 18 and 19 free for native USB. **Pad 16 in the Waveshare
+> pinout is GPIO 19 (USB D+).** GPIO 16 is internal to the flash interface.
+> Neither is available for a PIR sensor. Disconnect power before rewiring.
+>
+> The top two pins on the right are TX (Next) and RX (IR). Use native USB
+> for the monitor and leave UART0 disconnected. Release Next and Power
+> during power-up, reset and flashing. TX can drive boot messages before
+> the firmware sets it to input, and [GPIO 2 is a strapping pin](https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/peripherals/gpio.html).
 
 **Component side** — Use two nine-pin headers. Keep the ceramic antenna
 clear of copper and carrier material. The two 4.7 kΩ pull-ups are optional
@@ -95,7 +103,7 @@ header's NC pad empty. Use insulated jumpers at crossings.
 Use two eight-pin headers and the `esp32-c3-supermini` profile.
 This layout keeps SDA/SCL on GPIO 0/1 and Previous/Next on GPIO 4/5.
 Keep the USB-C connector at the top in both views. The IR (GPIO 6) and
-PIR (GPIO 7) headers are for future use. The five-position sensor header
+PIR (GPIO 7) headers are separate. The five-position sensor header
 uses four wires. Leave the position marked NC (3VO) empty.
 
 **Component side** — Place the three button headers on the left. Each
@@ -137,12 +145,31 @@ The firmware stays the same. Press `s` in the serial monitor to
 
 Edit [platformio.ini](platformio.ini) and rebuild and flash after a change.
 Edit only the matching `[env:...]` section. Each `-DINPUT_*_PIN` flag selects an ESP32 GPIO number.
-`INPUT_IR_PIN` reserves a position in the wiring plan for future IR support.
+`INPUT_IR_PIN` selects the IR input. Startup and `s` sample its raw level
+with an internal pull-up. The firmware does not decode remote control commands.
 
 To remap I²C, change `INPUT_SDA_PIN` and `INPUT_SCL_PIN` to two unused,
 output-capable GPIOs and move the wires to match. The firmware passes both
 numbers to [Wire.begin](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/i2c.html)
 at 100 kHz. No C++ or Raspberry Pi configuration change is needed.
+
+## Build and flash on macOS
+
+From the repository root, close any active serial monitor and run
+
+```sh
+cd esp32-inputs
+export PATH="$HOME/.platformio/penv/bin:$PATH"
+pio device list
+PORT=/dev/cu.usbmodem101
+pio run -e esp32-c3-zero -t upload --upload-port "$PORT"
+pio device monitor --port "$PORT" --baud 115200
+```
+
+Use the actual `/dev/cu.usbmodem…` port listed for `303A:1001`.
+Upload includes compilation. Press `s` to print the pin numbers and
+instantaneous input states, then scan I²C. Press Ctrl+C to exit.
+If needed, hold BOOT, tap RST, release BOOT and check the port again.
 
 ## Build and flash on ledi
 
@@ -203,14 +230,15 @@ If the C3 fails to enter download mode, hold BOOT, tap RST and release BOOT.
 Run `pio device list` again, update `PORT` if needed and retry the upload.
 Tap RST after flashing if the application has not started.
 
-Expect one lux message per second and one button event per press.
+Expect one lux message per second, a periodic motion report on C3 boards
+and one button event per press.
 A missing sensor produces `{"lux":null}`. Exit the monitor with Ctrl+C
 before starting the receiver.
 
 ### Diagnose the I²C bus
 
 The firmware scans addresses 0x08 through 0x77 at startup. Press lowercase
-`s` in the serial monitor to repeat the scan and reconfigure the sensor.
+`s` in the serial monitor to print the input states, repeat the scan and reconfigure the sensor.
 If the monitor buffers input, press Enter. The SuperMini reports SDA 0 and SCL 1.
 A successful Waveshare C3-Zero scan looks like this
 
@@ -282,8 +310,7 @@ Check the live reading below the editor preview. Set the Display layer's
 ## Serial messages
 
 The ESP32 sends one JSON object per line at 115200 baud, 8N1. A line is at most
-128 bytes including its newline. The receiver ignores the `i2c` diagnostics
-shown above and processes these input messages
+128 bytes including its newline. The receiver processes these input messages
 
 ```json
 {"lux":123.45}
@@ -296,3 +323,25 @@ shown above and processes these input messages
 `null` reports an unavailable sensor. The receiver clears stale lux readings
 and retries a disconnected serial device. It ignores unrecognized messages.
 Future IR support can send the same button actions over this port.
+
+The C3 firmware also reports the PIR level at startup, on each debounced
+change and once per second, even when the light sensor is missing.
+The current matrix receiver ignores these messages. Motion does not toggle power.
+
+```json
+{"motion":true}
+{"motion":false}
+```
+
+Buttons and PIR must hold a new level for 70 ms. A held button sends
+one event until released and pressed again. Startup and `s` also show
+raw input states for wiring checks without generating button events.
+For example, the C3-Zero with only Next pressed reports
+
+```json
+{"input":"previous","pin":0,"active":false}
+{"input":"next","pin":21,"active":true}
+{"input":"power","pin":2,"active":false}
+{"input":"pir","pin":7,"active":false}
+{"input":"ir","pin":20,"level":"HIGH"}
+```

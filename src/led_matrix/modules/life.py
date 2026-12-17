@@ -1,16 +1,20 @@
 """Conway's Game of Life with fading trails and periodic pattern seeding."""
 
-from collections import Counter
 from copy import copy
 import random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageFilter, ImageOps
 
 from ..layer_types import BACKGROUND, Field, Module, color_field, rgba_color
 from ..layout import SIZE, Window
 
 
-NEIGHBORS = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy)
+# Each live cell contributes 10 to its own score and 1 to each neighbor.
+SCORE = ImageFilter.Kernel((3, 3), (1, 1, 1, 1, 10, 1, 1, 1, 1), scale=1)
+SURVIVES = [int(score in (3, 12, 13)) for score in range(256)]
+DIED = [255 if score >= 10 and not SURVIVES[score] else 0 for score in range(256)]
+AGE = [0, *range(2, 256), 0]
+LIVE_MASK = [0] + [255] * 255
 PATTERNS = (
     (".#.", "..#", "###"),                # Glider
     ("..#", "###", ".#."),                # R-pentomino
@@ -25,8 +29,9 @@ SHAPES = tuple(
 class Life:
     def __init__(self, size, elapsed, steps_ms, seed_interval):
         self.size = size
-        self.alive = set()
-        self.trails = {}
+        self.alive = Image.new("L", size)
+        self.trails = Image.new("L", size)
+        self.deaths = []
         self.last_frame = elapsed
         self.next_step = elapsed + steps_ms / 1000
         self.next_seed = elapsed + seed_interval
@@ -38,7 +43,7 @@ class Life:
         # A preview can draw this generation while the next one advances.
         state = copy(self)
         state.alive = self.alive.copy()
-        state.trails = self.trails.copy()
+        # Each step replaces the trail image and timestamp list together.
         return state
 
     def seed_pattern(self):
@@ -62,25 +67,24 @@ class Life:
             left = self.random.randrange(width - span_x)
             top = self.random.randrange(height - span_y)
             cells = {(left+x, top+y) for x, y in pattern}
-            new_cells = cells - self.alive
+            new_cells = {cell for cell in cells if not self.alive.getpixel(cell)}
             if len(new_cells) > len(best):
                 best = new_cells
             if len(best) == len(pattern):
                 break
-        self.alive.update(best)
+        for cell in best:
+            self.alive.putpixel(cell, 1)
 
     def step(self, elapsed):
-        width, height = self.size
-        counts = Counter()
-        for x, y in self.alive:
-            for dx, dy in NEIGHBORS:
-                nx, ny = x+dx, y+dy
-                if 0 <= nx < width and 0 <= ny < height:
-                    counts[nx, ny] += 1
-        next_alive = {cell for cell, count in counts.items()
-                      if count == 3 or (count == 2 and cell in self.alive)}
-        self.trails.update((cell, elapsed) for cell in self.alive - next_alive)
-        self.alive = next_alive
+        # Pad with dead cells so border cells follow the same bounded rules.
+        scores = ImageOps.expand(self.alive, 1).filter(SCORE)
+        scores = scores.crop((1, 1, self.size[0] + 1, self.size[1] + 1))
+        self.alive = scores.point(SURVIVES)
+        # Trail values index generation timestamps. The longest glow spans
+        # at most 250 generations (10 seconds at the 40 ms minimum interval).
+        self.trails = self.trails.point(AGE)
+        self.trails.paste(1, mask=scores.point(DIED))
+        self.deaths = [elapsed, *self.deaths[:254]]
 
     def advance(self, elapsed, settings):
         step_interval = settings["step_ms"] / 1000
@@ -92,35 +96,28 @@ class Life:
         while self.next_step <= elapsed:
             self.step(self.next_step)
             self.next_step += step_interval
-        if not self.alive or elapsed >= self.next_seed:
+        if not self.alive.getbbox() or elapsed >= self.next_seed:
             self.seed_pattern()
             self.next_seed = elapsed + seed_interval
         glow = settings["glow_ms"] / 1000
-        self.trails = {cell: death for cell, death in self.trails.items()
-                       if cell not in self.alive and elapsed - death < glow}
+        self.deaths = [death for death in self.deaths if elapsed - death < glow]
         self.last_frame = elapsed
 
     def draw(self, tile, elapsed, settings):
         cell_size = settings["cell_size"]
         offset_x = (tile.width - self.size[0] * cell_size) // 2
         offset_y = (tile.height - self.size[1] * cell_size) // 2
-        layer = Image.new("RGBA", tile.size)
-        draw = ImageDraw.Draw(layer)
-        live = rgba_color(settings["color"])
         red, green, blue, alpha = rgba_color(settings["trail_color"])
         glow = max(1, settings["glow_ms"]) / 1000
-
-        def cell_at(cell, color):
-            left, top = offset_x + cell[0]*cell_size, offset_y + cell[1]*cell_size
-            draw.rectangle((left, top, left+cell_size-1, top+cell_size-1), fill=color)
-
-        for cell, death in self.trails.items():
-            opacity = round(alpha * (1 - (elapsed-death)/glow))
-            cell_at(cell, (red, green, blue, opacity))
-        for cell in self.alive:
-            cell_at(cell, live)
-        tile.paste(layer, (0, 0), layer)
-
+        opacity = [0] * 256
+        for index, death in enumerate(self.deaths, 1):
+            opacity[index] = round(alpha * (1 - (elapsed - death) / glow))
+        layer = Image.new("RGBA", self.size, (red, green, blue, 0))
+        layer.putalpha(self.trails.point(opacity))
+        layer.paste(rgba_color(settings["color"]), mask=self.alive.point(LIVE_MASK))
+        if cell_size > 1:
+            layer = layer.resize((self.size[0]*cell_size, self.size[1]*cell_size), Image.Resampling.NEAREST)
+        tile.paste(layer, (offset_x, offset_y), layer)
 
 def life(tile, window, settings, context):
     elapsed = context.elapsed

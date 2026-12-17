@@ -5,7 +5,10 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from led_matrix.modules.art import COLLECTIONS, RANDOM, SLIDESHOW, art, image_title
+from led_matrix.modules.art import (
+    COLLECTIONS, DRAW_BLOCK_SIZE, RANDOM, SLIDESHOW, art, image_title,
+    random_image, random_schedule, slide_at,
+)
 from led_matrix.modules.photo import photo
 from led_matrix.typography import DOWNSCALE_FILTERS
 
@@ -21,25 +24,57 @@ class ImageFilterTests(unittest.TestCase):
                 art(None, None, settings, context)
                 self.assertEqual(draw.call_args.args[1], COLLECTIONS["All"][index])
 
+    @patch("led_matrix.modules.art.prefetch")
     @patch("led_matrix.modules.art.draw_photo")
-    def test_random_shuffles_each_round_and_stays_in_sync(self, draw):
+    def test_random_stays_in_sync_across_restarts_and_prefetch(self, draw, prefetch):
         settings = {"image": RANDOM, "style": "Japan", "interval": 10}
-        images = COLLECTIONS["Japan"]
+        tile = Image.new("RGB", (64, 64))
 
         def slide(timestamp):
             context = SimpleNamespace(now=datetime.fromtimestamp(timestamp, timezone.utc),
                                       resample=Image.Resampling.BOX)
-            art(None, None, settings, context)
+            art(tile, None, settings, context)
             return draw.call_args.args[1]
 
-        size = len(images)
-        slides = [slide(i * 10) for i in range(3 * size)]
-        for start in range(0, len(slides), size):
-            self.assertCountEqual(slides[start:start + size], images)
-        self.assertNotEqual(slides[:size], slides[size:2 * size])
-        self.assertTrue(all(a != b for a, b in zip(slides, slides[1:])))
-        for i, image in enumerate(slides):
-            self.assertEqual(slide(i * 10 + 9.99), image)
+        timestamp = 1_800_000_000
+        current = slide(timestamp)
+        upcoming = prefetch.call_args.args[0]
+        random_image.cache_clear()
+        random_schedule.cache_clear()
+        self.assertEqual(slide(timestamp + 19.99), upcoming)
+        self.assertEqual(slide(timestamp + 9.99), current)
+
+    def test_random_draws_from_queue_front_even_across_block_boundaries(self):
+        for size, window in ((420, 10), (12, 6), (11, 5)):
+            style = f"test-{size}"
+            images = tuple(range(size))
+            with self.subTest(size=size), patch.dict(COLLECTIONS, {style: images}):
+                start = DRAW_BLOCK_SIZE * 27_321
+                # After every image has appeared, last-use order is the queue.
+                queue = []
+                for slot in range(start - 3 * len(images), start - 1):
+                    image = slide_at(style, RANDOM, slot)
+                    if image in queue:
+                        queue.remove(image)
+                    queue.append(image)
+                self.assertCountEqual(queue, images)
+                positions = set()
+                for slot in range(start - 1, start + 20 * len(images)):
+                    image = slide_at(style, RANDOM, slot)
+                    position = queue.index(image)
+                    self.assertLess(position, window)
+                    positions.add(position)
+                    queue.append(queue.pop(position))
+                self.assertEqual(positions, set(range(window)))
+
+    def test_random_tiny_collections(self):
+        for size in (1, 2, 3):
+            style = f"tiny-{size}"
+            images = tuple(range(size))
+            with patch.dict(COLLECTIONS, {style: images}):
+                slides = [slide_at(style, RANDOM, slot) for slot in range(size * 3)]
+                self.assertCountEqual(slides[:size], images)
+                self.assertEqual(slides, slides[:size] * 3)
 
     def test_filter_changes_for_cached_images(self):
         path = COLLECTIONS["All"][0]

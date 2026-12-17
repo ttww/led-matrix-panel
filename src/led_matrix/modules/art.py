@@ -66,6 +66,7 @@ COLLECTIONS = {
 }
 SLIDESHOW = "Slideshow"
 RANDOM = "Random"
+DRAW_BLOCK_SIZE = 65_536
 
 
 def image_title(path):
@@ -76,26 +77,40 @@ def image_title(path):
 IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
 
 
-@lru_cache(maxsize=64)
-def shuffled_images(style, cycle):
+@lru_cache(maxsize=8)
+def random_schedule(style):
+    """Record a long sequence of queue draws and its effect on the queue order."""
+    rng = Random(style)
     images = list(COLLECTIONS[style])
-    Random(f"{style}:{cycle}").shuffle(images)
-    return tuple(images)
+    rng.shuffle(images)
+    window = min(10, max(1, len(images) // 2))
+    queue = list(range(len(images)))
+    draws = []
+    for _ in range(DRAW_BLOCK_SIZE):
+        chosen = queue.pop(rng.randrange(window))
+        draws.append(chosen)
+        queue.append(chosen)
+    return tuple(images), tuple(draws), tuple(queue)
 
 
-def random_image(style, cycle, index):
-    # Two images must alternate to avoid consecutive repeats.
-    images = shuffled_images(style, cycle if len(COLLECTIONS[style]) > 2 else 0)
-    # Swapping only the first two keeps the previous cycle's last image predictable.
-    if len(images) > 2 and index < 2 and images[0] == shuffled_images(style, cycle - 1)[-1]:
-        index = 1 - index
-    return images[index]
+@lru_cache(maxsize=64)
+def random_image(style, slot):
+    images, draws, permutation = random_schedule(style)
+    block, offset = divmod(slot, len(draws))
+    # Repeat the draw positions, carrying the queue forward across blocks.
+    # Follow just this position's cycle to skip directly to any Unix time slot.
+    index = draws[offset]
+    cycle = [index]
+    while permutation[cycle[-1]] != index:
+        cycle.append(permutation[cycle[-1]])
+    return images[cycle[block % len(cycle)]]
 
 
 def slide_at(style, mode, slot):
+    if mode == RANDOM:
+        return random_image(style, slot)
     images = COLLECTIONS[style]
-    cycle, index = divmod(slot, len(images))
-    return random_image(style, cycle, index) if mode == RANDOM else images[index]
+    return images[slot % len(images)]
 
 
 def matching_variant(path, size):
