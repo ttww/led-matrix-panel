@@ -116,6 +116,17 @@ The `brightness` object in `GET /inputs` reports the last frame's `source`
 The top-level `lux` remains the latest live sensor reading.
 
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
+The `system` object contains receiver readings sampled about every two seconds.
+Each field is numeric or `null` when unavailable.
+
+| Field | Reading |
+| --- | --- |
+| `temperature_c` | CPU temperature in °C |
+| `core_voltage_v` | VC4 core voltage in V |
+| `cpu_percent` | Aggregate CPU utilization over the last sampling interval |
+| `ram_percent` | Percentage of RAM in use based on Linux `MemAvailable` |
+| `disk_free_gb` | Space available on the root filesystem in decimal GB, rounded to two decimals |
+| `throttle_flags` | Integer bitmask from [`vcgencmd get_throttled`](https://www.raspberrypi.com/documentation/computers/os.html#get-throttled) |
 The legacy `motion` field is always `null`. The `events` array
 holds the 32 most recent presses, oldest first. Each event contains an increasing
 `id`, the `button` name, its `source` (`esp32` or `editor`) and the short
@@ -170,7 +181,7 @@ curl --fail-with-body --request PUT "$BASE/hardware" \
 | `gpio_slowdown` | `--gpio-slowdown` | Integer 0–60 |
 | `pwm_bits` | `--pwm-bits` | Integer 1–11 |
 | `pwm_lsb_nanoseconds` | `--pwm-lsb-ns` | Integer 1–4,294,967,295 |
-| `limit_refresh_rate_hz` | `--refresh-limit` | Integer 0–10,000, zero means unlimited |
+| `limit_refresh_rate_hz` | `--refresh-limit` | Physical panel scan cap in Hz, integer 0–10,000. Zero means unlimited. |
 | `disable_hardware_pulsing` | `--no-hardware-pulse` | Boolean |
 
 Strings must be printable and at most 256 characters. These limits describe

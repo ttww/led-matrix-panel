@@ -6,6 +6,7 @@ let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
 let uploads = 0, savePending = false, saved = false;
 const windows = () => sets.get(active).windows;
+const stackedLayers = () => windows().filter(w => w.module !== "display");
 const definition = w => schema.modules[w.module];
 const label = w => {
   const m = definition(w);
@@ -32,8 +33,9 @@ async function request(path, init) {
 }
 
 function status(message, failed = false) {
-  $("status").textContent = message;
-  $("status").classList.toggle("error", failed);
+  const field = $("status");
+  if (field.textContent !== message) field.textContent = message;
+  field.classList.toggle("error", failed);
 }
 
 function notice(message = "") {
@@ -55,7 +57,12 @@ function change() {
   saved = false;
   if (conflict) return;
   status(savePending ? "Saving…" : "Sending…");
-  if (!timer && !writing) timer = setTimeout(send, 100);
+  if (!timer && !writing) timer = setTimeout(send, drag ? 50 : 100);
+}
+
+function flushChanges() {
+  clearTimeout(timer);
+  send();
 }
 
 // Serialize writes and keep only the latest draft while a request is in flight.
@@ -102,8 +109,7 @@ async function send() {
 $("save").onclick = () => {
   savePending = true;
   change();
-  clearTimeout(timer);
-  send();
+  flushChanges();
 };
 window.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -131,6 +137,7 @@ function showSet(name) {
     w.visible = false;
     list.push(w);
   }
+  if (drag) cancelAnimationFrame(drag.frame);
   drag = null;
   select([...list].reverse().find(w => w.visible && w.module !== "display") || list[0]);
 }
@@ -164,9 +171,12 @@ function select(w) {
 }
 
 function layers() {
-  const list = windows();
+  const stack = stackedLayers();
+  const displays = windows().filter(w => w.module === "display").reverse();
+  $("up").disabled = selected.module === "display" || selected === stack.at(-1);
+  $("down").disabled = selected.module === "display" || selected === stack[0];
   $("layers").replaceChildren();
-  for (const w of [...list].reverse()) {
+  for (const w of [...displays, ...stack.reverse()]) {
     const row = element("div", {className: "layer" + (w === selected ? " active" : "")});
     const check = element("input", {type: "checkbox", checked: w.visible});
     check.setAttribute("aria-label", "Show " + label(w));
@@ -183,14 +193,15 @@ function layers() {
     row.append(check, button);
     $("layers").append(row);
   }
-  $("up").disabled = selected.module === "display" || selected === list.at(-1);
-  $("down").disabled = selected.module === "display" || selected === list[0];
 }
 
 function moveLayer(step) {
-  const list = windows(), i = list.indexOf(selected);
-  list.splice(i, 1);
-  list.splice(i + step, 0, selected);
+  const stack = stackedLayers(), index = stack.indexOf(selected);
+  const neighbor = stack[index + step];
+  if (index < 0 || !neighbor) return;
+  const list = windows(), from = list.indexOf(selected), to = list.indexOf(neighbor);
+  list[from] = neighbor;
+  list[to] = selected;
   layers();
   change();
 }
@@ -222,15 +233,13 @@ function outline() {
 }
 
 const stage = $("stage");
-function point(e) {
-  const rect = stage.getBoundingClientRect();
-  return {x: Math.floor((e.clientX - rect.left) * size / rect.width),
-          y: Math.floor((e.clientY - rect.top) * size / rect.height)};
-}
 
 stage.onpointerdown = e => {
   if (e.button !== 0 || !e.isPrimary || drag) return;
-  const {x, y} = point(e);
+  const rect = stage.getBoundingClientRect();
+  const scaleX = size / rect.width, scaleY = size / rect.height;
+  const x = Math.floor((e.clientX - rect.left) * scaleX);
+  const y = Math.floor((e.clientY - rect.top) * scaleY);
   if (e.target !== $("resize") && e.target !== $("move")) {
     const hit = [...windows()].reverse().find(w => w.visible && w.module !== "display" &&
       x >= w.x && y >= w.y && x < w.x + w.width && y < w.y + w.height);
@@ -238,21 +247,46 @@ stage.onpointerdown = e => {
     if (selected !== hit) select(hit);
   }
   stage.setPointerCapture(e.pointerId);
-  drag = {x, y, start: {...selected}, resize: e.target === $("resize"), id: e.pointerId};
+  drag = {x: e.clientX, y: e.clientY, scaleX, scaleY, widget: selected,
+    start: {...selected}, resize: e.target === $("resize"), id: e.pointerId};
 };
-stage.onpointermove = e => {
-  if (drag?.id !== e.pointerId) return;
-  const {x, y} = point(e), dx = x - drag.x, dy = y - drag.y;
-  const w = selected, start = drag.start;
+
+function positionDrag(e) {
+  const {widget: w, start, x, y, scaleX, scaleY} = drag;
+  const dx = Math.round((e.clientX - x) * scaleX);
+  const dy = Math.round((e.clientY - y) * scaleY);
+  const {x: oldX, y: oldY, width, height} = w;
   if (drag.resize) {
     resize(w, start.width + dx, start.height + dy);
   } else {
     move(w, start.x + dx, start.y + dy);
   }
-  outline();
+  if (w.x === oldX && w.y === oldY && w.width === width && w.height === height) return;
+  if (w === selected) outline();
+  drag.changed = true;
   change();
+}
+
+stage.onpointermove = e => {
+  if (drag?.id !== e.pointerId) return;
+  drag.latest = e;
+  if (drag.frame != null) return;
+  drag.frame = requestAnimationFrame(() => {
+    drag.frame = null;
+    positionDrag(drag.latest);
+  });
 };
-stage.onlostpointercapture = () => { drag = null; };
+
+function finishDrag(e) {
+  if (drag?.id !== e.pointerId) return;
+  cancelAnimationFrame(drag.frame);
+  const last = e.type === "pointerup" ? e : drag.latest;
+  if (last) positionDrag(last);
+  const changed = drag.changed;
+  drag = null;
+  if (changed) flushChanges();
+}
+stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = finishDrag;
 
 function slider(parent, name, value, limits, unit, update) {
   const row = element("div", {className: "range"});
@@ -458,12 +492,32 @@ $("profile").onsubmit = async e => {
   finally { $("apply").disabled = false; }
 };
 
+function systemReadings(stats = {}) {
+  for (const [id, value, decimals, unit] of [
+    ["temperature", stats.temperature_c, 1, " °C"],
+    ["voltage", stats.core_voltage_v, 3, " V"],
+    ["cpu", stats.cpu_percent, 0, "%"],
+    ["ram", stats.ram_percent, 0, "%"],
+    ["disk", stats.disk_free_gb, 2, " GB"],
+  ]) {
+    $("pi-" + id).textContent = Number.isFinite(value) ? value.toFixed(decimals) + unit : "—";
+  }
+  const flags = stats.throttle_flags;
+  const statuses = [
+    [0x1, "Undervoltage"], [0xe, "Limited"],
+    [0x10000, "Low V before"], [0xe0000, "Limited before"],
+  ];
+  $("pi-power").textContent = flags == null ? "—" :
+    (statuses.find(([mask]) => flags & mask)?.[1] ?? "OK");
+}
+
 function readings(state) {
   const b = state.brightness;
   $("lux").textContent = (state.lux ?? b.lux) == null ? "—" : (state.lux ?? b.lux) + " lx";
   $("brightness").textContent = b.current + "%";
   $("target").textContent = b.target + "%";
   $("source").textContent = b.source;
+  systemReadings(state.system);
   $("power").setAttribute("aria-pressed", state.power);
   const event = state.events.at(-1);
   $("event").textContent = event ? event.source + " · " + event.message : "";

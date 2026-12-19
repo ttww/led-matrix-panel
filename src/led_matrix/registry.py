@@ -10,6 +10,7 @@ from .modules.life import LIFE
 from .modules.mandelbrot import MANDELBROT
 from .modules.photo import PHOTO
 from .modules.seasonal import SEASONAL
+from .modules.system_stats import SYSTEM_STATS
 from .modules.tesseract import TESSERACT
 from .modules.ticker import TICKER
 from .modules.weather_layers import FORECAST, WEATHER
@@ -17,7 +18,7 @@ from .modules.weather_layers import FORECAST, WEATHER
 MODULES = {
     module.window.module: module
     for module in (PHOTO, CLOCK, WEATHER, DATE, FORECAST, ANALOG,
-                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, ART, MANDELBROT)
+                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, ART, MANDELBROT, SYSTEM_STATS)
 }
 
 LAYER_NAMES = {
@@ -32,6 +33,7 @@ LAYER_NAMES = {
     "mandelbrot": "Mandelbrot",
     "photo": "Photo",
     "seasonal": "Seasonal Scenes",
+    "system": "Pi Status",
     "tesseract": "Tesseract",
     "ticker": "Text Ticker",
     "weather": "Weather",

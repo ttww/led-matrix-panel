@@ -220,6 +220,37 @@
   ],
   "active_set": "Test",
   "sets": {
+    "Pi Status": {
+      "windows": [
+        {
+          "id": "system",
+          "module": "system",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {}
+        },
+        {
+          "id": "display",
+          "module": "display",
+          "x": 0,
+          "y": 0,
+          "width": 128,
+          "height": 128,
+          "visible": true,
+          "content": "",
+          "settings": {
+            "mode": "lux",
+            "brightness": 88,
+            "minimum": 2,
+            "rotation": "270"
+          }
+        }
+      ]
+    },
     "Weihnachten": {
       "windows": [
         {

@@ -32,7 +32,8 @@ def main():
     parser.add_argument("--gpio-slowdown", type=int, help="Slow down GPIO writes; try 2-4 on a fast Pi")
     parser.add_argument("--pwm-bits", type=int, choices=range(1, 12), help="Colour depth in bits (1-11); lower is more stable")
     parser.add_argument("--pwm-lsb-ns", type=int, help="PWM least significant bit pulse in ns; higher is more stable")
-    parser.add_argument("--refresh-limit", type=int, help="Limit the refresh rate in Hz (0 = unlimited)")
+    parser.add_argument("--refresh-limit", type=int,
+                        help="Cap the physical LED panel scan rate in Hz (0 = unlimited)")
     parser.add_argument("--no-hardware-pulse", action="store_true", help="Disable hardware pulsing (needed if the sound module is loaded)")
     parser.add_argument("--hardware-config", type=Path, help="Matrix hardware JSON reloaded on SIGHUP")
     parser.add_argument("--input-config", type=Path,

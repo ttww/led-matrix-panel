@@ -9,6 +9,7 @@ from tkinter import ttk
 from .hardware_control import FIELDS, DEFAULT_PORT, hardware_target, http_request, receiver_request, write_profile
 from .inputs import BUTTONS, FEEDBACK_SECONDS
 from .matrix_service import BASE_OPTIONS, BOOLEAN_OPTIONS, DEFAULT_OPTIONS, NUMBER_OPTIONS
+from .system_stats import format_reading, throttle_label
 
 
 def load_panel_preferences(path, port=DEFAULT_PORT):
@@ -114,7 +115,18 @@ class InputPanel(ttk.Frame):
         events = state["events"]
         lines = [f'{event["source"].upper()} · {BUTTONS[event["button"]]} · {event["message"]}'
                  for event in events[-3:]]
-        self.state.configure(text=f'{target} · {state["scene"]} · {power}\n{reading}')
+        status = f'{target} · {state["scene"]} · {power}\n{reading}'
+        stats = state.get("system")
+        if stats:
+            status += "\n" + " · ".join((
+                format_reading(stats.get("temperature_c"), "Temp {:.1f} °C"),
+                format_reading(stats.get("core_voltage_v"), "Core {:.3f} V"),
+                format_reading(stats.get("cpu_percent"), "CPU {:.0f}%"),
+                format_reading(stats.get("ram_percent"), "RAM {:.0f}%"),
+                format_reading(stats.get("disk_free_gb"), "Free {:.2f} GB"),
+                "Power " + throttle_label(stats.get("throttle_flags")),
+            ))
+        self.state.configure(text=status)
         self.events.configure(text="\n".join(reversed(lines)))
         previous = self.snapshot
         if previous is None or previous["session"] != state["session"]:

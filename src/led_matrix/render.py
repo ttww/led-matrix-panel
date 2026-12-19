@@ -17,6 +17,8 @@ from .weather import coordinates
 
 def widget_inputs(kind, settings, context):
     now = context.now
+    if kind == "system":
+        return context.system_stats
     if kind == "analog":
         return (now.hour, now.minute, now.second)
     if kind in ("clock", "date"):
@@ -39,7 +41,7 @@ def widget_slot(kind, identifier):
 
 def render_widget(tile, window, settings, context, opaque):
     kind = window.module
-    if kind not in ("clock", "date", "analog", "weather", "forecast"):
+    if kind not in ("clock", "date", "analog", "weather", "forecast", "system"):
         MODULES[kind].render(tile, window, settings, context)
         return tile
     inputs = widget_inputs(kind, settings, context)
@@ -69,7 +71,7 @@ def blank_frame(layout):
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *,
-           layer_states=None, life_states=None, ambient_lux=None, native=False):
+           layer_states=None, life_states=None, ambient_lux=None, native=False, system_stats=None):
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
     display_window = active_display(layout)
@@ -101,7 +103,7 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
                 if key in settings:
                     settings[key] *= scale
             context = RenderContext(now, elapsed, directory, samples, resample,
-                                    weather_at, forecast_at, layer_states, scale)
+                                    weather_at, forecast_at, layer_states, scale, system_stats)
             x, y = window.x * scale, window.y * scale
             size = (window.width * scale, window.height * scale)
             red, green, blue, alpha = rgba_color(settings["background"])

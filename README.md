@@ -398,6 +398,11 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   before the separate driver brightness setting. The mapping is logarithmic.
   With a 7% minimum, 88% maximum and 500 lx threshold, 10 lx maps to 38.2%,
   100 lx to 67.1% and 500 lx or more to 88%.
+- **Pi Status** shows the receiver's CPU temperature, VC4 core voltage, CPU
+  and RAM usage, free space on the root filesystem, and power/throttle
+  status. Select the **Pi Status** layout set for the LED dashboard, or
+  enable the layer in another set. Live values also appear below the web
+  editor preview and in the desktop display controls.
 - Clock and date support German or English names. For example, use
   `%A, %d. %B` for full names or `%a, %d. %b` for abbreviations.
   Supported tokens include `%Y %y %m %d %H %I %M %S %p` and `%%`.
@@ -498,8 +503,14 @@ first. These defaults are a starting point for later hardware testing, not
 confirmed wiring settings.
 
 Matrix output renders into an off-screen buffer and swaps frames at VSync to
-avoid drawing into the active frame. This may reduce tearing; it does not
-guarantee flicker-free output if panel timing, wiring or power are unsuitable.
+avoid drawing into the active frame. The driver repeatedly scans the active
+frame even while the renderer has no new image. **Panel scan limit (Hz)**
+(`--refresh-limit`) caps those physical scans, including for static images.
+At 24 Hz the panel scans only once every 42 ms, which makes even a still
+image flicker. Use 0 to measure the scan rate with the current panel timings.
+A cap just below the rates the driver can sustain keeps scan intervals more
+consistent. Shorter PWM pulses can raise the achievable rate at the cost of
+brightness. See the [driver's refresh calibration guide](https://github.com/hzeller/rpi-rgb-led-matrix/blob/faa35bb36e7bccee78dd8b433216f172d4a1a2d2/README.md#misc-options).
 
 If moving streaks or noise remain, tune the driver timing (all optional, library
 defaults otherwise): `--gpio-slowdown 2` (up to 4), `--pwm-bits 8`,

@@ -1,13 +1,37 @@
-"""Verify that blinking segment separators retain their inactive dots."""
+"""Exercise segment rendering and digital clock padding."""
 
 import unittest
+from datetime import datetime
+from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
+from led_matrix.layout import Layout, Window
 from led_matrix.modules.digital_styles import segment_face
+from led_matrix.render import render
 
 
 class DigitalClockTests(unittest.TestCase):
+    def test_padding_scales_with_preview_resolution(self):
+        display = Window("display", "display", 0, 0, 128, 128,
+                         settings={"preview_resolution": "256"})
+        now = datetime(2026, 12, 18, 8, 8)
+        for style in ("Segment", "Flip"):
+            for native, scale in ((True, 1), (False, 2)):
+                for padding in (None, 0, 3):
+                    with self.subTest(style=style, scale=scale, padding=padding):
+                        settings = {"style": style, "background": "#123456", "antialias": "Pixel",
+                                    "color": "#ffffff", "format": "8"}
+                        if padding is not None:
+                            settings["padding"] = padding
+                        clock = Window("time", "clock", 0, 0, 25, 25, settings=settings)
+                        image = render(Layout([display, clock]), now, 0, Path("."), native=native)
+                        tile = image.crop((0, 0, 25 * scale, 25 * scale))
+                        background = Image.new("RGB", tile.size, "#123456")
+                        inset = (2 if padding is None else padding) * scale
+                        self.assertEqual(ImageChops.difference(tile, background).getbbox(),
+                                         (inset, inset, tile.width - inset, tile.height - inset))
+
     def test_both_segment_separators_use_the_inactive_color_when_off(self):
         active = (255, 255, 255, 255)
         inactive = (24, 16, 12, 180)

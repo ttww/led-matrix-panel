@@ -49,6 +49,10 @@ synchronized and they use the same mode, collection, artwork and interval.
 When Segment separators blink off, their dots use the inactive color and dim
 level of the digit segments.
 
+For Segment and Flip, background padding sets the minimum inset on each side
+in layout pixels. Small widgets limit the inset to leave room for the digits.
+Set the padding to 0 for an edge-to-edge clock face.
+
 | Key | Default | Accepted values |
 | --- | --- | --- |
 | `style` | `"Text"` | `"Text"`, `"Segment"`, `"Flip"` |
@@ -62,6 +66,7 @@ level of the digit segments.
 | `language` | `"de"` | `"de"`, `"en"` |
 | `format` | `"%H:%M"` | String |
 | `blink_separators` | `"on"` | `"on"`, `"off"` |
+| `padding` | `2` | Integer 0–63 px (Segment and Flip) |
 | `inactive_color` | `"#18100c"` | RGBA color |
 | `dim` | `0` | Integer 0–100 % |
 | `upper_color` | `"#303c4b"` | RGBA color |
@@ -187,6 +192,20 @@ set.
 | `step_ms` | `110` | Integer 40–2000 ms |
 | `glow_ms` | `850` | Integer 0–10000 ms |
 | `seed_interval` | `5` | Integer 1–120 s |
+
+## system
+
+The **Pi Status** layer shows CPU temperature in °C, VC4 core voltage in V,
+CPU and RAM usage in percent, available root filesystem space in decimal GB
+with two decimal places, and the Raspberry Pi power/throttle status.
+The receiver samples about every two seconds. Unavailable readings show a dash.
+The power row distinguishes current and past undervoltage or performance limits.
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
+| `background` | `"#101a22"` | RGBA color |
+| `color` | `"#f0f8ff"` | RGB color for values |
+| `accent` | `"#77d9cf"` | RGB color for labels and divider |
 
 ## display
 

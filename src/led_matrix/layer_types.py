@@ -42,6 +42,7 @@ class RenderContext:
     forecast_at: Optional[Callable] = None
     states: Optional[Dict[str, object]] = None
     scale: int = 1
+    system_stats: Optional[Mapping[str, object]] = None
 
 
 LayerRenderer = Callable[[Image.Image, "Window", dict, RenderContext], None]

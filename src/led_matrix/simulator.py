@@ -636,8 +636,10 @@ class Simulator:
         if remote is not None and not remote["power"]:
             frame = blank_frame(layout)
         else:
+            stats = self.display_controls.snapshot
             frame = render(layout, datetime.now().astimezone(), now-self.started, self.path.parent,
-                           self.weather.get, self.forecast.get, layer_states=self.layer_states)
+                           self.weather.get, self.forecast.get, layer_states=self.layer_states,
+                           system_stats=stats.get("system") if stats else None)
         feedback = self.display_controls.feedback
         if remote is not None and feedback and now < feedback[1]:
             draw_feedback(frame, feedback[0])

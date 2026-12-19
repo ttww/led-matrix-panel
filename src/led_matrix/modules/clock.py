@@ -21,9 +21,11 @@ CLOCK_PALETTES = {
     },
 }
 
+CLOCK_PADDING = Field("Background padding", 2, bounds=(0, 63), unit="px")
 CLOCK_STYLE_FIELDS = {
-    **CLOCK_PALETTES,
-    "Segment": {**CLOCK_PALETTES["Segment"], "dim": Field("DIM", 0, bounds=(0, 100), unit="%")},
+    "Segment": {**CLOCK_PALETTES["Segment"], "dim": Field("DIM", 0, bounds=(0, 100), unit="%"),
+                "padding": CLOCK_PADDING},
+    "Flip": {**CLOCK_PALETTES["Flip"], "padding": CLOCK_PADDING},
 }
 
 
@@ -75,7 +77,10 @@ def clock(tile, window, settings, context):
             y = (tile.height - mask.height) // 2
             tile.paste(tuple(rgb), (0, y, tile.width, y+mask.height), mask)
         return
-    height = min(settings["size"] or tile.height, tile.height)
+    padding = min(settings["padding"], (min(window.width, window.height) - 1) // 2) * context.scale
+    width = tile.width - 2 * padding
+    inner_height = tile.height - 2 * padding
+    height = min(settings["size"] or inner_height, inner_height)
     palette = tuple(rgba_color(settings[key]) for key in CLOCK_PALETTES[style])
     if style == "Segment":
         red, green, blue, alpha = palette[0]
@@ -83,13 +88,13 @@ def clock(tile, window, settings, context):
     path = font_path(settings, context.directory)
     if style == "Flip" and settings["font_preset"] == FONT_LEGACY and path is None:
         path = font_path({"font_preset": "Barlow Condensed"}, context.directory)
-    face = digital_face(label, style, clock_foreground(settings), (tile.width, height), palette,
+    face = digital_face(label, style, clock_foreground(settings), (width, height), palette,
                         context.samples, settings["antialias"] == "Smooth",
                         path, context.resample, show_separators)
     alpha = face.getchannel("A")
     if settings["opacity"] != 100:
         alpha = alpha.point(lambda value: round(value * settings["opacity"] / 100))
-    tile.paste(face, (0, (tile.height-face.height)//2), alpha)
+    tile.paste(face, (padding, (tile.height-face.height)//2), alpha)
 
 
 CLOCK = Module(

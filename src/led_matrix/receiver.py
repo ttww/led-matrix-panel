@@ -22,6 +22,7 @@ from .layout_sets import LayoutSets
 from .registry import MODULES
 from .render import active_display, blank_frame, render
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
+from .system_stats import SystemMonitor
 from .weather import WeatherCache
 
 ASSET = re.compile(r"assets/[0-9a-f]{64}")
@@ -70,18 +71,21 @@ class PreviewCache:
             return self.data, self.etag
 
 
-def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback):
+def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
+                   system_stats=None):
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
-                    layer_states=states, ambient_lux=lux) if power else blank_frame(layout))
+                    layer_states=states, ambient_lux=lux, system_stats=system_stats)
+             if power else blank_frame(layout))
     if feedback:
         draw_feedback(frame, feedback)
     return frame
 
 
-def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback):
+def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
+                system_stats=None):
     """Return a native frame and an optional deferred high-resolution render."""
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
-                    layer_states=states, ambient_lux=lux, native=True)
+                    layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats)
              if power else Image.new("RGB", (SIZE, SIZE)))
     if feedback:
         draw_feedback(frame, feedback)
@@ -95,7 +99,7 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
     current = weather.snapshot() if weather else {}
     daily = forecast.snapshot() if forecast else {}
     return frame, partial(render_preview, layout, now, elapsed, directory, current,
-                          daily, snapshot, lux, power, feedback)
+                          daily, snapshot, lux, power, feedback, system_stats)
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -299,6 +303,7 @@ class Receiver(ThreadingHTTPServer):
         self.layout_lock = Lock()
         self.power = True
         self.lux = None
+        self.system_monitor = SystemMonitor()
         self.feedback = None
         self.feedback_until = 0
         self.session = uuid4().hex
@@ -346,7 +351,8 @@ class Receiver(ThreadingHTTPServer):
                 brightness = {"source": "off", "lux": None, "target": 0, "current": 0}
             return {"brightness": brightness, "session": self.session, "etag": self.etag,
                     "scene": self.scene, "power": self.power,
-                    "motion": None, "lux": self.lux, "events": list(self.events)}
+                    "motion": None, "lux": self.lux, "system": self.system_monitor.snapshot,
+                    "events": list(self.events)}
 
     def press(self, action, source):
         with self.layout_lock:
@@ -407,7 +413,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     forecast = WeatherCache(daily=True)
     layer_states = {}
     with Receiver(directory, port, bind, initial_path, initial_directory, hardware) as server, \
-            watch_inputs(input_options or {}, server.press, server.set_lux):
+            watch_inputs(input_options or {}, server.press, server.set_lux), server.system_monitor.watch():
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
         start = time.monotonic()
@@ -439,7 +445,8 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     layer_states.clear()
                     previous_scene = scene
                 frame, preview = render_tick(layout, datetime.now().astimezone(), now-start,
-                                             current[1], weather, forecast, layer_states, lux, power, feedback)
+                                             current[1], weather, forecast, layer_states, lux, power, feedback,
+                                             server.system_monitor.snapshot)
                 server.frame, server.preview = frame, preview
                 if frame_output is not None:
                     frame_output(frame, layout)

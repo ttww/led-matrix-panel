@@ -69,6 +69,7 @@ section, dialog { border-radius: 12px; background: var(--panel); border: 1px sol
 #power { display: flex; align-items: center; gap: 7px; justify-content: center }
 .readings { display: grid; grid-template-columns: repeat(4,1fr); padding: 14px 8px; text-align: center;
   border-top: 1px solid var(--line) }
+.system-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 4px }
 strong { display: block; margin-top: 4px; color: #eff8fa; font-size: 14px }
 #event:not(:empty) { text-align: center; padding-bottom: 12px }
 #layers { padding: 7px }

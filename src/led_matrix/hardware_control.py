@@ -154,7 +154,9 @@ FIELDS = (
     ("gpio_slowdown", "GPIO slowdown", "--gpio-slowdown", "Adds time between GPIO writes."),
     ("pwm_bits", "PWM bits", "--pwm-bits", "Color depth from 1 to 11 bits."),
     ("pwm_lsb_nanoseconds", "PWM LSB (ns)", "--pwm-lsb-ns", "Duration of the shortest PWM pulse."),
-    ("limit_refresh_rate_hz", "Refresh limit (Hz)", "--refresh-limit", "Use 0 for no explicit limit."),
+    ("limit_refresh_rate_hz", "Panel scan limit (Hz)", "--refresh-limit",
+     "Caps how often the driver scans the LEDs, including for a still image. Use 0 for no cap. "
+     "Low rates such as 24 Hz visibly flicker."),
     ("multiplexing", "Multiplexing", "--multiplexing", "Panel-specific multiplexing mapping."),
     ("row_address_type", "Row addressing", "--row-address-type", "Panel-specific row addressing protocol."),
     ("scan_mode", "Scan mode", "--scan-mode", "0 for progressive, 1 for interlaced."),
