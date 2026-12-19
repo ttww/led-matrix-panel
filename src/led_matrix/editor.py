@@ -10,14 +10,17 @@ from PIL import Image, ImageFont
 
 from .hardware_control import FIELDS
 from .layout import SIZE
+from .modules.art import image_title
+from .modules.gallery import BUNDLED, GROUPS
 from .registry import LAYER_NAMES, MODULES
-from .sync import MAX_ASSET, assets
+from .sync import MAX_ASSET, assets, remove_missing_photos
 from .typography import custom_font
 
 WEB = Path(__file__).with_name("web")
 PAGES = {
     "/editor": ("index.html", "text/html"),
     "/editor.css": ("editor.css", "text/css"),
+    "/gallery.js": ("gallery.js", "text/javascript"),
     "/editor.js": ("editor.js", "text/javascript"),
 }
 
@@ -44,6 +47,10 @@ def editor_schema(hardware):
             "styles": {style: list(keys) for style, keys in (module.style_fields or {}).items()},
             "palettes": palettes,
         }
+    modules["gallery"]["groups"] = {name: list(group) for name, group in GROUPS.items()}
+    modules["gallery"]["catalog"] = {
+        name: [image_title(path) for path in images] for name, images in BUNDLED.items()
+    }
     options = []
     if hardware:
         from .matrix_service import BOOLEAN_OPTIONS, NUMBER_OPTIONS
@@ -89,4 +96,5 @@ def startup_snapshot(scenes, source, directory):
                     if path.stat().st_size > MAX_ASSET:
                         raise ValueError("Startup asset exceeds 32 MiB")
                     owner[key] = store_asset(directory, path.read_bytes())
+            remove_missing_photos(settings)
     return snapshot

@@ -132,10 +132,29 @@ New ART masters use **2048 × 2048 px** square PNGs. Run
 collection to `build/Art-2048x2048/`. Older 512 px assets are enlarged with
 Lanczos, preserving their framing. The export stays off the Pi.
 
-The **Art** layer can show a single artwork or cycle through its collections.
-Choose a title under **Image**, or select **Slideshow** or **Random** and pick a **Style**.
+The **Gallery** layer combines **My Photos** with the built-in artwork.
+In both editors, use **+ Add** to select several images at once. The browser
+uploads the files to the receiver. The desktop editor references local images
+and transfers them during live sync. **Manage** lets you remove photos from
+this layer without deleting the original files or other layouts' copies.
 
-![Six Art layer examples: a Waterhouse-inspired portrait, an ukiyo-e wave, an Art Deco skyline, a Cubist still life, the fantasy tower Orthanc, and a ringed planet](previews/readme/art-styles.png)
+- Check **All Artwork** for the full catalog, or expand **Art Styles** and
+  **Themes** to mix individual collections. **Only** selects one collection
+  and clears the others. **My Photos** has its own check box.
+- Choose **Single Image** and pick a thumbnail from the selected collections.
+  In the desktop editor, **Choose single image…** opens the picker.
+- **Slideshow** plays in order. **Random → By image** mixes all selected
+  images in one shuffled queue. **Random → By collection** gives each
+  nonempty collection one turn per round. Select **My Photos** and **All
+  Artwork** for an alternating mix. **Time per image** defaults to 10 seconds.
+
+Older Art and Photo layers open as Gallery layers. A hidden standard Photo
+layer beside the standard Art layer contributes its file to **My Photos**
+without enabling it. This combined layer uses Art's position, size and image
+settings. Two visible layers retain their separate positions and settings.
+Saving writes the new [Gallery settings](docs/layer-settings.md#gallery).
+
+![Six Gallery examples: a Waterhouse-inspired portrait, an ukiyo-e wave, an Art Deco skyline, a Cubist still life, the fantasy tower Orthanc, and a ringed planet](previews/readme/art-styles.png)
 
 ![Four images per row from Wildlife, Ocean, Travel, Neon City and Stained Glass](previews/readme/art-themes.png)
 
@@ -179,19 +198,18 @@ Two generated illustrations are also available directly under **Seasonal Scenes 
 Style** as **Weihnachtsmannschlitten** and **Weihnachtszimmer**. Enable the
 layer and place it above other visible layers to display the selected scene.
 Restart the editor after updating the application to refresh the style menu.
-Alternatively, select the photo layer and browse to either file. Both images
+Alternatively, add either file to **Gallery → My Photos**. Both images
 are square and can fill the display or a smaller photo region.
 
 | Santa's sleigh | Room with a Christmas tree |
 | --- | --- |
 | ![Santa Claus riding a sleigh pulled by reindeer through the snow](examples/images/santa-sleigh.png) | ![Living room with a decorated Christmas tree and a snowy view through the window](examples/images/christmas-room.png) |
 
-These are source images, not photographs of the panel. The photo layer scales
-them to its configured pixel dimensions.
+Gallery scales these source images to its configured pixel dimensions.
 
 The seasonal styles add falling snow to the sleigh scene and twinkling tree
 lights and snow outside the window to the room scene. Enable **Animation** in
-the seasonal layer to play these effects; the photo layer displays still images.
+the seasonal layer to play these effects. Gallery displays still images.
 
 ![Animated sleigh with snowfall and Christmas room with twinkling lights](previews/readme/christmas-images.gif)
 
@@ -254,15 +272,8 @@ these include the dial style, font, antialiasing and colors of individual parts.
 - Select a window on the preview or in the list. Drag its blinking top-left
   handle to move it, or the bottom-right handle to resize it in matrix pixels.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
-- Select the photo layer and browse for an image to replace the demo landscape.
-- Enable the **Art** layer to loop through the bundled artwork. Under **Style**,
-  choose **All**, **Art**, **Fantasy**, **Space**, **Wildlife**, **Ocean**,
-  **Travel**, **Neon City**, **Stained Glass**, or an individual art style
-  such as **Waterhouse**, **Japan**, or **Cubism**. **Time per image** defaults
-  to 10 seconds. Choose a title under **Image** to keep one picture on screen,
-  or choose **Slideshow** for a fixed order. **Random** picks from the first
-  ten images of a shuffled queue (fewer for small collections) and moves
-  each displayed image to the back.
+- Enable [Gallery](#art-gallery) to display one image or cycle through
+  a mix of your photos and the built-in artwork.
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 
@@ -278,15 +289,16 @@ Use `--layout PATH` to choose another layout. A missing file starts the demo.
 The top-level `windows` array holds the active layout. When saved from the
 editor, `active_set` names it and `sets` stores the other layouts by name.
 Window order in each array is back to front. Add another window by copying
-an entry and assigning a unique ID. Each entry has a module (`clock`, `date`, `weather`, `photo`,
+an entry and assigning a unique ID. Each entry has a module (`clock`, `date`, `weather`, `gallery`,
 or `ticker`), integer pixel bounds, and a visibility flag. The ticker's
-`content` is its message. Photo paths are relative to the layout file, so
+`content` is its message. Gallery paths in `settings.photos` are relative to the layout file, so
 copy referenced photos alongside the layout when moving it to another device.
 
 The **Properties** pane beside the layer list follows the selection. Drag the selected layer on the preview to reposition it while editing. Missing keys
 use module defaults. Valid edits update the preview immediately. **Revert edits** restores values from when the layer was selected, and **Save layout** writes them to disk. Built-in modules missing from an older layout appear as unchecked layers.
 
-- Photos support **fit** (whole image), **fill** (center crop) and **stretch**, plus centered
+- Gallery supports **fit** (whole image), **fill** (center crop), **auto**
+  (fit with optional artwork variants) and **stretch**, plus centered
   zoom from 10% to 400%. PNG alpha is respected.
 - Choose a font from the **Font** dropdown for text layers, Flip clock digits, and Ocean or
   Amber dial numerals. **Silkscreen** and **Press Start 2P** are pixel-style
@@ -317,9 +329,9 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   Custom fonts and saved font settings are unchanged.
   **Display → Downscale filter** selects BOX, Bilinear, Hamming,
   Bicubic, Lanczos (default) or Nearest for the final reduction of overrendered layers.
-  **Art** and **Photo** also use this filter when shrinking images to fit
+  **Gallery** also uses this filter when shrinking images to fit
   or fill a window, independently of the overrender resolution.
-  Art and Photo share a 32 MiB LRU cache of resized images. Art preloads the
+  Gallery keeps a 32 MiB LRU cache of resized images and preloads the
   next slide in the background. Clocks, dates and weather reuse rendered tiles
   until their inputs or visible backgrounds change. Frames are composited in full.
   The visible Display layer controls the resolution, including in live sync.

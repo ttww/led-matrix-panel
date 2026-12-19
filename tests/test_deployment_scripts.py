@@ -126,7 +126,7 @@ class DeploymentScriptsTest(unittest.TestCase):
         for name in ("__main__.py", "__init__.py", "README.md", "COPYING"):
             self.assertTrue((self.remote / "src/rgb_frame_driver" / name).is_file(), name)
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
-        for name in ("index.html", "editor.css", "editor.js"):
+        for name in ("index.html", "editor.css", "editor.js", "gallery.js"):
             self.assertTrue((self.remote / "src/led_matrix/web" / name).is_file())
         self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
         self.assertTrue((self.remote / "esp32-inputs/src/main.cpp").exists())
@@ -171,6 +171,7 @@ class DeploymentScriptsTest(unittest.TestCase):
         (self.local / "holiday-photo.png").write_bytes(b"holiday photo")
         layout.update(active_set="Daily", sets={"Holiday": {"windows": [
             {"module": "photo", "content": "holiday-photo.png", "visible": True},
+            {"module": "gallery", "settings": {"photos": ["holiday-photo.png", "../photo.jpg"]}},
         ]}})
         local_path = self.local / "layout.json"
         local_path.write_text(json.dumps(layout), encoding="utf-8")
@@ -180,6 +181,8 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertEqual(copied["active_set"], "Daily")
         holiday_photo = copied["sets"]["Holiday"]["windows"][0]["content"]
         self.assertEqual((self.remote / holiday_photo).read_bytes(), b"holiday photo")
+        photos = copied["sets"]["Holiday"]["windows"][1]["settings"]["photos"]
+        self.assertEqual(photos, [holiday_photo, copied["windows"][0]["content"]])
         self.assertEqual(json.loads(local_path.read_text(encoding="utf-8")), layout)
 
     def test_reset_requires_confirmation_and_preserves_untracked_files(self):

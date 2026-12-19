@@ -55,8 +55,23 @@ def assets(window):
     if window["module"] == "photo" and window.get("content"):
         yield window, "content"
     settings = window.get("settings", {})
+    if window["module"] == "gallery":
+        photos = settings.get("photos", [])
+        for index in range(len(photos)):
+            yield photos, index
     if custom_font(settings):
         yield settings, "font"
+
+
+def remove_missing_photos(settings):
+    photos = settings.get("photos", [])
+    if "" not in photos:
+        return
+    selected = settings.get("image", "")
+    if selected.startswith("photo:"):
+        index = int(selected[6:])
+        settings["image"] = f"photo:{index - photos[:index].count('')}" if photos[index] else ""
+    settings["photos"] = [p for p in photos if p]
 
 
 class LayoutConflict(Exception):
@@ -193,11 +208,14 @@ class Publisher:
                 settings.pop("font", None)
             for owner, key in assets(window):
                 try:
-                    owner[key] = self.upload(self.directory / owner[key], key, verify)
+                    kind = "font" if key == "font" else "photo"
+                    owner[key] = self.upload(self.directory / owner[key], kind, verify)
                 except (FileNotFoundError, IsADirectoryError):
-                    if window["visible"]:
+                    if window["visible"] and (window["module"] != "gallery"
+                                              or "My Photos" in settings.get("collections", [])):
                         raise
                     owner[key] = ""
+            remove_missing_photos(settings)
             if window["module"] == "display":
                 window["settings"].pop("lux_file", None)
         body = json.dumps(snapshot).encode()

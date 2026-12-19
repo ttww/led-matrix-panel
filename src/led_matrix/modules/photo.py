@@ -35,20 +35,20 @@ def fitted_photo(path, modified, size, mode, zoom, resample):
     return picture
 
 
-def prefetch(path, size, mode, resample):
+def prefetch(path, size, mode, resample, zoom=100):
     # Drop speculative requests while busy instead of queuing stale slides.
     try:
         modified = path.stat().st_mtime_ns
     except OSError:
         return
-    if pictures.get((path, modified, size, mode, 100, resample)) is not None:
+    if pictures.get((path, modified, size, mode, zoom, resample)) is not None:
         return
     if not _busy.acquire(blocking=False):
         return
 
     def prepare():
         try:
-            fitted_photo(path, modified, size, mode, 100, resample)
+            fitted_photo(path, modified, size, mode, zoom, resample)
         except (OSError, ValueError):
             pass  # The foreground renderer handles missing images.
         finally:

@@ -9,7 +9,7 @@ from .modules.date_layer import calendar_text
 from .modules.display import output_frame
 from .layer_types import RenderContext, rgba_color
 from .layout import SIZE
-from .registry import MODULES
+from .registry import RENDER_MODULES as MODULES
 from .settings import settings_for
 from .typography import DOWNSCALE_FILTERS
 from .weather import coordinates

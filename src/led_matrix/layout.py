@@ -48,10 +48,15 @@ class Layout:
 
     @classmethod
     def from_dict(cls, data, modules):
+        from .modules.gallery import migrate_gallery
+        from .registry import LEGACY
         from .settings import settings_for
 
         if not isinstance(data, dict) or not isinstance(data.get("windows"), list):
             raise ValueError("Expected a windows array")
+        allowed = set(modules)
+        if "gallery" in allowed:
+            allowed.update(LEGACY)
         windows = []
         ids = set()
         for item in data["windows"]:
@@ -60,7 +65,7 @@ class Layout:
             except TypeError as exc:
                 raise ValueError(f"Invalid window: {exc}") from exc
             if (not isinstance(w.id, str) or not w.id or w.id in ids
-                    or not isinstance(w.module, str) or w.module not in modules
+                    or not isinstance(w.module, str) or w.module not in allowed
                     or not isinstance(w.visible, bool) or not isinstance(w.content, str)):
                 raise ValueError(f"Invalid window settings: {w.id!r}")
             if (any(type(v) is not int for v in (w.x, w.y, w.width, w.height))
@@ -70,6 +75,7 @@ class Layout:
             settings_for(w.module, w.settings)
             windows.append(w)
             ids.add(w.id)
+        migrate_gallery(windows)
         return cls(windows)
 
     def save(self, path: Path):

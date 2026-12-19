@@ -9,40 +9,58 @@ Colors accept Pillow color strings. Fields marked **RGBA** also accept
 to an uploaded asset. Display's `lux_file` is receiver-local.
 Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180).
 
-## photo
+## gallery
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
-| `background` | `"#000000"` | RGBA color |
-| `mode` | `"fit"` | `"fit"`, `"fill"`, `"stretch"` |
-| `zoom` | `100` | Integer 10–400 % |
-
-## art
-
-Set **Image** to **Slideshow** to loop through the selected collection in order.
-**Random** starts with a shuffled queue. Each time the slide changes, it picks
-one of the first ten images at random and moves it to the back of the queue.
-For collections with fewer than 20 images, the selection window is half the
-collection size, rounded down to at least one. With 200 images, at least 190
-other slides appear before the same image can return.
-
-**All** includes every style and theme.
-Select a title such as **Orthanc** to show one image regardless of `style`
-and `interval`. **fit** preserves the entire image, **fill** crops centrally,
-and **stretch** changes the proportions to fill the window. **auto** looks
-for the same filename in a sibling subdirectory (`wide/` or `portrait/`)
-and falls back to the square original. It fits the chosen image without cropping. Enable it with
-`"module": "art"` and `"visible": true`. Both modes use Unix time. The editor and receiver
-show the same slide across restarts and time zones when their clocks are
-synchronized and they use the same mode, collection, artwork and interval.
-
-| Key | Default | Accepted values |
-| --- | --- | --- |
-| `mode` | `"fit"` | `"fit"`, `"fill"`, `"stretch"`, `"auto"` |
-| `image` | `"Slideshow"` | `"Slideshow"`, `"Random"` or a bundled image title from the **Image** menu |
-| `style` | `"All"` | `"All"`, `"Art"`, `"Fantasy"`, `"Space"`, `"Wildlife"`, `"Ocean"`, `"Travel"`, `"Neon City"`, `"Stained Glass"`, `"Waterhouse"`, `"Japan"`, `"Art Deco"`, `"Bauhaus"`, `"Fauvism"`, `"Cubism"`, `"Impressionism"`, `"Dutch Still Life"`, `"Art Nouveau"`, `"Romanticism"`, `"M.C. Escher"`, `"Dali"`, `"Science"`, `"Van Gogh"`, `"Klimt"`, `"Hundertwasser"`, `"Magritte"`, `"Hokusai"`, `"Pop Art"`, `"Op Art"`, `"Expressionism"`, `"Pointillism"`, `"Bioluminescence"`, `"Fire & Ice"`, `"Blacklight"`, `"Fractal Art"`, `"Kaleidoscope"`, `"Silhouettes"`, `"Macro"`, `"Weather Extremes"`, `"Retro Pixel Art"`, `"Paper Cut"`, `"National Landmarks"` |
-| `background` | `"#000000"` | RGBA color |
+| `playback` | `"Slideshow"` | `"Single Image"`, `"Slideshow"`, `"Random"` |
+| `collections` | `["All Artwork"]` | Array of distinct, non-overlapping collection names |
+| `photos` | `[]` | Ordered array of layout-relative paths or uploaded asset references |
+| `image` | `""` | A bundled title, `"photo:0"` for the first photo, or an empty string |
+| `weighting` | `"By image"` | `"By image"`, `"By collection"` |
 | `interval` | `10` | Integer 1–120 s per image |
+| `mode` | `"fit"` | `"fit"`, `"fill"`, `"stretch"`, `"auto"` |
+| `zoom` | `100` | Integer 10–400 % |
+| `background` | `"#000000"` | RGBA color |
+
+Use **My Photos** to include the layer's photos. **All Artwork** includes
+every bundled image. **Art Styles** groups the fine art collections. Individual
+names such as **Japan**, **Dali**, **Fantasy** and **Space** are listed in
+the [artwork catalog](artwork-catalog.md) and in `GET /modules` under
+`modules.gallery.groups`. The `catalog` map contains each collection's titles.
+
+For example, these settings alternate between two photos and the entire
+catalog on the desktop. Replace both paths with uploaded asset references
+for the receiver.
+
+```json
+{
+  "playback": "Random",
+  "weighting": "By collection",
+  "collections": ["My Photos", "All Artwork"],
+  "photos": ["photos/lake.jpg", "photos/forest.png"],
+  "interval": 15
+}
+```
+
+**Single Image** shows the specified image or the first selected image if
+the selection is empty or outside the active collections. Photo indices
+start at zero. **Slideshow** follows the collection order and loops.
+**Random** uses one shuffled queue for **By image**. **By collection** visits
+each nonempty collection once per round and draws from its own queue.
+Each draw moves one of the first ten images to the back. For fewer than
+20 images the draw window is half the queue size, rounded down to at least one.
+Slideshow and random playback use Unix time. Synchronized clocks, matching
+settings and identical image order keep the desktop and receiver in sync.
+
+**fit** preserves the entire image, **fill** crops centrally and **stretch**
+changes the proportions. **auto** fits photos and looks for artwork variants
+with the same filename under `wide/` or `portrait/` before using the square
+original. Zoom is centered in all modes.
+
+Legacy `art` and `photo` windows are converted on load. The old `style`
+values `All` and `Art` map to `All Artwork` and `Art Styles`. A fixed title
+overrides an unrelated style. Photos move from `content` to `settings.photos`.
 
 ## clock
 

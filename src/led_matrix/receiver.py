@@ -19,6 +19,7 @@ from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layout import SIZE, Layout
 from .layout_sets import LayoutSets
+from .modules.gallery import ALL, BUNDLED, thumbnail
 from .registry import MODULES
 from .render import active_display, blank_frame, render
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
@@ -159,7 +160,23 @@ class BrowserPreview(ThreadingHTTPServer):
 class Handler(PreviewHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
-        if path in PAGES:
+        if path.startswith("/thumbnail/"):
+            if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403)
+                return
+            name = path[len("/thumbnail/"):]
+            if ASSET.fullmatch(name):
+                source = self.server.directory / name
+            elif re.fullmatch(r"[0-9]{1,6}", name) and int(name) < len(BUNDLED[ALL]):
+                source = BUNDLED[ALL][int(name)]
+            else:
+                self.reply(404)
+                return
+            try:
+                self.reply(200, thumbnail(source, source.stat().st_mtime_ns), "image/png")
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                self.reply(404)
+        elif path in PAGES:
             filename, mime = PAGES[path]
             self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
         elif path == "/hardware":

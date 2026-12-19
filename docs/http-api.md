@@ -14,6 +14,8 @@ routes on the same port as layout sync.
 | `GET /editor` | None | `200` browser layout editor |
 | `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
+| `GET /thumbnail/<index>` | Zero-based index in `modules.gallery.catalog["All Artwork"]` | `200` PNG up to 112 × 112 |
+| `GET /thumbnail/assets/<sha256>` | An uploaded image digest | `200` PNG up to 112 × 112 |
 | `POST /assets/photo`, `POST /assets/font` | Raw file, up to 32 MiB | `200` JSON with a `path` such as `assets/<sha256>` |
 | `HEAD /assets/<sha256>` | None | `204` if the asset is cached, `404` if missing |
 | `PUT /assets/<sha256>` | Raw file, up to 32 MiB | `204` |
@@ -29,7 +31,7 @@ every 100 ms for larger or idle previews. Requests never overlap. A failed
 request is retried after one second. The PNG uses the selected preview size (default 128 × 128). Larger previews
 render on demand from the latest scene and animation state. The panel always
 renders independently at 128 × 128 before physical rotation or scaling. The API has no login or API key. For writes and reads
-of layout, module, hardware and input data, the server permits requests with
+of layout, module, thumbnail, hardware and input data, the server permits requests with
 no `Origin` header or a single `Origin` matching `http://` plus the request's
 `Host`, including the port. Other origins receive `403`.
 On receivers bound to loopback, those requests require a `Host` of
@@ -85,10 +87,10 @@ own `windows` array. A snapshot with only `windows` supplies one scene named
 | `x`, `y` | Integer | Top-left coordinates, at least zero |
 | `width`, `height` | Integer | At least one pixel. The layer must fit within 128 × 128 |
 | `visible` | Boolean | Optional, defaults to `true` |
-| `content` | String | Optional, defaults to empty. Photo asset path or ticker text |
+| `content` | String | Optional, defaults to empty. Ticker text or legacy photo asset path |
 | `settings` | Object | Optional. Per-module settings with defaults for omitted fields |
 
-Use `assets/<sha256>` for a photo's `content` and a custom font's
+Use `assets/<sha256>` for each entry in Gallery's `settings.photos` and a custom font's
 `settings.font`. Send existing asset paths even for hidden layers. Omit
 `lux_file` from Display settings because the receiver selects its own lux source.
 An empty `windows` array clears the display. See

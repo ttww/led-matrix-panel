@@ -6,6 +6,7 @@ from .modules.clock import CLOCK
 from .modules.date_layer import DATE
 from .modules.display import DISPLAY
 from .modules.eyes import EYES
+from .modules.gallery import GALLERY
 from .modules.life import LIFE
 from .modules.mandelbrot import MANDELBROT
 from .modules.photo import PHOTO
@@ -17,13 +18,16 @@ from .modules.weather_layers import FORECAST, WEATHER
 
 MODULES = {
     module.window.module: module
-    for module in (PHOTO, CLOCK, WEATHER, DATE, FORECAST, ANALOG,
-                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, ART, MANDELBROT, SYSTEM_STATS)
+    for module in (CLOCK, WEATHER, DATE, FORECAST, ANALOG,
+                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, GALLERY, MANDELBROT, SYSTEM_STATS)
 }
+
+LEGACY = {"art": ART, "photo": PHOTO}
+RENDER_MODULES = {**MODULES, **LEGACY}
 
 LAYER_NAMES = {
     "analog": "Clock-Analog",
-    "art": "Art",
+    "gallery": "Gallery",
     "clock": "Clock-Digital",
     "date": "Date",
     "display": "Display",
@@ -31,7 +35,6 @@ LAYER_NAMES = {
     "forecast": "Forecast",
     "life": "Game of Life",
     "mandelbrot": "Mandelbrot",
-    "photo": "Photo",
     "seasonal": "Seasonal Scenes",
     "system": "Pi Status",
     "tesseract": "Tesseract",

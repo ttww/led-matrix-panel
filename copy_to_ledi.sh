@@ -37,6 +37,9 @@ for window in (window for scene in scenes for window in scene["windows"]):
     if window["module"] == "photo" and window.get("content"):
         references.append((window, "content"))
     settings = window.get("settings", {})
+    if window["module"] == "gallery":
+        photos = settings.get("photos", [])
+        references.extend((photos, index) for index in range(len(photos)))
     if settings.get("font_preset", "Built-in / custom") in ("Built-in / custom", "Custom file"):
         if settings.get("font"):
             references.append((settings, "font"))

@@ -56,7 +56,7 @@ class WebEditorTests(unittest.TestCase):
     def test_pages_and_modules(self):
         self.assertIn(b"frame.png", self.request("GET", "/")[1])
         self.assertIn(b"editor.js", self.request("GET", "/editor")[1])
-        for page in ["/editor.js", "/editor.css"]:
+        for page in ["/editor.js", "/gallery.js", "/editor.css"]:
             self.assertTrue(self.request("GET", page)[1])
         self.request("GET", "/editor/../layout.json", status=404)
         schema = self.request("GET", "/modules")[1]
@@ -143,12 +143,34 @@ class WebEditorTests(unittest.TestCase):
         self.server = self.receiver(initial_path=start)
         tag, snapshot = self.request("GET", "/layout")
         img, clock, display = snapshot["windows"]
-        self.assertEqual(img["content"], path)
+        self.assertEqual(img["module"], "gallery")
+        self.assertEqual(img["settings"]["photos"], [path])
         self.assertEqual(clock["settings"]["font"], font_path)
         self.assertNotIn("lux_file", display["settings"])
         self.request("PUT", "/layout", snapshot, {"If-Match": tag}, 204)
         self.assertEqual(self.server.frame_directory, self.server.directory)
         self.assertIn("photo.png", start.read_text())
+
+    def test_gallery_thumbnails_and_untrusted_paths(self):
+        meta = self.request("GET", "/modules")[1]["modules"]["gallery"]
+        self.assertIn("Dali", meta["groups"]["Art Styles"])
+        self.assertIn("Orthanc", meta["catalog"]["Fantasy"])
+        self.assertIn("Orthanc", meta["catalog"]["All Artwork"])
+        buf = io.BytesIO()
+        Image.new("RGB", (400, 200), "blue").save(buf, "PNG")
+        photo = self.request("POST", "/assets/photo", buf.getvalue())[1]["path"]
+        for key in ("0", photo):
+            path = "/thumbnail/" + key
+            with Image.open(io.BytesIO(self.request("GET", path)[1])) as preview:
+                self.assertEqual(max(preview.size), 112)
+            self.request("GET", path, headers={"Origin": "http://other"}, status=403)
+        for key in ("../layout.json", "assets/abc", "-1", "999999"):
+            self.request("GET", "/thumbnail/" + key, status=404)
+        w = meta["window"]
+        w["settings"].update(photos=[photo], collections=["My Photos"], playback="Single Image", image="photo:0")
+        self.request("PUT", "/layout", {"windows": [w]}, status=204)
+        w["settings"]["photos"].append("../not-allowed.png")
+        self.request("PUT", "/layout", {"windows": [w]}, status=400)
 
     def test_desktop_sync_pauses_after_web_edit_and_on_resume(self):
         publisher = Publisher(self.root, 8765)

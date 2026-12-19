@@ -78,10 +78,10 @@ IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
 
 
 @lru_cache(maxsize=8)
-def random_schedule(style):
+def random_schedule(style, size=None):
     """Record a long sequence of queue draws and its effect on the queue order."""
     rng = Random(style)
-    images = list(COLLECTIONS[style])
+    images = list(COLLECTIONS[style] if size is None else range(size))
     rng.shuffle(images)
     window = min(10, max(1, len(images) // 2))
     queue = list(range(len(images)))
@@ -94,8 +94,8 @@ def random_schedule(style):
 
 
 @lru_cache(maxsize=64)
-def random_image(style, slot):
-    images, draws, permutation = random_schedule(style)
+def random_image(style, slot, size=None):
+    images, draws, permutation = random_schedule(style, size)
     block, offset = divmod(slot, len(draws))
     # Repeat the draw positions, carrying the queue forward across blocks.
     # Follow just this position's cycle to skip directly to any Unix time slot.

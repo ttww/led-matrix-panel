@@ -16,6 +16,7 @@ from .weather import WeatherCache
 from .layout import Layout, SIZE
 from .hardware_control import hardware_target
 from .hardware_panel import HardwarePanel, InputPanel, load_panel_preferences
+from .gallery_panel import GalleryPanel
 from .inputs import draw_feedback
 from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
@@ -242,7 +243,15 @@ class Simulator:
                 readout.configure(text=f"{percent} %")
 
         row = 0
+        gallery = None
         for key, field in fields.items():
+            if w.module == "gallery":
+                if key == "collections":
+                    gallery = GalleryPanel(pane, w, self.path.parent, inputs["playback"])
+                    gallery.grid(row=row, column=0, columnspan=4, sticky="ew", padx=4, pady=5)
+                    row += 1
+                if key in ("collections", "photos", "image"):
+                    continue
             checkbox = isinstance(field.default, bool)
             compact = module.supports_alpha(key)
             label = ttk.Label(pane, text=field.label)
@@ -298,17 +307,23 @@ class Simulator:
             row += 1 if compact or checkbox else 2
 
         content = tk.StringVar(pane, value=w.content)
-        if w.module in ("ticker", "photo"):
-            label = "Message" if w.module == "ticker" else "Image file"
-            ttk.Label(pane, text=label).grid(row=row, column=0, sticky="w", padx=6)
+        if w.module == "ticker":
+            ttk.Label(pane, text="Message").grid(row=row, column=0, sticky="w", padx=6)
             ttk.Entry(pane, textvariable=content).grid(row=row+1, column=0, sticky="ew", padx=4)
-            if w.module == "photo":
-                def browse_photo():
-                    filename = filedialog.askopenfilename(parent=self.root, title="Choose photo")
-                    if filename:
-                        content.set(os.path.relpath(filename, self.path.parent))
-                ttk.Button(pane, text="Browse…", command=browse_photo).grid(row=row+1, column=1)
 
+        def show_playback():
+            if gallery is None:
+                return
+            mode = inputs["playback"].get()
+            for key, visible in (("weighting", mode == "Random"), ("interval", mode != "Single Image")):
+                for widget in field_widgets[key]:
+                    if visible:
+                        widget.grid()
+                    else:
+                        widget.grid_remove()
+            gallery.summary_text()
+
+        show_playback()
         original_settings, original_content = w.settings, w.content
         errors = {}
         feedback = ttk.Label(pane)
@@ -362,6 +377,8 @@ class Simulator:
                     refresh_opacity()
                 if key == "style":
                     show_palette()
+                if key == "playback":
+                    show_playback()
                 if key == "font_preset":
                     show_custom_font()
             feedback.configure(text=next(iter(errors.values()), ""))

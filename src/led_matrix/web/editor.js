@@ -335,10 +335,10 @@ function colorField(parent, field, value, fallback, update) {
   }
 }
 
-function fileField(parent, kind, value, update) {
+function fontField(parent, value, update) {
   const row = element("div", {className: "file"});
-  const input = element("input", {type: "file", accept: kind === "font" ? ".ttf,.otf,.ttc" : "image/*"});
-  input.setAttribute("aria-label", kind === "font" ? "Upload font" : "Upload image");
+  const input = element("input", {type: "file", accept: ".ttf,.otf,.ttc"});
+  input.setAttribute("aria-label", "Upload font");
   const clear = element("button", {textContent: "Clear", disabled: !value});
   clear.onclick = () => { update(""); properties(); };
   input.onchange = async () => {
@@ -349,7 +349,7 @@ function fileField(parent, kind, value, update) {
     $("save").disabled = true;
     input.disabled = true;
     try {
-      const response = await request("/assets/" + kind, {method: "POST", body: file});
+      const response = await request("/assets/font", {method: "POST", body: file});
       const {path} = await response.json();
       if (input.isConnected) {
         update(path);
@@ -390,10 +390,17 @@ function properties() {
   let preset = w.settings.font_preset ?? m.fields.font_preset?.default;
   if (preset === "Built-in / custom") preset = w.settings.font ? "Custom file" : "Built-in";
   const entries = Object.entries(m.fields);
-  if (w.module === "ticker" || w.module === "photo") {
-    entries.unshift(["content", {label: w.module === "ticker" ? "Message" : "Image file"}]);
+  if (w.module === "ticker") {
+    entries.unshift(["content", {label: "Message"}]);
   }
   for (const [key, field] of entries) {
+    if (w.module === "gallery") {
+      const playback = w.settings.playback ?? m.fields.playback.default;
+      if (key === "collections") galleryFields(fields, w, m);
+      if (["collections", "photos", "image"].includes(key)
+          || (key === "weighting" && playback !== "Random")
+          || (key === "interval" && playback === "Single Image")) continue;
+    }
     if (conditional.includes(key) && !m.styles[style]?.includes(key)) continue;
     if (key === "font" && preset !== "Custom file") continue;
     const owner = key === "content" ? w : w.settings;
@@ -401,7 +408,7 @@ function properties() {
     const update = next => {
       owner[key] = next;
       change();
-      if (key === "style" || key === "font_preset") properties();
+      if (key === "style" || key === "font_preset" || key === "playback") properties();
     };
     const group = element("div", {className: "field"});
     const title = element("label", {textContent: field.label});
@@ -409,8 +416,8 @@ function properties() {
     fields.append(group);
     if (field.is_color) {
       colorField(group, field, value, m.palettes[style]?.[key], update);
-    } else if (key === "font" || (key === "content" && w.module === "photo")) {
-      fileField(group, key === "font" ? "font" : "photo", value, update);
+    } else if (key === "font") {
+      fontField(group, value, update);
     } else if (field.choices?.length) {
       const select = element("select");
       options(select, field.choices.filter(x => x !== "Built-in / custom"), value);

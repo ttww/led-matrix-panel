@@ -3,12 +3,13 @@
 from PIL import ImageColor
 
 from .layer_types import rgba_color
-from .registry import MODULES
+from .modules.gallery import validate_gallery
+from .registry import RENDER_MODULES
 from .weather import coordinates
 
 
 def settings_for(module, overrides):
-    definition = MODULES[module]
+    definition = RENDER_MODULES[module]
     fields = definition.fields
     if module == "weather" and isinstance(overrides, dict) and "divider_color" in overrides:
         # Older dashboards may still have a saved bottom-divider color.
@@ -33,5 +34,7 @@ def settings_for(module, overrides):
                 raise ValueError(f"{field.label}: expected an RGB color")
         if key == "location":
             coordinates(value)
-        values[key] = value
+        values[key] = value.copy() if isinstance(value, list) else value
+    if module == "gallery":
+        validate_gallery(values)
     return values
