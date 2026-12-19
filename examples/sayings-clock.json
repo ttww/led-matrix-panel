@@ -1,0 +1,29 @@
+{
+  "windows": [
+    {
+      "id": "Gallery", "module": "gallery", "x": 0, "y": 0, "width": 128, "height": 128,
+      "settings": {"playback": "Random", "collections": ["All Artwork"], "interval": 6}
+    },
+    {
+      "id": "time", "module": "clock", "x": 73, "y": 107, "width": 55, "height": 21,
+      "settings": {
+        "style": "Segment", "blink_separators": "on", "font_preset": "Press Start 2P",
+        "opacity": 95, "background": "#0000005e", "inactive_color": "#18100c91"
+      }
+    },
+    {
+      "id": "news", "module": "ticker", "x": 0, "y": 83, "width": 128, "height": 16,
+      "settings": {
+        "style": "Wise sayings", "languages": ["de", "en"], "font_preset": "Barlow Condensed",
+        "plays": 2, "pause": 11, "background": "#00000075", "background_fade": 1
+      }
+    },
+    {
+      "id": "display", "module": "display", "x": 0, "y": 0, "width": 128, "height": 128,
+      "settings": {
+        "mode": "lux", "brightness": 89, "minimum": 18, "downscale_filter": "BOX",
+        "contrast": 137, "saturation": 135, "render_resolution": "256", "preview_resolution": "128"
+      }
+    }
+  ]
+}

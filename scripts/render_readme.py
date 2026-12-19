@@ -12,9 +12,12 @@ from led_matrix.layout import Layout, Window
 from led_matrix.modules.life import Life
 from led_matrix.modules.mandelbrot import CYCLE_FRAMES, FPS
 from led_matrix.modules.retro_runner import LOOP_SECONDS, RUNNER_STYLE
+from led_matrix.modules.sayings import CATALOGS, lines_for
 from led_matrix.modules.seasonal import SCENES
+from led_matrix.modules.ticker import SPEED, line_for_slot, rendered_width
 from led_matrix.registry import MODULES
 from led_matrix.render import render
+from led_matrix.typography import font_path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "previews/readme"
@@ -64,6 +67,52 @@ def eyes_clock_preview():
         frames.append(pixels.resize((384, 384), Image.Resampling.NEAREST))
     frames[0].save(OUT / "eyes-clock.gif", save_all=True, append_images=frames[1:],
                    duration=50, loop=0)
+
+
+def sayings_clock_preview():
+    """Show one complete two-pass cycle per language, with staggered pauses."""
+    layout = Layout.load(ROOT / "examples/sayings-clock.json", MODULES)
+    gallery, _, ticker, display = layout.windows
+    settings = ticker.settings
+    languages = tuple(settings["languages"])
+    lines = lines_for(languages)
+    samples = int(display.settings["render_resolution"]) // 128
+    path = font_path(settings, ROOT)
+    start = NOW.replace(hour=18, minute=42, second=0)
+    # Pin the examples so the README does not change with the system clock.
+    examples = [
+        ("de", "76", 0, 3, ["Ringed Planet", "Comet Tail", "Spiral Galaxy", "Red Crescent",
+                            "Moon Voyage", "Orbital Station", "Black Hole"]),
+        ("en", "159", 1, 21, ["Rooftop Cat", "Midnight Diner", "Red Umbrella",
+                              "Blue Morpho", "Humpback Whale", "Lime Frog"]),
+    ]
+    for language, key, first_pass, inset, artwork in examples:
+        target = CATALOGS[language][key]
+        slot = next(i for i in range(len(lines) * len(languages)) if line_for_slot(lines, i) == target)
+        span = ticker.width + rendered_width(target, 15, path, samples)
+        duration = span * settings["plays"] + settings["pause"] * SPEED
+        phase = first_pass * span + ticker.width - inset
+        frames = []
+        for step in range(duration):
+            elapsed = step / SPEED
+            index = step // (gallery.settings["interval"] * SPEED)
+            gallery.settings.update(playback="Single Image", image=artwork[index % len(artwork)])
+            # Start mid-scroll so the static first frame already shows the words.
+            state = {ticker.id: dict(languages=languages, slot=slot, start=0, opened=0)}
+            image = render(layout, start + timedelta(seconds=elapsed), (phase + step) % duration / SPEED,
+                           ROOT, layer_states=state, ambient_lux=1000, native=True)
+            frames.append(image)
+
+        # Sample the entire sequence so the gallery and moving text share a stable palette.
+        samples_rgb = frames[::SPEED]
+        strip = Image.new("RGB", (128, 128 * len(samples_rgb)))
+        for i, image in enumerate(samples_rgb):
+            strip.paste(image, (0, i * 128))
+        palette = strip.quantize()
+        pixels = [image.quantize(palette=palette, dither=Image.Dither.NONE).resize(
+            (384, 384), Image.Resampling.NEAREST) for image in frames]
+        pixels[0].save(OUT / f"sayings-clock-{language}.gif", save_all=True,
+                       append_images=pixels[1:], duration=1000 // SPEED, loop=0)
 
 
 def seasonal_preview():
@@ -123,6 +172,7 @@ def mandelbrot_preview():
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     eyes_clock_preview()
+    sayings_clock_preview()
     dashboard = Layout([
         Window("photo", "photo", 0, 0, 128, 128),
         Window("clock", "clock", 7, 7, 114, 29, settings={"style": "Flip"}),

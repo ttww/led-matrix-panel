@@ -1,7 +1,8 @@
 # LED Matrix Panel
 
-Build a clock that looks back at you, a weather dashboard or a rotating
-[art gallery](#art-gallery). Arrange layers in a browser or the Python desktop
+Scroll [wise sayings in five languages](#wise-sayings) over a rotating
+[art gallery](#art-gallery), build a clock that looks back at you or create
+a weather dashboard. Arrange layers in a browser or the Python desktop
 editor and preview them without hardware. Send the layout to a Raspberry Pi
 with [Live Sync](#live-sync) or the [HTTP API](docs/http-api.md). The Pi keeps
 rendering the scene after you close the editor.
@@ -23,6 +24,36 @@ the Pi use the same renderer.
 Their library drives the four 64 × 64 HUB75 panels shown here. Its Python
 bindings let our [frame driver](src/rgb_frame_driver/README.md) swap frames
 between refresh cycles while the library keeps scanning the LEDs.
+For intermittent flicker on the physical panel, see the
+[optimized Raspberry Pi kernel](#reducing-panel-flicker).
+
+## Wise sayings
+
+<p align="center">
+  <a href="previews/readme/sayings-clock-de.gif"><img src="previews/readme/sayings-clock-de.gif" width="44%" alt="A German saying by H. G. Wells scrolls over a gallery of space scenes with a digital clock"></a>
+  <a href="previews/readme/sayings-clock-en.gif"><img src="previews/readme/sayings-clock-en.gif" width="44%" alt="An English line by Lewis Carroll scrolls over a moonlit rooftop and other gallery images"></a>
+</p>
+
+The [Sayings Clock](examples/sayings-clock.json) keeps the time in the corner
+while each saying and its credit scroll across the gallery twice. The ticker
+background fades in and out over one second, leaving the artwork clear for
+11 seconds between sayings. The two loops show German and English excerpts
+with handpicked images from the built-in gallery.
+
+In **Text Ticker**, choose **Source → Wise sayings** and check any combination of **Deutsch**,
+**English**, **Español**, **Français** and **Italiano**. Each shuffled round
+shows all **280 sayings** once. The next round gives each saying a turn in
+another selected language.
+
+Try the layout locally with the same timing and a new image every six seconds.
+
+```sh
+./start.sh web --layout examples/sayings-clock.json --receiver-dir .receiver/sayings-clock
+```
+
+Open the [web editor](http://127.0.0.1:8765/editor) to adjust the
+[ticker settings](docs/layer-settings.md#ticker). To add your own sayings,
+edit the [plain text files](docs/ticker-sources.md#editing-the-catalogs).
 
 ## Quick start
 
@@ -274,13 +305,9 @@ these include the dial style, font, antialiasing and colors of individual parts.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Enable [Gallery](#art-gallery) to display one image or cycle through
   a mix of your photos and the built-in artwork.
-- In **Text Ticker**, choose **Source → Wise sayings** and check one or more
-  languages under **Languages**. German, English, Spanish, French and Italian
-  each have [280 sayings](docs/ticker-sources.md). The ticker draws each saying
-  once per shuffled round and rotates its translations across rounds.
-  [Edit the text files](docs/ticker-sources.md#editing-the-catalogs) to add
-  sayings or languages. Use **Plays
-  per saying** (1–10) and **Pause between sayings** (0–600 seconds) to set
+- In **Text Ticker**, choose [Wise sayings](#wise-sayings) and check one or
+  more languages. Use **Plays per saying** (1–10) and
+  **Pause between sayings** (0–600 seconds) to set
   the timing. For example, 3 plays and a 5-second pause scroll the same saying
   and credit three times, wait five seconds, then start the next saying.
   **Background fade** (0–5 seconds, default 1) fades the background in on
@@ -540,6 +567,8 @@ the adapter. The driver claims the GPIO pins, so stop other matrix processes
 first. These defaults are a starting point for later hardware testing, not
 confirmed wiring settings.
 
+### Panel scan rate
+
 Matrix output renders into an off-screen buffer and swaps frames at VSync to
 avoid drawing into the active frame. The driver repeatedly scans the active
 frame even while the renderer has no new image. **Panel scan limit (Hz)**
@@ -549,6 +578,9 @@ image flicker. Use 0 to measure the scan rate with the current panel timings.
 A cap just below the rates the driver can sustain keeps scan intervals more
 consistent. Shorter PWM pulses can raise the achievable rate at the cost of
 brightness. See the [driver's refresh calibration guide](https://github.com/hzeller/rpi-rgb-led-matrix/blob/faa35bb36e7bccee78dd8b433216f172d4a1a2d2/README.md#misc-options).
+
+If the panel still flickers intermittently at a stable scan rate, see
+[Reducing panel flicker](#reducing-panel-flicker).
 
 If moving streaks or noise remain, tune the driver timing (all optional, library
 defaults otherwise): `--gpio-slowdown 2` (up to 4), `--pwm-bits 8`,
@@ -659,6 +691,23 @@ Importing the binding does not test GPIO access or panel configuration. Verify
 the panel dimensions, wiring, orientation, GPIO mapping, scan mode and power
 supply before starting hardware output.
 
+### Reducing panel flicker
+
+If the panel flickers even on a still image, check the power supply and
+[panel scan rate](#panel-scan-rate) first. For intermittent flicker under load,
+the [rpi-rgb-led-matrix optimized kernel guide](https://github.com/hzeller/rpi-rgb-led-matrix/blob/master/optimized-kernel/README.md)
+explains how to reduce interruptions on the CPU core that refreshes the
+display. Follow the instructions for your Pi model and OS version.
+
+The reference panel runs a Raspberry Pi 3 Model B+ with a custom 64-bit
+kernel, `6.18.67-v8-ledi1` (`kernel8-ledi1.img`), and CPU 3 isolated for
+refresh. This build is specific to the reference panel. The application
+installer leaves the kernel unchanged. To check a running Pi, use
+
+```sh
+uname -r
+cat /sys/devices/system/cpu/isolated
+```
 
 ## Adding a display module
 
