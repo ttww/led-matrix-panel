@@ -274,6 +274,9 @@ these include the dial style, font, antialiasing and colors of individual parts.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Enable [Gallery](#art-gallery) to display one image or cycle through
   a mix of your photos and the built-in artwork.
+- In **Text Ticker**, choose **Source → Wise sayings** and select German
+  (`de`) or English (`en`). The 100 [sayings and credits](docs/ticker-sources.md)
+  loop automatically. **Custom text** restores your message.
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 

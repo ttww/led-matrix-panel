@@ -245,8 +245,17 @@ The power row distinguishes current and past undervoltage or performance limits.
 
 ## ticker
 
+**Source** defaults to **Custom text** and scrolls the window's `content`.
+Select **Wise sayings** for [100 attributed sayings](ticker-sources.md)
+in German or English. Changing the language starts a new loop. Each saying
+and credit scroll fully across the layer before the next one enters. The
+built-in option uses Barlow Condensed for sayings to cover German characters.
+Switch back to **Custom text** to resume the saved message.
+
 | Key | Default | Accepted values |
 | --- | --- | --- |
+| `style` | `"Custom text"` | `"Custom text"`, `"Wise sayings"` |
+| `language` | `"de"` | `"de"`, `"en"` for Wise sayings |
 | `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
 | `font` | `""` | Custom font path or empty string |
 | `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |

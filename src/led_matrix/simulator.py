@@ -17,6 +17,7 @@ from .layout import Layout, SIZE
 from .hardware_control import hardware_target
 from .hardware_panel import HardwarePanel, InputPanel, load_panel_preferences
 from .gallery_panel import GalleryPanel
+from .modules.ticker import CUSTOM
 from .inputs import draw_feedback
 from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
@@ -242,6 +243,7 @@ class Simulator:
                     position.set(percent)
                 readout.configure(text=f"{percent} %")
 
+        content = tk.StringVar(pane, value=w.content)
         row = 0
         gallery = None
         for key, field in fields.items():
@@ -306,10 +308,12 @@ class Simulator:
                 field_widgets[key].append(opacity)
             row += 1 if compact or checkbox else 2
 
-        content = tk.StringVar(pane, value=w.content)
-        if w.module == "ticker":
-            ttk.Label(pane, text="Message").grid(row=row, column=0, sticky="w", padx=6)
-            ttk.Entry(pane, textvariable=content).grid(row=row+1, column=0, sticky="ew", padx=4)
+            if w.module == "ticker" and key == "style":
+                message = ttk.Frame(pane)
+                message.grid(row=row, column=0, columnspan=4, sticky="ew", padx=4)
+                ttk.Label(message, text="Message").pack(anchor="w")
+                ttk.Entry(message, textvariable=content).pack(fill="x", pady=3)
+                row += 1
 
         def show_playback():
             if gallery is None:
@@ -336,6 +340,11 @@ class Simulator:
         ttk.Button(pane, text="Revert edits", command=revert).grid(row=row+3, column=1)
 
         def show_palette():
+            if w.module == "ticker":
+                if inputs["style"].get() == CUSTOM:
+                    message.grid()
+                else:
+                    message.grid_remove()
             palettes = module.style_fields
             if palettes is None:
                 return

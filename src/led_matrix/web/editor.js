@@ -390,8 +390,8 @@ function properties() {
   let preset = w.settings.font_preset ?? m.fields.font_preset?.default;
   if (preset === "Built-in / custom") preset = w.settings.font ? "Custom file" : "Built-in";
   const entries = Object.entries(m.fields);
-  if (w.module === "ticker") {
-    entries.unshift(["content", {label: "Message"}]);
+  if (w.module === "ticker" && style === "Custom text") {
+    entries.splice(1, 0, ["content", {label: "Message"}]);
   }
   for (const [key, field] of entries) {
     if (w.module === "gallery") {
