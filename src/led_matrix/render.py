@@ -93,6 +93,7 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
             del layer_states[removed]
     if display_window and display["pattern"] != "layout":
         return output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state)
+    frame_info = {}
     for window in layout.windows:
         if window.visible and window.module != "display":
             settings = settings_for(window.module, window.settings)
@@ -106,7 +107,8 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
                     settings[key] *= scale
             context = RenderContext(now, elapsed, directory, samples, resample,
                                     weather_at, forecast_at, layer_states, scale, system_stats,
-                                    resolution // SIZE if settings.get("antialias") == "Smooth" else 1)
+                                    resolution // SIZE if settings.get("antialias") == "Smooth" else 1,
+                                    frame_info=frame_info)
             x, y = window.x * scale, window.y * scale
             size = (window.width * scale, window.height * scale)
             background = "transparent" if MODULES[window.module].draws_background else settings["background"]
@@ -119,4 +121,8 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
             tile = render_widget(tile, window, settings, context, alpha == 255)
             if tile is not None:
                 frame.paste(tile, (x, y))
-    return output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state) if display_window else frame
+    if display_window:
+        frame = output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state)
+    # Display adjustments can replace the image and discard its metadata.
+    frame.info.update(frame_info)
+    return frame

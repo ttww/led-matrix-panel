@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/editor.css">
   <script defer src="/preview.js"></script>
   <script defer src="/gallery.js"></script>
+  <script defer src="/lux.js"></script>
   <script defer src="/editor.js"></script>
 </head>
 <body>
@@ -33,13 +34,17 @@
   </div>
   <section class="preview">
     <div class="bar">
-      <h2><i id="live"></i>Live preview</h2>
+      <h2><label class="preview-switch"><input id="previewEnabled" type="checkbox" role="switch" checked>Live preview</label><i id="live"></i></h2>
       <span class="mono" id="resolution"></span>
       <a href="/" target="_blank" rel="noopener">Full screen ↗</a>
     </div>
     <div id="stage">
       <img id="frame" draggable="false" alt="Receiver frame">
       <div id="selection" hidden><span id="move"></span><span id="resize"></span></div>
+    </div>
+    <div id="galleryCaption" hidden>
+      <div>Gallery <b id="galleryTitle"></b></div>
+      <div><span id="galleryKind"></span> <b id="galleryCategory"></b></div>
     </div>
     <div class="transport">
       <button data-action="previous" aria-label="Previous set">‹ &nbsp; Previous</button>

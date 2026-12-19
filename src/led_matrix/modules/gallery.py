@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 
 from ..layer_types import Field, Module
 from ..layout import SIZE, Window
-from .art import (ART, ART_STYLES, COLLECTIONS, IMAGES_BY_TITLE, RANDOM, SLIDESHOW,
+from .art import (ART, ART_STYLES, ARTWORK_INFO, COLLECTIONS, IMAGES_BY_TITLE, RANDOM, SLIDESHOW,
                   THEMES, matching_variant, random_image)
 from .photo import PHOTO, draw_photo, prefetch
 
@@ -133,6 +133,12 @@ def gallery_slide(settings, slot):
     return images[random_image(seed, slot, len(images))]
 
 
+def slide_info(item):
+    if isinstance(item, int):
+        return {"title": f"Photo {item + 1}", "style": None, "theme": None}
+    return ARTWORK_INFO[item].copy()
+
+
 def gallery(tile, window, settings, context):
     mode, zoom = settings["mode"], settings["zoom"]
     slot = int(context.now.timestamp() // settings["interval"])
@@ -145,10 +151,15 @@ def gallery(tile, window, settings, context):
         return item
 
     current = gallery_slide(settings, slot)
+    if context.frame_info is not None:
+        context.frame_info.pop("gallery", None)
     if current is None and not (settings["playback"] == SINGLE and settings["collections"] == [PHOTOS]):
         return
     fit = "fit" if mode == "auto" else mode
-    draw_photo(tile, resolve(current), fit, zoom, context.resample)
+    drawn = draw_photo(tile, resolve(current), fit, zoom, context.resample)
+    if drawn and current is not None and context.frame_info is not None:
+        # Identify the original slide, even if a wide or portrait variant was drawn.
+        context.frame_info["gallery"] = slide_info(current)
     if settings["playback"] != SINGLE:
         following = gallery_slide(settings, slot + 1)
         if following != current:

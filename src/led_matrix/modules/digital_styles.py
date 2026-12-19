@@ -19,13 +19,11 @@ GLYPHS = "0123456789:"
 
 def segment_face(label, color, size, inactive, samples, resample, show_separators):
     width = sum(8 if char == ":" else 19 for char in label) - (3 if label[-1] != ":" else 0)
-    sx = size[0] / width
-    height = max(1, min(size[1], round(28 * sx)))
     # Draw subpixel tips, then average coverage without ringing at the edges.
-    image = Image.new("RGBA", (size[0] * samples, height * samples))
+    image = Image.new("RGBA", (size[0] * samples, size[1] * samples))
     draw = ImageDraw.Draw(image)
-    sx *= samples
-    sy = height * samples / 28
+    sx = image.width / width
+    sy = image.height / 28
 
     def shape(points, fill):
         draw.polygon([(round(x * sx), round(y * sy)) for x, y in points], fill=fill)
@@ -57,7 +55,7 @@ def segment_face(label, color, size, inactive, samples, resample, show_separator
             bar(x+left, top, x+right, bottom, fill)
         x += 19
 
-    return downsample(image, (size[0], height), resample)
+    return downsample(image, size, resample)
 
 
 @lru_cache(maxsize=64)

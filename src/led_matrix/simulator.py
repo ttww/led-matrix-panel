@@ -17,6 +17,8 @@ from .layout import Layout, SIZE
 from .hardware_control import hardware_target
 from .hardware_panel import HardwarePanel, InputPanel, load_panel_preferences
 from .gallery_panel import GalleryPanel
+from .lux_panel import LuxPanel
+from .modules.display import read_lux
 from .modules.sayings import LANGUAGES
 from .modules.ticker import CUSTOM
 from .inputs import draw_feedback
@@ -141,10 +143,15 @@ class Simulator:
         preview_actions.grid(row=0, column=1, sticky="ne", padx=(16, 0))
         self.edit_button = ttk.Button(preview_actions, text="Edit layout", command=self.toggle_editor)
         self.edit_button.grid(row=0, column=0, padx=(0, 8))
-        ttk.Button(preview_actions, text="Local browser…", command=self.open_local_browser).grid(
-            row=0, column=1, sticky="ew")
+        self.local_browser = ttk.Button(preview_actions, text="Local browser…", command=self.open_local_browser)
+        self.local_browser.grid(row=0, column=1, sticky="ew")
+        self.preview_enabled = tk.BooleanVar(root, value=True)
+        ttk.Checkbutton(preview_actions, text="Live preview", variable=self.preview_enabled,
+                        command=self.toggle_preview).grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.receiver_browser = ttk.Button(preview_actions, text="Receiver browser…",
                                            command=self.open_receiver_browser)
+        self.gallery_caption = ttk.Label(preview_actions, wraplength=275)
+        self.gallery_caption.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.status = ttk.Label(footer, text="Drag to move   •   Bottom right: resize")
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<B1-Motion>", self.motion)
@@ -269,7 +276,20 @@ class Simulator:
         content = tk.StringVar(pane, value=w.content)
         row = 0
         gallery = None
+
+        def current_lux():
+            lux = self.receiver_lux()
+            if lux is not None:
+                return lux
+            filename = w.settings.get("lux_file", fields["lux_file"].default)
+            return read_lux(self.path.parent / filename, int(time.time()))
+
         for key, field in fields.items():
+            if key == "lux_curve":
+                lux_panel = LuxPanel(pane, w, current_lux, lambda: show_lux())
+                lux_panel.grid(row=row, column=0, columnspan=4, sticky="ew", padx=4, pady=3)
+                row += 1
+                continue
             if w.module == "ticker" and key == "languages":
                 choices = language_choices(pane, w, current[key])
                 choices.grid(row=row, column=0, columnspan=4, sticky="ew", padx=4, pady=3)
@@ -356,6 +376,28 @@ class Simulator:
                         widget.grid_remove()
             gallery.summary_text()
 
+        def show_lux():
+            if w.module != "display":
+                return
+            lux_mode = inputs["mode"].get() == "lux"
+            count = len(w.settings.get("lux_curve", []))
+            if lux_mode:
+                lux_panel.grid()
+                lux_panel.refresh()
+            else:
+                lux_panel.grid_remove()
+            for key in ("brightness", "minimum", "location", "lux_smoothing", "lux_file", "full_lux"):
+                visible = lux_panel.expanded if lux_mode else key in ("brightness", "minimum", "location")
+                for widget in field_widgets[key]:
+                    if visible and (key != "full_lux" or not count):
+                        widget.grid()
+                    else:
+                        widget.grid_remove()
+            for key in ("brightness", "minimum"):
+                title = f"Solar fallback · {key}" if lux_mode and count else fields[key].label
+                field_widgets[key][0].configure(text=title)
+
+        show_lux()
         show_playback()
         original_settings, original_content = w.settings, w.content
         errors = {}
@@ -415,6 +457,8 @@ class Simulator:
                     refresh_opacity()
                 if key == "style":
                     show_palette()
+                if key == "mode":
+                    show_lux()
                 if key == "playback":
                     show_playback()
                 if key == "font_preset":
@@ -598,6 +642,15 @@ class Simulator:
             port = 8765
         self.hardware_panel = HardwarePanel(self.root, host, port, self.hardware_preferences_path)
 
+    def toggle_preview(self):
+        self.drag = None
+        if self.preview_enabled.get():
+            self.canvas.grid()
+            self.local_browser.state(["!disabled"])
+        else:
+            self.canvas.grid_remove()
+            self.local_browser.state(["disabled"])
+
     def open_local_browser(self):
         try:
             if self.browser_preview is None:
@@ -678,6 +731,16 @@ class Simulator:
         self.forecast.close()
         self.root.destroy()
 
+    def receiver_lux(self):
+        state = self.display_controls.snapshot
+        if state is not None:
+            if state.get("lux") is not None:
+                return state["lux"]
+            brightness = state.get("brightness", {})
+            if brightness.get("source") == "file":
+                return brightness["lux"]
+        return None
+
     def render_preview(self, now):
         scene, layout = self.layout_sets.active, self.layout
         remote = self.display_controls.snapshot if not self.edit else None
@@ -694,11 +757,30 @@ class Simulator:
             stats = self.display_controls.snapshot
             frame = render(layout, datetime.now().astimezone(), now-self.started, self.path.parent,
                            self.weather.get, self.forecast.get, layer_states=self.layer_states,
-                           system_stats=stats.get("system") if stats else None)
+                           ambient_lux=self.receiver_lux(), system_stats=stats.get("system") if stats else None)
         feedback = self.display_controls.feedback
         if remote is not None and feedback and now < feedback[1]:
             draw_feedback(frame, feedback[0])
         return frame
+
+    def show_gallery(self, frame=None):
+        state = self.display_controls.snapshot
+        if state is not None and "gallery" in state:
+            slide = state["gallery"]
+            source = "Panel gallery"
+        else:
+            slide = frame.info.get("gallery") if frame is not None else None
+            source = "Gallery"
+        caption = ""
+        if slide:
+            category = "My Photos"
+            if slide.get("style"):
+                category = "Style · " + slide["style"]
+            elif slide.get("theme"):
+                category = "Theme · " + slide["theme"]
+            caption = f'{source} · {slide["title"]}\n{category}'
+        if self.gallery_caption["text"] != caption:
+            self.gallery_caption.configure(text=caption)
 
     def tick(self):
         if self.publisher:
@@ -711,9 +793,15 @@ class Simulator:
             self.receiver_browser.grid(row=1, column=1, sticky="ew", pady=(4, 0))
         elif receiver_visible and not receiver_available:
             self.receiver_browser.grid_remove()
+        if not self.preview_enabled.get():
+            # Keep Live sync and input polling independent of local rendering.
+            self.show_gallery()
+            self.root.after(100, self.tick)
+            return
         now = time.monotonic()
         elapsed = now - self.started
         frame = self.render_preview(now)
+        self.show_gallery(frame)
         self.frame = frame
         if self.browser_preview:
             self.browser_preview.frame = frame

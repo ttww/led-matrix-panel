@@ -117,6 +117,13 @@ The `brightness` object in `GET /inputs` reports the last frame's `source`
 `null`, and the `target` and `current` percentages before driver brightness.
 The top-level `lux` remains the latest live sensor reading.
 
+The `gallery` field identifies the frontmost enabled Gallery layer's current
+slide in the last rendered frame, for example
+`{"title": "Orthanc", "style": null, "theme": "Fantasy"}`. Each bundled work
+has either a style or a theme. Personal photos have a numbered title such
+as `Photo 2` and both categories are `null`. The entire field is `null`
+when no slide is available, during test patterns or while power is off.
+
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
 The `system` object contains receiver readings sampled about every two seconds.
 Each field is numeric or `null` when unavailable.

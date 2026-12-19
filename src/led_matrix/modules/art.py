@@ -74,6 +74,11 @@ def image_title(path):
 
 
 IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
+ARTWORK_INFO = {
+    path: {"title": image_title(path), "style": name if name in ART_STYLES else None,
+           "theme": name if name in THEMES else None}
+    for name, paths in {**ART_STYLES, **THEMES}.items() for path in paths
+}
 
 
 @lru_cache(maxsize=8)
@@ -116,12 +121,14 @@ def art(tile, window, settings, context):
             upcoming = slide_at(style, selection, slot + 1)
     else:
         image = IMAGES_BY_TITLE[selection]
+    original = image
     if mode == "auto":
         image = matching_variant(image, tile.size)
         if upcoming:
             upcoming = matching_variant(upcoming, tile.size)
         mode = "fit"
-    draw_photo(tile, image, mode, 100, context.resample)
+    if draw_photo(tile, image, mode, 100, context.resample) and getattr(context, "frame_info", None) is not None:
+        context.frame_info["gallery"] = ARTWORK_INFO[original].copy()
     if upcoming and tile is not None:
         prefetch(upcoming, tile.size, mode, context.resample)
 

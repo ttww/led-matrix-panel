@@ -10,7 +10,7 @@ from PIL import Image
 
 from led_matrix.layout import Layout, Window
 from led_matrix.layout_sets import LayoutSets
-from led_matrix.modules.art import COLLECTIONS, random_image
+from led_matrix.modules.art import COLLECTIONS, image_title, random_image
 from led_matrix.modules.gallery import (ALL, BY_COLLECTION, PHOTOS, RANDOM, SINGLE,
                                         STYLES, gallery_slide)
 from led_matrix.registry import MODULES
@@ -87,6 +87,30 @@ class GalleryTests(unittest.TestCase):
         self.assertIsNone(gallery_slide(s, 5))
 
     @patch("led_matrix.modules.gallery.prefetch")
+    def test_slide_metadata_follows_actual_selection_and_display_adjustments(self, prefetch):
+        layer = Window("g", "gallery", 0, 0, 128, 64, settings={"mode": "auto"})
+        display = Window("d", "display", 0, 0, 128, 128, settings={"brightness": 55, "contrast": 130})
+        layout = Layout([layer, display])
+
+        def metadata(seconds=0):
+            return render(layout, datetime.fromtimestamp(seconds), 0, Path(".")).info.get("gallery")
+
+        self.assertEqual(metadata(), dict(title="Rose Arch", style="Waterhouse", theme=None))
+        self.assertEqual(metadata(40), dict(title="Indigo Wave", style="Japan", theme=None))
+        layer.settings.update(playback=RANDOM, collections=["Dali"])
+        expected = image_title(random_image("Dali", 5))
+        self.assertEqual(metadata(50), dict(title=expected, style="Dali", theme=None))
+        layer.settings.update(playback=SINGLE, image="Orthanc", collections=[ALL])
+        self.assertEqual(metadata(), dict(title="Orthanc", theme="Fantasy", style=None))
+        display.settings.update(pattern="test")
+        self.assertIsNone(metadata())
+        display.visible = layer.visible = False
+        self.assertIsNone(metadata())
+        layer.visible = True
+        layer.settings.update(collections=[])
+        self.assertIsNone(metadata())
+
+    @patch("led_matrix.modules.gallery.prefetch")
     def test_photo_rendering_and_scaled_prefetch(self, prefetch):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -95,7 +119,9 @@ class GalleryTests(unittest.TestCase):
             s = {"collections": [PHOTOS], "photos": ["red.png", "blue.png"], "mode": "fill", "zoom": 120}
             layout = Layout([Window("g", "gallery", 0, 0, 128, 128, settings=s)])
             for t, rgb in [(0, (255, 0, 0)), (10, (0, 0, 255))]:
-                self.assertEqual(render(layout, datetime.fromtimestamp(t), 0, directory).getpixel((0, 0)), rgb)
+                frame = render(layout, datetime.fromtimestamp(t), 0, directory)
+                self.assertEqual(frame.getpixel((0, 0)), rgb)
+                self.assertEqual(frame.info["gallery"], dict(title=f"Photo {t // 10 + 1}", style=None, theme=None))
             prefetch.assert_called_with(directory / "red.png", (128, 128), "fill", Image.Resampling.LANCZOS, 120)
             s.update(playback=SINGLE, image="photo:1")
             self.assertEqual(render(layout, datetime.fromtimestamp(0), 0, directory).getpixel((0, 0)), (0, 0, 255))

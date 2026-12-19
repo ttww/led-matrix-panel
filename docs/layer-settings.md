@@ -69,7 +69,10 @@ level of the digit segments.
 
 For Segment and Flip, background padding sets the minimum inset on each side
 in layout pixels. Small widgets limit the inset to leave room for the digits.
-Set the padding to 0 for an edge-to-edge clock face.
+Segment uses the full inner width and height. Set `padding` and `size` to 0
+to fill the window up to its edges. A smaller positive `size` limits the
+digit height and centers the digits vertically. Flip retains its aspect
+ratio limit on height.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
@@ -242,6 +245,16 @@ The power row distinguishes current and past undervoltage or performance limits.
 | `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
 | `lux_file` | `"ambient-lux.txt"` | Receiver-local path. Omit from HTTP requests |
 | `full_lux` | `500` | Integer 1–100000 lx |
+| `lux_curve` | `[]` | Array of `[lux, percent]` pairs in strictly increasing lux order. Lux accepts decimal values from 0 to 1000000. Percent is an integer from 0 to 100. |
+| `lux_smoothing` | `5` | Integer 0–60 seconds to approach 95% of a change. Zero disables smoothing. |
+
+In `lux` mode, a nonempty curve maps sensor and file readings to absolute
+brightness. For example, `[[0, 3], [4.5, 15], [20, 46]]` gives 26% at 10 lx.
+The renderer interpolates linearly between adjacent points and holds the
+closest endpoint beyond the range. One point gives a constant level.
+With no points, the renderer uses the logarithmic mapping from `minimum` to
+`brightness` over 0 to `full_lux`. If both lux sources are unavailable,
+the solar estimate uses `minimum` and `brightness` regardless of the curve.
 
 ## ticker
 

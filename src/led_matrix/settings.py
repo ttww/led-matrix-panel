@@ -3,6 +3,7 @@
 from PIL import ImageColor
 
 from .layer_types import rgba_color
+from .modules.display import validate_lux_curve
 from .modules.gallery import validate_gallery
 from .modules.sayings import LANGUAGES
 from .registry import RENDER_MODULES
@@ -40,6 +41,8 @@ def settings_for(module, overrides):
         if key == "location":
             coordinates(value)
         values[key] = value.copy() if isinstance(value, list) else value
+    if module == "display":
+        validate_lux_curve(values["lux_curve"])
     if module == "gallery":
         validate_gallery(values)
     if module == "ticker":

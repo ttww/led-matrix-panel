@@ -56,13 +56,14 @@ class WebEditorTests(unittest.TestCase):
     def test_pages_and_modules(self):
         self.assertIn(b"frame.png", self.request("GET", "/")[1])
         self.assertIn(b"editor.js", self.request("GET", "/editor")[1])
-        for page in ["/editor.js", "/gallery.js", "/editor.css"]:
+        for page in ["/editor.js", "/gallery.js", "/lux.js", "/editor.css"]:
             self.assertTrue(self.request("GET", page)[1])
         self.request("GET", "/editor/../layout.json", status=404)
         schema = self.request("GET", "/modules")[1]
         self.assertEqual(schema["modules"].keys(), MODULES.keys())
         self.assertEqual(schema["hardware"], [])
         self.assertNotIn("lux_file", schema["modules"]["display"]["fields"])
+        self.assertEqual(schema["modules"]["display"]["fields"]["lux_curve"]["default"], [])
         self.assertIn("dim", schema["modules"]["clock"]["styles"]["Segment"])
         self.assertIn("Amber", schema["modules"]["analog"]["palettes"])
         self.server.hardware = Mock()
@@ -70,6 +71,16 @@ class WebEditorTests(unittest.TestCase):
         self.server.hardware.request.return_value = (200, {"overrides": {"brightness": 67}})
         self.request("PUT", "/hardware", {"brightness": 67})
         self.server.hardware.request.assert_called_once_with("apply", {"brightness": 67})
+
+    def test_curve_round_trip_and_rejection_of_duplicate_lux(self):
+        display = self.request("GET", "/modules")[1]["modules"]["display"]["window"]
+        display.update(visible=True, settings={"mode": "lux", "lux_curve": [[0, 2], [4.3, 34]]})
+        layout = {"windows": [display]}
+        self.request("PUT", "/layout", layout, {"X-Save-Layout": "1"}, 204)
+        self.assertEqual(self.receiver().snapshot()["windows"], [display])
+        display["settings"]["lux_curve"].append([4.3, 90])
+        self.request("PUT", "/layout", layout, status=400)
+        self.assertEqual(self.server.layout.windows[0].settings["lux_curve"], [[0, 2], [4.3, 34]])
 
     def test_explicit_save_persists_all_sets_and_checks_revision(self):
         self.assertIn(b'id="save"', self.request("GET", "/editor")[1])
@@ -91,6 +102,16 @@ class WebEditorTests(unittest.TestCase):
         with patch.object(LayoutSets, "save", side_effect=OSError("Disk full")):
             self.request("PUT", "/layout", {"windows": [], "active_set": "New", "sets": {}}, headers, 500)
         self.assertEqual(self.request("GET", "/layout"), (tag, snapshot))
+
+    def test_gallery_caption_is_available_without_frame_requests(self):
+        start = self.root / "gallery.json"
+        Layout([Window("Gallery", "gallery", 0, 0, 128, 128,
+                       settings={"playback": "Single Image", "image": "Orthanc"})]).save(start)
+        self.server = self.receiver(initial_path=start)
+        self.assertEqual(self.request("GET", "/inputs")[1]["gallery"],
+                         {"title": "Orthanc", "style": None, "theme": "Fantasy"})
+        self.request("POST", "/inputs/power", status=204)
+        self.assertIsNone(self.request("GET", "/inputs")[1]["gallery"])
 
     def test_preview_revalidation(self):
         self.request("GET", "/preview.js")

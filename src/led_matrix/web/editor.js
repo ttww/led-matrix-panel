@@ -4,7 +4,8 @@ const $ = id => document.getElementById(id);
 const clone = value => JSON.parse(JSON.stringify(value));
 let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
-let uploads = 0, savePending = false, saved = false;
+let ambientLux = null, luxEditor;
+let uploads = 0, savePending = false, flushPending = false, saved = false;
 const windows = () => sets.get(active).windows;
 const stackedLayers = () => windows().filter(w => w.module !== "display");
 const definition = w => schema.modules[w.module];
@@ -57,12 +58,13 @@ function change() {
   saved = false;
   if (conflict) return;
   status(savePending ? "Saving…" : "Sending…");
-  if (!timer && !writing) timer = setTimeout(send, drag ? 50 : 100);
+  if (!timer && !writing) timer = setTimeout(send, drag || luxEditor?.dragging ? 50 : 100);
 }
 
 function flushChanges() {
   clearTimeout(timer);
-  send();
+  if (writing) flushPending = dirty;
+  else send();
 }
 
 // Serialize writes and keep only the latest draft while a request is in flight.
@@ -102,7 +104,10 @@ async function send() {
     }
   } finally {
     writing = false;
-    if (dirty) change();
+    if (flushPending) {
+      flushPending = false;
+      send();
+    } else if (dirty) change();
   }
 }
 
@@ -407,6 +412,8 @@ function properties() {
   }
   const fields = $("fields");
   fields.replaceChildren();
+  luxEditor = null;
+  const luxMode = w.module === "display" && w.settings.mode === "lux";
   const style = w.settings.style ?? m.fields.style?.default;
   const conditional = Object.values(m.styles).flat();
   let preset = w.settings.font_preset ?? m.fields.font_preset?.default;
@@ -416,6 +423,13 @@ function properties() {
     entries.splice(1, 0, ["content", {label: "Message"}]);
   }
   for (const [key, field] of entries) {
+    if (w.module === "display") {
+      if (key === "lux_curve") {
+        if (luxMode) luxEditor = luxCurve(fields, w, m.fields);
+        continue;
+      }
+      if (!luxMode && ["lux_smoothing", "full_lux"].includes(key)) continue;
+    }
     if (w.module === "gallery") {
       const playback = w.settings.playback ?? m.fields.playback.default;
       if (key === "collections") galleryFields(fields, w, m);
@@ -430,12 +444,17 @@ function properties() {
     const update = next => {
       owner[key] = next;
       change();
-      if (key === "style" || key === "font_preset" || key === "playback") properties();
+      if (key === "style" || key === "font_preset" || key === "playback" ||
+          (w.module === "display" && key === "mode")) properties();
+      else if (luxMode) luxEditor.refresh();
     };
     const group = element("div", {className: "field"});
     const title = element("label", {textContent: field.label});
     group.append(title);
-    fields.append(group);
+    if (luxMode && ["minimum", "brightness", "full_lux", "location", "lux_smoothing"].includes(key)) {
+      group.dataset.setting = key;
+      luxEditor.options.append(group);
+    } else fields.append(group);
     if (w.module === "ticker" && key === "languages") {
       languageChoices(group, m.languages, value, update);
     } else if (field.is_color) {
@@ -543,8 +562,17 @@ function systemReadings(stats = {}) {
 }
 
 function readings(state) {
+  const slide = state.gallery;
+  $("galleryCaption").hidden = !slide;
+  if (slide) {
+    $("galleryTitle").textContent = slide.title;
+    $("galleryKind").textContent = slide.style ? "Style" : slide.theme ? "Theme" : "Collection";
+    $("galleryCategory").textContent = slide.style ?? slide.theme ?? "My Photos";
+  }
   const b = state.brightness;
-  $("lux").textContent = (state.lux ?? b.lux) == null ? "—" : (state.lux ?? b.lux) + " lx";
+  ambientLux = state.lux ?? (b.source === "file" ? b.lux : null);
+  $("lux").textContent = ambientLux == null ? "—" : ambientLux + " lx";
+  luxEditor?.read(ambientLux);
   $("brightness").textContent = b.current + "%";
   $("target").textContent = b.target + "%";
   $("source").textContent = b.source;
@@ -559,7 +587,7 @@ async function poll() {
   try {
     const state = await (await request("/inputs")).json();
     readings(state);
-    if (!writing && !dirty && !error && !drag && !uploads && before === etag && !conflict) {
+    if (!writing && !dirty && !error && !drag && !luxEditor?.dragging && !uploads && before === etag && !conflict) {
       if (state.etag !== etag) pause();
       else {
         if (state.scene !== active) {
@@ -570,6 +598,9 @@ async function poll() {
       }
     }
   } catch (e) {
+    $("galleryCaption").hidden = true;
+    ambientLux = null;
+    luxEditor?.read(null);
     if (!conflict) status("Receiver offline", true);
   }
   setTimeout(poll, document.hidden ? 4000 : 800);
@@ -600,11 +631,24 @@ async function start() {
   readings(state);
   $("save").disabled = false;
   document.querySelector("main").hidden = false;
-  const frame = $("frame");
-  watchPreview(frame, "/frame.png?live", live => {
-    $("live").classList.toggle("on", live);
-    if (live) $("resolution").textContent = frame.naturalWidth + " × " + frame.naturalHeight;
-  });
+  const frame = $("frame"), toggle = $("previewEnabled");
+  let stopPreview;
+  function updatePreview() {
+    stopPreview?.();
+    stage.hidden = $("live").hidden = $("resolution").hidden = !toggle.checked;
+    $("live").classList.remove("on");
+    if (!toggle.checked) return;
+    stopPreview = watchPreview(frame, "/frame.png?live", live => {
+      $("live").classList.toggle("on", live);
+      if (live) $("resolution").textContent = frame.naturalWidth + " × " + frame.naturalHeight;
+    });
+  }
+  try { toggle.checked = localStorage.getItem("previewEnabled") !== "false"; } catch {}
+  toggle.onchange = () => {
+    try { localStorage.setItem("previewEnabled", toggle.checked); } catch {}
+    updatePreview();
+  };
+  updatePreview();
   poll();
 }
 start().catch(e => { status("Cannot open editor", true); notice(e.message); });

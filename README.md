@@ -169,6 +169,11 @@ uploads the files to the receiver. The desktop editor references local images
 and transfers them during live sync. **Manage** lets you remove photos from
 this layer without deleting the original files or other layouts' copies.
 
+Both editors show the current Gallery title and its **Style** or **Theme**
+as the image changes. With a receiver connected, the caption keeps updating
+even when **Live preview** is off. Personal photos use their number in
+**My Photos**.
+
 - Check **All Artwork** for the full catalog, or expand **Art Styles** and
   **Themes** to mix individual collections. **Only** selects one collection
   and clears the others. **My Photos** has its own check box.
@@ -262,6 +267,9 @@ command and open
 
 - Choose a set or copy one to experiment. Select a layer to edit its properties.
   The checkboxes control visibility. The list shows the front layer first.
+- Switch off **Live preview** to stop requesting frames from this editor.
+  The browser remembers the switch. Sensor readings, editing, the LED panel
+  and separately opened full-screen views continue working.
 - Drag a layer or its upper-left handle to move it. Drag the lower-right
   handle to resize, or enter exact pixel coordinates. **Revert** restores the
   selected layer to its state when selected.
@@ -284,6 +292,9 @@ the receiver layout with the desktop copy.
 Run `./start.sh desktop` from the project directory. Choose **Edit layout** to open the layout editor
 and **Close editor** to return to the preview.
 **Local browser…** opens the current editor frame on a local browser port.
+Switch off **Live preview** to pause local rendering and hide the canvas.
+An open local browser keeps its last frame. Live sync and receiver controls
+stay active.
 **Receiver browser…** appears below **Local browser…** when the receiver is
 connected and opens its preview.
 See the [three operating modes](docs/operation.md) for diagrams and setup.
@@ -418,9 +429,11 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   rows that support alpha have an inline opacity slider. Set **Dial face** to
   color the inside of any analog style, independently of the layer background.
 - **Clock-Digital** offers **Text**, **Segment** and **Flip** styles. When **Font size**
-  is set to 0, the display uses the full width of its window. Segment and Flip
-  use the available width and limit their height to the window or the selected
-  size. Flip defaults to Barlow Condensed when no font is set. Numeric formats such as `%H:%M` and
+  is set to 0, the display uses the full width of its window. Segment also
+  fills the available height. Set **Background padding** to 0 to place the
+  digits flush with the bottom edge. A smaller **Font size** limits the
+  height of Segment and Flip digits. Flip defaults to Barlow Condensed
+  when no font is set. Numeric formats such as `%H:%M` and
   `%H:%M:%S` support both styles. Other formats use Text.
 - **Blink separators** controls the digital clock colons. By default they
   blink once per second. In Segment style, the dots show the inactive segment
@@ -453,16 +466,31 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   Manual sets a fixed percentage. Solar estimates daylight from the UTC instant
   and coordinates, rising from minimum at −6° solar elevation to maximum at 20°.
   **Lux** uses the live ESP32 reading, then the configured lux file (checked
-  once per second), then solar if neither is available. Zero lux selects the
-  automatic minimum and the full-lux threshold selects the maximum.
-  **Lux smoothing** sets the time to cover about 95% of a brightness change
+  once per second), then solar if neither is available. The default logarithmic
+  curve runs from the automatic minimum at zero lux to the maximum at the
+  full-lux threshold.
+  To calibrate a layout set, enable **Display**, choose **lux** under
+  **Brightness source** and move the **Brightness at … lx** slider.
+  Each drag sets one point at the light level shown when you started.
+  Adjusting the same reading again updates that point. **Undo** reverses
+  the last curve edit. Repeat in different light to enable automatic dimming.
+  One point sets a constant brightness.
+  With two or more points, the panel interpolates linearly in lux and holds
+  the nearest endpoint outside the calibrated range. For example, 10 lx at
+  20% and 50 lx at 60% give 40% at 30 lx. The points set absolute percentages.
+  Open **Lux curve** and select a point to highlight its row. Drag left or
+  right to change lux and up or down to change brightness. Points stop
+  before their neighbors. In the browser, you can also edit both values in
+  the highlighted row or click **Remove** there to delete that point.
+  Use **Set point** to add an exact pair. Removing all points restores the
+  default curve. Save the layout to keep your calibration.
+  Under **Sensor settings**, minimum and maximum still apply to the solar
+  fallback. **Lux smoothing** sets the time to cover about 95% of a brightness change
   in either direction (default 5 seconds, 0 for immediate changes). It also
-  smooths transitions to and from fallback sources. The first frame uses the
-  current target immediately. Below the preview, **Target** shows the mapped
+  smooths transitions to and from fallback sources. The first frame and edits
+  to curve points take effect immediately. **Target** shows the mapped
   brightness and **Now** shows the smoothed percentage applied to RGB values
-  before the separate driver brightness setting. The mapping is logarithmic.
-  With a 7% minimum, 88% maximum and 500 lx threshold, 10 lx maps to 38.2%,
-  100 lx to 67.1% and 500 lx or more to 88%.
+  before the separate driver brightness setting.
 - **Pi Status** shows the receiver's CPU temperature, VC4 core voltage, CPU
   and RAM usage, free space on the root filesystem, and power/throttle
   status. Select the **Pi Status** layout set for the LED dashboard, or

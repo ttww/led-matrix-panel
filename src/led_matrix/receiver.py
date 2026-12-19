@@ -363,11 +363,13 @@ class Receiver(ThreadingHTTPServer):
 
     def input_status(self):
         with self.layout_lock:
-            brightness = self.frame.info.get("brightness", {
+            info = self.frame.info
+            brightness = info.get("brightness", {
                 "source": "unscaled", "lux": None, "target": 100, "current": 100})
             if not self.power:
                 brightness = {"source": "off", "lux": None, "target": 0, "current": 0}
             return {"brightness": brightness, "session": self.session, "etag": self.etag,
+                    "gallery": info.get("gallery") if self.power else None,
                     "scene": self.scene, "power": self.power,
                     "motion": None, "lux": self.lux, "system": self.system_monitor.snapshot,
                     "events": list(self.events)}

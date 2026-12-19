@@ -53,6 +53,11 @@ section, dialog { border-radius: 12px; background: var(--panel); border: 1px sol
 .bar { padding: 12px 16px; min-height: 58px; border-bottom: 1px solid var(--line) }
 .bar button, .color button { min-height: 30px; padding: 4px 9px; font-size: 12px }
 .preview { position: sticky; top: 12px }
+.preview-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; color: inherit; font: inherit }
+#previewEnabled { appearance: none; width: 32px; height: 18px; border-radius: 12px; padding: 2px; background: var(--line) }
+#previewEnabled::before { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--muted) }
+#previewEnabled:checked { background: var(--accent) }
+#previewEnabled:checked::before { transform: translateX(14px); background: var(--bg) }
 #live { width: 8px; height: 8px; border-radius: 50%; background: #e7a469 }
 #live.on { background: var(--accent); box-shadow: 0 0 9px #6ae4bf66 }
 #stage { width: min(calc(100% - 32px), max(320px, 100vh - 374px)); position: relative; margin: 16px auto;
@@ -65,6 +70,12 @@ section, dialog { border-radius: 12px; background: var(--panel); border: 1px sol
 #move { left: -6px; top: -6px; cursor: move }
 #resize { right: -6px; bottom: -6px; cursor: nwse-resize }
 .transport, .order { padding: 0 14px 14px }
+#galleryCaption { display: flex; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap;
+  padding: 0 16px 14px; font-size: 12px; color: var(--muted) }
+#galleryCaption b { font-size: 13px; font-weight: 550; color: #eef4f6; margin-left: 4px }
+#galleryCaption #galleryCategory { color: var(--accent) }
+#stage[hidden] + #galleryCaption { padding-block: 14px 0 }
+#stage[hidden] ~ .transport { padding-top: 14px }
 .transport button, .order button { flex: 1 }
 #power { display: flex; align-items: center; gap: 7px; justify-content: center }
 .readings { display: grid; grid-template-columns: repeat(4,1fr); padding: 14px 8px; text-align: center;
@@ -143,3 +154,38 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 .thumbnails button[aria-pressed=true] { border-color: var(--accent); background: var(--active); color: var(--accent) }
 .thumbnails img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 4px }
 .thumbnails span { display: block; padding: 4px 1px; overflow: hidden; text-overflow: ellipsis }
+
+.lux-curve { min-width: 0; font-size: 13px; padding: 12px; background: var(--bg); border-radius: 9px }
+.lux-header { display: flex; align-items: baseline; justify-content: space-between; gap: 5px }
+.lux-header label { font-size: 14px; color: inherit; font-weight: 550; font-variant-numeric: tabular-nums }
+.lux-header output { font-size: 20px; font-weight: 650; color: var(--accent) }
+#luxBrightness { display: block; min-height: 36px }
+#luxBrightness:disabled { cursor: default }
+.lux-curve small, .lux-options small { display: block }
+.lux-curve > button { float: right; min-height: 28px; margin-top: 9px; font-size: 12px; padding: 3px 9px }
+.lux-curve summary, .lux-options summary { cursor: pointer; color: var(--muted) }
+.lux-curve summary { margin-top: 9px; line-height: 28px; color: var(--accent) }
+.lux-options { font-size: 13px; border-bottom: 1px solid var(--line); padding-bottom: 12px }
+.lux-options > :not(summary) { margin-top: 10px }
+.lux-options.custom [data-setting=full_lux] { display: none }
+.lux-curve svg { display: block; width: 100%; background: var(--bg); border-radius: 8px; user-select: none }
+.lux-curve svg.dragging { cursor: grabbing }
+.lux-curve .lux-ring { fill: none; stroke: white; stroke-width: 1.5; pointer-events: none }
+.lux-caption { font-variant-numeric: tabular-nums; margin: 2px 0 6px }
+.lux-curve:has([aria-current]) .lux-caption { color: var(--accent); font-weight: 600 }
+.lux-curve text { fill: var(--muted); font-size: 11px }
+.lux-curve line { stroke: var(--line) }
+.lux-curve polyline { stroke: var(--accent); stroke-width: 2; fill: none }
+.lux-curve .live { stroke: #ffbd55; stroke-dasharray: 4 3; fill: #ffbd55 }
+.lux-curve circle[data-index] { fill: var(--accent); stroke: transparent; stroke-width: 12;
+  cursor: grab; touch-action: none }
+.lux-points { position: relative; max-height: 220px; overflow: auto }
+.lux-point { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 68px;
+  align-items: center; gap: 6px; padding: 5px; font-variant-numeric: tabular-nums; border-radius: 8px }
+.lux-point[aria-current] { background: var(--active); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent) }
+.lux-point[aria-current] button { color: white; border-color: var(--accent) }
+.lux-point button { font-size: 12px; padding: 4px }
+.lux-point > div { display: flex; gap: 4px; align-items: center }
+.lux-point input { padding: 4px 5px; background: var(--panel) }
+.lux-points input { appearance: textfield }
+.lux-points input::-webkit-inner-spin-button { appearance: none }

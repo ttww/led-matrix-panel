@@ -52,6 +52,7 @@ class RenderContext:
     scale: int = 1
     system_stats: Optional[Mapping[str, object]] = None
     panel_samples: int = 1
+    frame_info: Optional[Dict[str, object]] = None
 
 
 # Returning False skips the entire layer, including its background, for this frame.

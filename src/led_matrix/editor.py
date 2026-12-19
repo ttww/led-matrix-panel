@@ -21,6 +21,7 @@ WEB = Path(__file__).with_name("web")
 PAGES = {
     "/editor": ("index.html", "text/html"),
     "/editor.css": ("editor.css", "text/css"),
+    "/lux.js": ("lux.js", "text/javascript"),
     "/gallery.js": ("gallery.js", "text/javascript"),
     "/editor.js": ("editor.js", "text/javascript"),
 }
