@@ -1,18 +1,43 @@
 # LED Matrix Panel
 
-Python application for composing and displaying layered content on a 128 × 128
-RGB LED matrix. Includes web and desktop layout editors, a simulator, PNG export,
-and Raspberry Pi output using
-[rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix).
+Build a clock that looks back at you, a weather dashboard or a rotating
+[art gallery](#art-gallery). Arrange layers in a browser or the Python desktop
+editor and preview them without hardware. Send the layout to a Raspberry Pi
+with [Live Sync](#live-sync) or the [HTTP API](docs/http-api.md). The Pi keeps
+rendering the scene after you close the editor.
 
-The default hardware configuration is four 64 × 64 RGB modules arranged in a
-2 × 2 grid. The simulator and hardware output use the same rendering code.
-Local preview and PNG export do not require a Raspberry Pi.
+## Live preview: editor and hardware
+
+<p align="center">
+  <a href="previews/readme/example-editor.jpg"><img src="previews/readme/example-editor.jpg" width="49%" alt="Desktop editor with the clock preview, layer list and display controls"></a>
+  <a href="previews/readme/eyes-clock.gif"><img src="previews/readme/eyes-clock.gif" width="24%" alt="Simulated clock with eyes that blink and look around, the date and a rain forecast"></a>
+  <a href="previews/readme/example-panel.jpg"><img src="previews/readme/example-panel.jpg" width="23%" alt="The clock running on four 64 × 64 HUB75 panels arranged in a square"></a>
+</p>
+
+The [clock layout](examples/eyes-clock.json) combines animated eyes, the time,
+the date and two weather widgets on a 128 × 128 canvas. The simulator and
+the Pi use the same renderer.
+
+**Thanks to Henner Zeller, Marc Merlin and the
+[rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) contributors.**
+Their library drives the four 64 × 64 HUB75 panels shown here. Its Python
+bindings let our [frame driver](src/rgb_frame_driver/README.md) swap frames
+between refresh cycles while the library keeps scanning the LEDs.
 
 ## Quick start
 
-From the checkout, run `./start.sh` and open [the web editor](http://127.0.0.1:8765/editor).
-Stop it with Ctrl+C. The first run creates or reuses `.venv` and installs
+With Python 3.9 or newer, try the animated clock on your computer.
+
+```sh
+./start.sh web --layout examples/eyes-clock.json \
+  --receiver-dir .receiver/eyes-clock
+```
+
+Open [the web editor](http://127.0.0.1:8765/editor) to move the eyes, change
+the clock style or set the weather location. The example saves edits separately
+from your usual layouts. Stop the server with Ctrl+C.
+
+The first run creates or reuses `.venv` and installs
 the project in editable mode. Later starts skip pip unless `pyproject.toml`
 changes or required imports fail. Set `PYTHON` to choose the interpreter for
 a new environment.
@@ -59,18 +84,6 @@ for the combined software.
   endpoints, with request examples and response codes.
 - [Layer settings](docs/layer-settings.md) lists each module's accepted settings,
   value ranges, and defaults.
-
-## Live preview: editor and hardware
-
-A layout combining animated eyes, a Segment clock, date, current weather and
-a daily forecast. The editor view shows the active layers and display settings;
-the photograph shows the layout running on the physical panel.
-
-![Example layout in the editor with eyes, clock, date, weather and forecast](previews/readme/example-editor.jpg)
-
-<p align="center">
-  <img src="previews/readme/example-panel.jpg" alt="Physical RGB LED panel displaying eyes, a Segment clock, date, weather and forecast" width="560">
-</p>
 
 ## Installation
 

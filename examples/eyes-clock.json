@@ -1,0 +1,24 @@
+{
+  "windows": [
+    {
+      "id": "eyes", "module": "eyes", "x": 24, "y": 0, "width": 80, "height": 30,
+      "settings": {"style": "Echt", "eye_height": 68, "color": "#59c8b7"}
+    },
+    {
+      "id": "time", "module": "clock", "x": 0, "y": 30, "width": 128, "height": 46,
+      "settings": {"style": "Segment"}
+    },
+    {
+      "id": "calendar", "module": "date", "x": 0, "y": 76, "width": 128, "height": 15,
+      "settings": {"font_preset": "Press Start 2P", "size": 8, "language": "en", "format": "%a, %d %b"}
+    },
+    {
+      "id": "weather", "module": "weather", "x": 38, "y": 91, "width": 52, "height": 18,
+      "settings": {"font_preset": "Press Start 2P", "size": 8}
+    },
+    {
+      "id": "forecast", "module": "forecast", "x": 2, "y": 108, "width": 124, "height": 18,
+      "settings": {"font_preset": "Press Start 2P", "day": "today"}
+    }
+  ]
+}

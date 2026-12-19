@@ -47,6 +47,25 @@ def figure(entries, filename, columns=3):
     image.save(OUT / filename, optimize=True)
 
 
+def eyes_clock_preview():
+    layout = Layout.load(ROOT / "examples/eyes-clock.json", MODULES)
+    start = NOW.replace(hour=11, minute=3)
+    forecast = [(start.date(), 4, 8, 61)]
+    frames = []
+    palette = None
+    for step in range(120):
+        elapsed = step / 20
+        image = render(layout, start + timedelta(seconds=elapsed), elapsed, ROOT / "examples",
+                       weather_at=lambda _: (7, 61), forecast_at=lambda _: forecast)
+        # A shared palette keeps static pixels unchanged when the eyes blink.
+        if palette is None:
+            palette = image.quantize()
+        pixels = image.quantize(palette=palette, dither=Image.Dither.NONE)
+        frames.append(pixels.resize((384, 384), Image.Resampling.NEAREST))
+    frames[0].save(OUT / "eyes-clock.gif", save_all=True, append_images=frames[1:],
+                   duration=50, loop=0)
+
+
 def seasonal_preview():
     layouts = [full("seasonal", style=style) for style in SCENES if style != RUNNER_STYLE]
     frames = []
@@ -103,6 +122,7 @@ def mandelbrot_preview():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    eyes_clock_preview()
     dashboard = Layout([
         Window("photo", "photo", 0, 0, 128, 128),
         Window("clock", "clock", 7, 7, 114, 29, settings={"style": "Flip"}),
