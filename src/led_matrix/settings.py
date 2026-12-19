@@ -4,6 +4,7 @@ from PIL import ImageColor
 
 from .layer_types import rgba_color
 from .modules.gallery import validate_gallery
+from .modules.sayings import LANGUAGES
 from .registry import RENDER_MODULES
 from .weather import coordinates
 
@@ -11,6 +12,10 @@ from .weather import coordinates
 def settings_for(module, overrides):
     definition = RENDER_MODULES[module]
     fields = definition.fields
+    if module == "ticker" and isinstance(overrides, dict) and "language" in overrides:
+        overrides = overrides.copy()
+        legacy = overrides.pop("language")
+        overrides.setdefault("languages", [legacy])
     if module == "weather" and isinstance(overrides, dict) and "divider_color" in overrides:
         # Older dashboards may still have a saved bottom-divider color.
         overrides = {key: value for key, value in overrides.items() if key != "divider_color"}
@@ -37,4 +42,9 @@ def settings_for(module, overrides):
         values[key] = value.copy() if isinstance(value, list) else value
     if module == "gallery":
         validate_gallery(values)
+    if module == "ticker":
+        languages = values["languages"]
+        if (not languages or not all(isinstance(code, str) and code in LANGUAGES for code in languages)
+                or len(set(languages)) != len(languages)):
+            raise ValueError("Choose at least one language and select each language only once")
     return values

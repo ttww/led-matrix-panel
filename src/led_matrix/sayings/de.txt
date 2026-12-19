@@ -1,0 +1,286 @@
+Deutsch
+# ID | Credit | Text
+# For a standalone saying, append a line with just Credit | Text.
+
+1 | Johann Wolfgang von Goethe | Es irrt der Mensch, solang er strebt.
+2 | AI | Wer das letzte Wort hat, verpasst manchmal die Pointe.
+3 | AI | Wer immer recht hat, lernt verdächtig wenig.
+4 | Marie von Ebner-Eschenbach | Wer nichts weiß, muss alles glauben.
+5 | AI | Eine gute Frage lässt die Tür einen Spalt offen.
+6 | AI | Der erste Entwurf darf sich irren. Dafür ist er da.
+7 | Arthur Conan Doyle | Sie sehen, aber Sie beobachten nicht.
+8 | AI | Ein guter Rat fängt oft mit einer Rückfrage an.
+9 | AI | Manche Abkürzung lohnt sich schon wegen der Aussicht.
+10 | William Shakespeare | In der Kürze liegt der Witz.
+11 | AI | Aus der Nähe hat auch der rote Faden lose Enden.
+12 | AI | Ein Komma kann zwei Menschen Zeit zum Atmen geben.
+13 | William Shakespeare | Leih jedem dein Ohr, doch nur wenigen deine Stimme.
+14 | AI | Die beste Antwort auf ein Gähnen ist manchmal ein Punkt.
+15 | AI | Wer einmal im Chor gesungen hat, hört die Pausen anders.
+16 | Benjamin Franklin | Verlorene Zeit findet man nie wieder.
+17 | AI | Lass im Gespräch Platz für eine Überraschung.
+18 | AI | Die schönste Uhr im Haus ist der Duft aus der Küche.
+19 | Jane Austen | Die eine Hälfte der Welt versteht die Freuden der anderen nicht.
+20 | AI | Wer leiser spricht, hört eher, wenn jemand widerspricht.
+21 | Oscar Wilde | Die Wahrheit ist selten rein und niemals einfach.
+22 | AI | Manche Freundschaft beginnt mit einem vergessenen Bleistift.
+23 | AI | Auch eine genaue Uhr weiß nicht, wann es Zeit ist zu gehen.
+24 | Friedrich Nietzsche | Ohne Musik wäre das Leben ein Irrtum.
+25 | AI | Zwei Augenzeugen liefern manchmal drei Geschichten.
+26 | AI | Ein ehrliches Vielleicht ist ein guter Anfang.
+27 | Alexander Pope | Irren ist menschlich, Verzeihen göttlich.
+28 | AI | Ein schlechter Tag darf schon vor Mitternacht zu Ende sein.
+29 | AI | Der Spiegel kennt nur die Hälfte deiner Frisur.
+30 | Henry David Thoreau | Unser Leben zerfasert in lauter Kleinigkeiten.
+31 | AI | Wenn alle den Takt angeben, wer spielt dann die Melodie?
+32 | AI | Der Kalender hat kein Kästchen für einen guten Zufall.
+33 | William Shakespeare | Die ganze Welt ist eine Bühne.
+34 | AI | Ein freier Abend muss sich nicht lohnen.
+35 | AI | Ein Kind erkennt eine Pfütze an ihren Möglichkeiten.
+36 | Wilhelm Busch | Also lautet ein Beschluss, dass der Mensch was lernen muss.
+37 | AI | Der Abwasch läuft nicht weg. Der Sonnenuntergang schon.
+38 | AI | Wie groß ein Zimmer ist, merkt man beim Tanzen.
+39 | Lewis Carroll | Am besten erklärt man etwas, indem man es tut.
+40 | AI | Wer den ganzen Tag Zeit spart, sollte abends etwas davon ausgeben.
+41 | Immanuel Kant | Habe Mut, dich deines eigenen Verstandes zu bedienen!
+42 | AI | Die schwerste Kiste beim Umzug heißt vielleicht.
+43 | AI | Wenn die eigene Meinung kneift, probier eine andere an.
+44 | Heinrich Heine | Den Himmel überlassen wir den Engeln und den Spatzen.
+45 | AI | Das schönste Ende eines Streits ist eine neue Frage.
+46 | AI | Auch dein Lieblingsgedanke verträgt einen Gegenbesuch.
+47 | William Shakespeare | Mit Bedacht und langsam. Wer schnell läuft, stolpert.
+48 | AI | Das Meer hält sich an keine Grundstücksgrenze.
+49 | AI | Wer seine Meinung ändert, hat unterwegs etwas gesehen.
+50 | Friedrich Schiller | Früh übt sich, was ein Meister werden will.
+51 | AI | Wer gut zuhört, erfährt auch, wie die Katze heißt.
+52 | AI | Die erste schiefe Tasse hält auch Kaffee.
+53 | William Blake | Der Weg des Übermaßes führt zum Palast der Weisheit.
+54 | AI | Ein voller Papierkorb kann ein guter Arbeitstag sein.
+55 | AI | Manchmal braucht ein Problem einen Spaziergang um den Block.
+56 | Alexandre Dumas | Warten und hoffen!
+57 | AI | Wer ständig am Leim zupft, lernt wenig über Geduld.
+58 | AI | Wer einen Garten anlegt, verabredet sich mit dem nächsten Frühling.
+59 | Charlotte Brontë | Ich bin kein Vogel und kein Netz fängt mich.
+60 | AI | Wer übt, hört plötzlich Fehler, die er früher nicht hören konnte.
+61 | Ralph Waldo Emerson | Nichts Großes wurde je ohne Begeisterung erreicht.
+62 | AI | Ein Fehler mit Datum ist schon fast ein Versuchsprotokoll.
+63 | AI | Begeisterung erkennt man an den vielen offenen Tabs.
+64 | William Shakespeare | Es ist nicht alles Gold, was glänzt.
+65 | AI | Jedes Hobby beginnt mit einem harmlosen Blick ins Schaufenster.
+66 | AI | Ein guter Plan hat Platz für jemanden mit einer besseren Idee.
+67 | Francis Bacon | Ein kluger Mensch schafft mehr Gelegenheiten, als er findet.
+68 | AI | Der erste Schnee macht für eine Stunde alle Wege gleich wichtig.
+69 | AI | Manchmal fehlt zum Glück nur eine zweite Gabel.
+70 | William Shakespeare | Was vergangen ist, ist Vorspiel.
+71 | AI | Wer sich im Ton vergreift, kann noch einmal anstimmen.
+72 | AI | Der schönste Satz im alten Tagebuch ist oft der peinlichste.
+73 | Marie von Ebner-Eschenbach | Ein anregendes Buch ist eine Speise, die hungrig macht.
+74 | AI | Erinnerungen halten sich selten an den Sitzplan.
+75 | AI | Eine leere Bank im Schatten ist ein unterschätzter Luxus.
+76 | H. G. Wells | Zeit ist nur eine Art von Raum.
+77 | AI | Auch ein Umweg gehört später zur Wegbeschreibung.
+78 | AI | Wie lange eine Minute dauert, weiß man am besten beim Planken.
+79 | William Shakespeare | Aus nichts wird nichts.
+80 | AI | Auf dem Foto fehlt der Duft. Den erzählen wir uns dazu.
+81 | Jane Austen | Eitelkeit und Stolz sind zweierlei.
+82 | AI | An der Geduld mit Anfängern erkennt man die guten Lehrer.
+83 | AI | Wer Applaus sucht, sollte erst die Hände aus den Taschen nehmen.
+84 | Charles Dickens | Ich trage die Kette, die ich im Leben geschmiedet habe.
+85 | AI | Ein Lob wird genauer, wenn man sagt, wofür.
+86 | AI | Man kann sich auch ganz leise über sich selbst freuen.
+87 | Benjamin Franklin | Ein kleines Leck versenkt ein großes Schiff.
+88 | AI | Das Fernweh kennt die Abfahrtszeiten besser als ich.
+89 | AI | Der Hut passt besser, wenn man den Kopf nicht zu hoch trägt.
+90 | Johann Wolfgang von Goethe | Grau, teurer Freund, ist alle Theorie.
+91 | AI | Eine ruhige Hand fängt oft mit einem tiefen Atemzug an.
+92 | AI | Auf dem Papier knarrt keine Treppe.
+93 | William Shakespeare | Die Liebe sieht mit dem Geist, nicht mit den Augen.
+94 | AI | Jeder Bauplan sollte einmal im Regen stehen.
+95 | AI | Die beste Stelle im Rezept ist der Fleck auf der Seite.
+96 | Arthur Conan Doyle | Es ist ein grober Fehler, vor den Fakten eine Theorie aufzustellen.
+97 | AI | Eine Wasserwaage beendet erstaunlich viele Diskussionen.
+98 | AI | Wer den Tisch verlängert, verändert das Gespräch.
+99 | Friedrich Nietzsche | Man erfliegt das Fliegen nicht!
+100 | AI | Der letzte Handgriff braucht oft beide Hände.
+101 | Henry David Thoreau | Die Menschen sind zu Werkzeugen ihrer Werkzeuge geworden.
+102 | AI | Auch ein voller Werkzeugkasten braucht eine freie Hand.
+103 | AI | Ein leerer Akku kann ein Gespräch in Gang bringen.
+104 | Alexander Pope | Ein wenig Wissen ist gefährlich.
+105 | AI | Auch ein kluges Gerät braucht mal einen freien Abend.
+106 | AI | Wer alles misst, braucht bald ein Regal für Maßbänder.
+107 | William Shakespeare | Die Zeit ist aus den Fugen.
+108 | AI | Das mutigste Wort in einer Besprechung ist manchmal Warum.
+109 | AI | Ein Passwort vergisst man am leichtesten kurz nach dem Ändern.
+110 | Mark Twain | Arbeit ist alles, was man tun muss.
+111 | AI | Wenn du die Sterne zählen willst, lass dir den Abend frei.
+112 | AI | Aufgeschoben heißt oft, dass der Schreibtisch jetzt sauber ist.
+113 | J. M. Barrie | Alle Kinder werden erwachsen, bis auf eines.
+114 | AI | Der schwierigste Teil einer Pause ist ihr Anfang.
+115 | AI | Von der anderen Straßenseite sieht das eigene Haus ganz neu aus.
+116 | Charlotte Brontë | Konvention ist keine Moral.
+117 | AI | Der Feierabend beginnt mit dem letzten Blick auf die Uhr.
+118 | AI | Ein Hund liest die Zeitung mit der Nase.
+119 | Sun Tzu | Jede Kriegführung beruht auf Täuschung.
+120 | AI | Gute Arbeit erkennt man manchmal daran, dass niemand anrufen muss.
+121 | Friedrich Nietzsche | Man muss noch Chaos in sich haben, um einen tanzenden Stern gebären zu können.
+122 | AI | Wer immer nur die Spitze sieht, unterschätzt die Leiter.
+123 | AI | Ein bisschen Unordnung verrät, woran jemand gerade denkt.
+124 | William Shakespeare | Hab keine Angst vor Größe.
+125 | AI | Ein leeres Blatt ist schon mal die richtige Größe für eine Idee.
+126 | AI | Ein guter Einfall kommt selten durch den Haupteingang.
+127 | Arthur Conan Doyle | Dein Kopf sollte mehr sein als bloßer Schmuck.
+128 | AI | Noch einmal von vorn geht beim zweiten Mal schon schneller.
+129 | AI | Im Skizzenbuch dürfen auch die Wolken eckig sein.
+130 | Lewis Carroll | Manchmal habe ich vor dem Frühstück schon sechs unmögliche Dinge geglaubt.
+131 | AI | Zusammen schweigen muss man erst mal können.
+132 | AI | Der Morgen ist noch jung. Lass ihn erst mal Kaffee trinken.
+133 | William Blake | Die Ewigkeit ist verliebt in die Werke der Zeit.
+134 | AI | Ein Wecker hat erstaunlich wenig Gespür für den richtigen Moment.
+135 | AI | Der kürzeste Weg zu Omas Küche führt durch die Nase.
+136 | Jane Austen | Liebte ich dich weniger, könnte ich vielleicht mehr darüber reden.
+137 | AI | Auch ein Montag hat irgendwo eine Sonnenseite.
+138 | AI | Ein guter Witz lässt auch dem Letzten Zeit zum Lachen.
+139 | William Shakespeare | Was geschehen ist, ist geschehen.
+140 | AI | Frisches Brot verkürzt den Weg zum Frühstückstisch.
+141 | Oscar Wilde | Heute kennt man von allem den Preis und von nichts den Wert.
+142 | AI | Wer eine Brücke baut, sollte beide Ufer kennen.
+143 | AI | Ein geliehenes Buch hat zwei Geschichten.
+144 | Heinrich Heine | Es wächst hienieden Brot genug für alle Menschenkinder.
+145 | AI | Manche Geschenke kommen in einer alten Eisdose.
+146 | AI | Die wertvollste Tasse im Schrank trägt einen Kinderfingerabdruck.
+147 | Benjamin Franklin | Fleiß ist die Mutter des Glücks.
+148 | AI | Die Frage nach dem Weg ist manchmal der Anfang einer Stadtführung.
+149 | AI | Geteilte Zeit lässt sich schlecht in Geschenkpapier wickeln.
+150 | Ralph Waldo Emerson | Vertrau dir selbst. Jedes Herz schwingt mit dieser eisernen Saite.
+151 | AI | Manche Tür geht erst auf, wenn man einen Schritt zurücktritt.
+152 | AI | Mut kann sich anhören wie ein leises Klopfen an einer Tür.
+153 | William Shakespeare | Bleib vor allem dir selbst treu.
+154 | AI | Man darf beim ersten Schritt noch die Hand am Geländer haben.
+155 | AI | Ein freier Stuhl macht aus einem Kreis eine Einladung.
+156 | Leo Tolstoy | Alle glücklichen Familien gleichen einander.
+157 | AI | Auch eine zitternde Hand kann eine klare Linie ziehen.
+158 | AI | Auf den zweiten Blick sieht man oft, wer das Licht angemacht hat.
+159 | Lewis Carroll | Hier sind wir alle verrückt.
+160 | AI | Der Sprung vom Beckenrand sieht von oben anders aus.
+161 | Johann Wolfgang von Goethe | Zwei Seelen wohnen, ach! in meiner Brust.
+162 | AI | Auch das beste Fernglas findet die Brille auf dem Kopf nicht.
+163 | AI | Wer mit sich selbst verhandelt, kennt alle Ausreden.
+164 | Francis Bacon | Rache ist eine Art wilder Gerechtigkeit.
+165 | AI | Bei schweren Entscheidungen hilft manchmal eine Nacht ohne Abstimmung.
+166 | AI | Ein Nein zur rechten Zeit erspart zwei halbherzige Jas.
+167 | William Shakespeare | Unsere Zweifel sind Verräter.
+168 | AI | Eine Stunde ohne Empfang kann ganz schön viel Verbindung bringen.
+169 | AI | Wer sich selbst zuhört, sollte sich auch ausreden lassen.
+170 | Jane Austen | Wer meine Achtung einmal verliert, verliert sie für immer.
+171 | AI | Die meisten Schätze im Keller haben ein Kabel ohne Gegenstück.
+172 | AI | Eine Entschuldigung braucht keinen Anhang mit Beweisen.
+173 | Marie von Ebner-Eschenbach | Die Gelassenheit ist eine anmutige Form des Selbstbewusstseins.
+174 | AI | Wer nachfragt, schenkt einer Geschichte ein zweites Kapitel.
+175 | AI | Ein Kompliment ist zu schade für die Entwürfe im Postfach.
+176 | Alexander Pope | Narren stürmen dahin, wohin sich Engel kaum wagen.
+177 | AI | Gute Freunde wissen, wann sie die Suppe einfach vor die Tür stellen.
+178 | AI | Der Zaun sieht von beiden Seiten gleich hoch aus.
+179 | Friedrich Nietzsche | Was mich nicht umbringt, macht mich stärker.
+180 | AI | Ein gedeckter Platz sagt manchmal mehr als eine Einladung.
+181 | Herman Melville | Es steht auf keiner Karte. Wahre Orte tun das nie.
+182 | AI | Heute ist ein guter Tag, etwas zum letzten Mal aufzuschieben.
+183 | AI | Wer am Fluss sitzt, sieht die gleiche Brücke zweimal.
+184 | William Shakespeare | Der Weg der wahren Liebe verlief noch nie glatt.
+185 | AI | Dem Horizont ist egal, wie viele Schritte die Uhr zählt.
+186 | AI | Eine Bank am Weg macht aus der Strecke einen Ort.
+187 | Charles Dickens | Nichts auf der Welt ist so ansteckend wie Lachen und gute Laune.
+188 | AI | Die Wolken machen aus jedem Fenster ein Einzelstück.
+189 | AI | Die besten Wegbeschreibungen enthalten eine Bäckerei.
+190 | William Shakespeare | Bereit sein ist alles.
+191 | AI | Ein Lesezeichen ist ein kleines Versprechen an morgen.
+192 | AI | Ein Ersatzschlüssel ist Optimismus mit Erfahrung.
+193 | William Shakespeare | Wir sind aus dem Stoff, aus dem Träume gemacht sind.
+194 | AI | Das richtige Werkzeug liegt meistens unter dem falschen.
+195 | AI | Wer den Sternenhimmel erklärt, sollte ab und zu nach oben schauen.
+196 | Jane Austen | Geld kann nur dort glücklich machen, wo es sonst nichts gibt, das glücklich macht.
+197 | AI | Ein Plan B schläft am besten griffbereit.
+198 | AI | Das letzte Stück Kuchen prüft den Charakter der ganzen Runde.
+199 | F. Scott Fitzgerald | So rudern wir gegen den Strom, immer wieder in die Vergangenheit zurückgetragen.
+200 | AI | Wenn am Ende noch Licht brennt, liest wohl jemand weiter.
+201 | Lewis Carroll | Ein armseliges Gedächtnis, das nur rückwärts funktioniert.
+202 | Friedrich Schiller | Verbunden werden auch die Schwachen mächtig.
+203 | Oscar Wilde | Ich kann allem widerstehen, außer der Versuchung.
+204 | Blaise Pascal | Das Herz hat seine Gründe, die der Verstand nicht kennt.
+205 | L. Frank Baum | Wahrer Mut heißt, der Gefahr ins Auge zu sehen, wenn man Angst hat.
+206 | Friedrich Nietzsche | Verloren sei uns der Tag, wo nicht einmal getanzt wurde!
+207 | Arthur Conan Doyle | Die Welt ist voller offensichtlicher Dinge, die niemand je bemerkt.
+208 | Voltaire | Wir müssen unseren Garten bestellen.
+209 | William Shakespeare | Wenn Musik die Nahrung der Liebe ist, spielt weiter.
+210 | Hermann Hesse | Weisheit kann man nicht weitergeben.
+211 | L. M. Montgomery | Ist es nicht schön, dass der morgige Tag noch ganz ohne Fehler ist?
+212 | Johann Wolfgang von Goethe | Alles Vergängliche ist nur ein Gleichnis.
+213 | Miguel de Cervantes | Wo sich eine Tür schließt, öffnet sich eine andere.
+214 | Mary Shelley | Ich bin furchtlos und deshalb mächtig.
+215 | Confucius | Lernen ohne Denken ist verlorene Mühe. Denken ohne Lernen ist gefährlich.
+216 | Friedrich Schiller | Die Axt im Haus erspart den Zimmermann.
+217 | Kahlil Gibran | Arbeit ist sichtbar gewordene Liebe.
+218 | Charles Dickens | Frag nichts, dann erzählt man dir keine Lügen.
+219 | Louisa May Alcott | Ich fürchte keine Stürme, denn ich lerne, mein Schiff zu segeln.
+220 | William Shakespeare | Hab mehr, als du zeigst. Sag weniger, als du weißt.
+221 | Leo Tolstoy | Der Frühling ist die Zeit der Pläne und Vorhaben.
+222 | Rainer Maria Rilke | Du musst dein Leben ändern.
+223 | Epictetus | Alles hat zwei Griffe. An einem kann man es tragen, am anderen nicht.
+224 | Oscar Wilde | Sich selbst zu lieben ist der Beginn einer lebenslangen Romanze.
+225 | Rudyard Kipling | Wir sind von einem Blut, ihr und ich.
+226 | Friedrich Schiller | Die Zeit bringt Rat. Erwartet's in Geduld.
+227 | Homer | Es gibt eine Zeit für Reden und eine Zeit, ins Bett zu gehen.
+228 | H. G. Wells | Wo sich nichts ändert und nichts ändern muss, gibt es keine Intelligenz.
+229 | Aristotle | Eine Schwalbe macht noch keinen Sommer, ein einziger Tag auch nicht.
+230 | William Shakespeare | Nichts ist an sich gut oder schlecht. Erst das Denken macht es dazu.
+231 | Voltaire | Unsere Arbeit bewahrt uns vor drei großen Übeln - Langeweile, Laster und Not.
+232 | Johann Wolfgang von Goethe | Edel sei der Mensch, hilfreich und gut!
+233 | Arthur Conan Doyle | Wenn du das Unmögliche ausgeschlossen hast, muss der Rest die Wahrheit sein, so unwahrscheinlich er auch ist.
+234 | Kahlil Gibran | Eure Kinder sind nicht eure Kinder.
+235 | Daniel Defoe | Die Angst vor der Gefahr ist zehntausendmal schrecklicher als die Gefahr selbst.
+236 | William Shakespeare | Lieber ein geistreicher Narr als ein närrischer Geist.
+237 | Blaise Pascal | Gerechtigkeit ohne Macht ist hilflos. Macht ohne Gerechtigkeit ist tyrannisch.
+238 | L. Frank Baum | Nur Erfahrung bringt Wissen.
+239 | Friedrich Schiller | Es kann der Frömmste nicht im Frieden bleiben, wenn es dem bösen Nachbar nicht gefällt.
+240 | Marcus Aurelius | Das Weltall ist Verwandlung. Das Leben ist Meinung.
+241 | Oscar Wilde | Wir liegen alle im Rinnstein, doch einige von uns schauen zu den Sternen.
+242 | Immanuel Kant | Der Mensch kann nur Mensch werden durch Erziehung.
+243 | Hermann Hesse | Das Gegenteil jeder Wahrheit ist ebenso wahr!
+244 | William Shakespeare | Wie weit die kleine Kerze leuchtet! So leuchtet eine gute Tat in einer bösen Welt.
+245 | Michel de Montaigne | Das Größte auf der Welt ist zu wissen, dass man sich selbst gehört.
+246 | Johann Wolfgang von Goethe | Gefühl ist alles. Name ist Schall und Rauch.
+247 | Sun Tzu | Kennst du den Feind und dich selbst, brauchst du den Ausgang von hundert Schlachten nicht zu fürchten.
+248 | Charles Dickens | Trau keinem Anschein. Verlass dich auf Beweise.
+249 | Plato | Ein ungeprüftes Leben ist nicht lebenswert.
+250 | William Shakespeare | Der Narr hält sich für weise, doch der Weise weiß, dass er ein Narr ist.
+
+# Traditional proverbs
+251 | Sprichwort | Viele Wege führen nach Rom.
+252 | Sprichwort | Wer zuletzt lacht, lacht am besten.
+253 | Sprichwort | Besser spät als nie.
+254 | Sprichwort | Der Apfel fällt nicht weit vom Stamm.
+255 | Sprichwort | Eine Hand wäscht die andere.
+256 | Sprichwort | Wer Wind sät, wird Sturm ernten.
+257 | Sprichwort | Wenn die Katze aus dem Haus ist, tanzen die Mäuse auf dem Tisch.
+258 | Sprichwort | Man soll das Fell des Bären nicht verkaufen, bevor man ihn erlegt hat.
+259 | Sprichwort | Wer wagt, gewinnt.
+260 | Sprichwort | Aus den Augen, aus dem Sinn.
+261 | Sprichwort | Wo Rauch ist, ist auch Feuer.
+262 | Sprichwort | Übung macht den Meister.
+263 | Sprichwort | Stille Wasser sind tief.
+264 | Sprichwort | Einem geschenkten Gaul schaut man nicht ins Maul.
+265 | Sprichwort | Der Schein trügt.
+266 | Sprichwort | Morgenstund hat Gold im Mund.
+267 | Sprichwort | Hunde, die bellen, beißen nicht.
+268 | Sprichwort | Viele Köche verderben den Brei.
+269 | Sprichwort | Rom wurde nicht an einem Tag erbaut.
+270 | Sprichwort | Reden ist Silber, Schweigen ist Gold.
+271 | Sprichwort | Der Hunger ist der beste Koch.
+272 | Sprichwort | Besser ein Spatz in der Hand als eine Taube auf dem Dach.
+273 | Sprichwort | Die Zeit heilt alle Wunden.
+274 | Sprichwort | Liebe macht blind.
+275 | Sprichwort | Gleich und Gleich gesellt sich gern.
+276 | Sprichwort | Nach dem Regen kommt die Sonne.
+277 | Sprichwort | Not macht erfinderisch.
+278 | Sprichwort | Der Weg zur Hölle ist mit guten Vorsätzen gepflastert.
+279 | Sprichwort | Kleine Geschenke erhalten die Freundschaft.
+280 | Sprichwort | Ende gut, alles gut.

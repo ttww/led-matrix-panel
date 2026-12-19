@@ -17,6 +17,7 @@ from PIL import Image
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
+from .layer_types import FRAME_RATE
 from .layout import SIZE, Layout
 from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
@@ -35,7 +36,7 @@ img{width:90vmin;image-rendering:pixelated}</style>
 <script>watchPreview(document.querySelector('img'), '/frame.png?live')</script>"""
 
 
-FRAME_INTERVAL = 0.04
+FRAME_INTERVAL = 1 / FRAME_RATE
 
 
 def next_tick(deadline, now):

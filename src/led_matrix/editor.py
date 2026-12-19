@@ -12,6 +12,7 @@ from .hardware_control import FIELDS
 from .layout import SIZE
 from .modules.art import image_title
 from .modules.gallery import BUNDLED, GROUPS
+from .modules.sayings import LANGUAGES
 from .registry import LAYER_NAMES, MODULES
 from .sync import MAX_ASSET, assets, remove_missing_photos
 from .typography import custom_font
@@ -47,6 +48,7 @@ def editor_schema(hardware):
             "styles": {style: list(keys) for style, keys in (module.style_fields or {}).items()},
             "palettes": palettes,
         }
+    modules["ticker"]["languages"] = LANGUAGES
     modules["gallery"]["groups"] = {name: list(group) for name, group in GROUPS.items()}
     modules["gallery"]["catalog"] = {
         name: [image_title(path) for path in images] for name, images in BUNDLED.items()

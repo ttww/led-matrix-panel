@@ -246,16 +246,44 @@ The power row distinguishes current and past undervoltage or performance limits.
 ## ticker
 
 **Source** defaults to **Custom text** and scrolls the window's `content`.
-Select **Wise sayings** for [100 attributed sayings](ticker-sources.md)
-in German or English. Changing the language starts a new loop. Each saying
-and credit scroll fully across the layer before the next one enters. The
-built-in option uses Barlow Condensed for sayings to cover German characters.
+Select **Wise sayings** and check one or more **Languages**. Each bundled
+language has [280 sayings](ticker-sources.md). With several languages checked,
+each saying appears in one language per round. It rotates to its next available
+translation in the following round. Repeated passes keep the same language.
+For example, `"languages": ["fr", "it"]` mixes French and Italian.
+Older layouts with `"language": "en"` load with only English selected.
+
+Gallery and Text Ticker draw from the first ten entries
+of a shuffled queue and move each selection to the back. The ticker limits
+the final draws to the unseen entries, so each round includes all 280 sayings
+exactly once. At least 270 other selections separate two draws of the same
+saying, even across rounds. Starting the ticker or switching languages begins
+a new round.
+
+**Plays per saying** counts full passes of a saying and its credit.
+**Pause between sayings** starts once the last pass has left the layer.
+The ticker background disappears during the pause so lower layers remain visible.
+For example, `"plays": 3, "pause": 5` shows the same saying three times,
+then waits five seconds before the next draw.
+
+**Background fade** sets the duration of each transition. The background
+reaches its configured opacity during the first pass, stays steady between
+repeats and fades out as the final credit leaves. Set it to zero for instant
+transitions. The text opacity and pause duration stay unchanged. These timing
+controls apply only to **Wise sayings**.
+
+The ticker advances one matrix pixel per frame at 25 frames per second.
+It caches the text mask so the background can change independently.
+The built-in option uses Barlow Condensed for sayings to cover German characters.
 Switch back to **Custom text** to resume the saved message.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
 | `style` | `"Custom text"` | `"Custom text"`, `"Wise sayings"` |
-| `language` | `"de"` | `"de"`, `"en"` for Wise sayings |
+| `languages` | `["de"]` | Nonempty list of distinct catalog codes. Bundled codes are `de`, `en`, `es`, `fr`, `it` |
+| `plays` | `1` | Integer 1–10 passes of each saying |
+| `pause` | `0` | Integer 0–600 s between sayings |
+| `background_fade` | `1` | Integer 0–5 s per fade, 0 disables fading |
 | `font_preset` | `"Built-in / custom"` | `"Built-in"`, `"Silkscreen"`, `"Press Start 2P"`, `"Barlow Condensed"`, `"IBM Plex Mono"`, `"Custom file"`, `"Built-in / custom"` |
 | `font` | `""` | Custom font path or empty string |
 | `antialias` | `"Smooth"` | `"Smooth"`, `"Pixel"` |

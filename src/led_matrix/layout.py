@@ -72,7 +72,10 @@ class Layout:
                     or min(w.x, w.y) < 0 or min(w.width, w.height) < 1
                     or w.x + w.width > SIZE or w.y + w.height > SIZE):
                 raise ValueError(f"Window outside the display: {w.id}")
-            settings_for(w.module, w.settings)
+            validated = settings_for(w.module, w.settings)
+            if w.module == "ticker" and "language" in w.settings:
+                w.settings = dict(w.settings, languages=validated["languages"])
+                del w.settings["language"]
             windows.append(w)
             ids.add(w.id)
         migrate_gallery(windows)

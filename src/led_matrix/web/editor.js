@@ -363,6 +363,28 @@ function fontField(parent, value, update) {
   if (value) parent.append(element("small", {textContent: "Linked · " + value.slice(-12), title: value}));
 }
 
+function languageChoices(group, languages, selectedCodes, update) {
+  const choices = element("div", {className: "languages"});
+  choices.setAttribute("role", "group");
+  choices.setAttribute("aria-label", "Languages");
+  const inputs = [];
+  function keepOne() {
+    const active = inputs.filter(input => input.checked);
+    for (const input of inputs) input.disabled = input.checked && active.length === 1;
+    return active.map(input => input.value);
+  }
+  for (const [code, name] of Object.entries(languages)) {
+    const label = element("label");
+    const input = element("input", {type: "checkbox", value: code, checked: selectedCodes.includes(code)});
+    inputs.push(input);
+    input.onchange = () => update(keepOne());
+    label.append(input, name);
+    choices.append(label);
+  }
+  keepOne();
+  group.append(choices);
+}
+
 function properties() {
   const w = selected, m = definition(w);
   $("title").textContent = m.label;
@@ -414,7 +436,9 @@ function properties() {
     const title = element("label", {textContent: field.label});
     group.append(title);
     fields.append(group);
-    if (field.is_color) {
+    if (w.module === "ticker" && key === "languages") {
+      languageChoices(group, m.languages, value, update);
+    } else if (field.is_color) {
       colorField(group, field, value, m.palettes[style]?.[key], update);
     } else if (key === "font") {
       fontField(group, value, update);

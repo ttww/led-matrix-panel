@@ -9,6 +9,8 @@ from PIL import Image, ImageColor
 
 from .typography import FONT_CHOICES, FONT_LEGACY
 
+FRAME_RATE = 25
+
 if TYPE_CHECKING:
     from .layout import Window
 
@@ -31,6 +33,12 @@ def rgba_color(value):
     return (0, 0, 0, 0) if value == "transparent" else ImageColor.getcolor(value, "RGBA")
 
 
+def paint_background(tile, rgb, alpha):
+    if alpha:
+        mask = Image.new("L", tile.size, alpha) if alpha < 255 else None
+        tile.paste(rgb, (0, 0, *tile.size), mask)
+
+
 @dataclass(frozen=True)
 class RenderContext:
     now: datetime
@@ -43,9 +51,11 @@ class RenderContext:
     states: Optional[Dict[str, object]] = None
     scale: int = 1
     system_stats: Optional[Mapping[str, object]] = None
+    panel_samples: int = 1
 
 
-LayerRenderer = Callable[[Image.Image, "Window", dict, RenderContext], None]
+# Returning False skips the entire layer, including its background, for this frame.
+LayerRenderer = Callable[[Image.Image, "Window", dict, RenderContext], Optional[bool]]
 
 
 @dataclass(frozen=True)
@@ -57,6 +67,7 @@ class Module:
     style_fields: Optional[Mapping[str, Mapping[str, Field]]] = None
     editor_color: Optional[Callable[[dict, str], tuple]] = None
     stateful: bool = False
+    draws_background: bool = False
 
     def supports_alpha(self, key):
         return key == "background" or (self.alpha_colors and self.fields[key].is_color)

@@ -88,6 +88,9 @@ strong { display: block; margin-top: 4px; color: #eff8fa; font-size: 14px }
 label, .field { font-size: 13px; color: #c6d1d6 }
 .field > label, #geometry label, #options label { display: grid; gap: 5px }
 .field > label.toggle { display: flex; align-items: center; gap: 9px }
+.languages { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px 8px; margin-top: 5px }
+.languages label { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer }
+.languages label:has(:checked) { color: var(--accent) }
 .range output { color: var(--accent); min-width: 49px; text-align: right }
 .color, .file { margin-top: 5px }
 .color input[type=text] { font-family: ui-monospace, monospace }

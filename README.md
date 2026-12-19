@@ -274,9 +274,19 @@ these include the dial style, font, antialiasing and colors of individual parts.
 - Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Enable [Gallery](#art-gallery) to display one image or cycle through
   a mix of your photos and the built-in artwork.
-- In **Text Ticker**, choose **Source → Wise sayings** and select German
-  (`de`) or English (`en`). The 100 [sayings and credits](docs/ticker-sources.md)
-  loop automatically. **Custom text** restores your message.
+- In **Text Ticker**, choose **Source → Wise sayings** and check one or more
+  languages under **Languages**. German, English, Spanish, French and Italian
+  each have [280 sayings](docs/ticker-sources.md). The ticker draws each saying
+  once per shuffled round and rotates its translations across rounds.
+  [Edit the text files](docs/ticker-sources.md#editing-the-catalogs) to add
+  sayings or languages. Use **Plays
+  per saying** (1–10) and **Pause between sayings** (0–600 seconds) to set
+  the timing. For example, 3 plays and a 5-second pause scroll the same saying
+  and credit three times, wait five seconds, then start the next saying.
+  **Background fade** (0–5 seconds, default 1) fades the background in on
+  the first pass and out on the last. The text keeps its configured opacity.
+  During the pause, the layers below remain fully visible.
+  **Custom text** restores your message.
 - **Save layout** saves the active set. **Reload layout** discards current edits
   and restores the file. Closing the window discards unsaved edits.
 

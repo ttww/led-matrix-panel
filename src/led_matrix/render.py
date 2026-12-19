@@ -7,7 +7,7 @@ from PIL import Image
 
 from .modules.date_layer import calendar_text
 from .modules.display import output_frame
-from .layer_types import RenderContext, rgba_color
+from .layer_types import RenderContext, paint_background, rgba_color
 from .layout import SIZE
 from .registry import RENDER_MODULES as MODULES
 from .settings import settings_for
@@ -42,7 +42,8 @@ def widget_slot(kind, identifier):
 def render_widget(tile, window, settings, context, opaque):
     kind = window.module
     if kind not in ("clock", "date", "analog", "weather", "forecast", "system"):
-        MODULES[kind].render(tile, window, settings, context)
+        if MODULES[kind].render(tile, window, settings, context) is False:
+            return None
         return tile
     inputs = widget_inputs(kind, settings, context)
     # Include the underlying pixels when a transparent layer overlaps animation.
@@ -54,7 +55,8 @@ def render_widget(tile, window, settings, context, opaque):
         return previous[1]
     if kind in ("weather", "forecast"):
         context = replace(context, weather_at=lambda _: inputs[0], forecast_at=lambda _: inputs[1])
-    MODULES[kind].render(tile, window, settings, context)
+    if MODULES[kind].render(tile, window, settings, context) is False:
+        return None
     slot["last"] = key, tile
     return tile
 
@@ -103,16 +105,18 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
                 if key in settings:
                     settings[key] *= scale
             context = RenderContext(now, elapsed, directory, samples, resample,
-                                    weather_at, forecast_at, layer_states, scale, system_stats)
+                                    weather_at, forecast_at, layer_states, scale, system_stats,
+                                    resolution // SIZE if settings.get("antialias") == "Smooth" else 1)
             x, y = window.x * scale, window.y * scale
             size = (window.width * scale, window.height * scale)
-            red, green, blue, alpha = rgba_color(settings["background"])
+            background = "transparent" if MODULES[window.module].draws_background else settings["background"]
+            red, green, blue, alpha = rgba_color(background)
             if alpha == 255:
                 tile = Image.new("RGB", size, (red, green, blue))
             else:
                 tile = frame.crop((x, y, x + size[0], y + size[1]))
-                if alpha:
-                    tile.paste((red, green, blue), (0, 0, *size), Image.new("L", size, alpha))
+                paint_background(tile, (red, green, blue), alpha)
             tile = render_widget(tile, window, settings, context, alpha == 255)
-            frame.paste(tile, (x, y))
+            if tile is not None:
+                frame.paste(tile, (x, y))
     return output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state) if display_window else frame

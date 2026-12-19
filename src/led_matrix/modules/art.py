@@ -2,10 +2,10 @@
 
 from functools import lru_cache
 from pathlib import Path
-from random import Random
 
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import SIZE, Window
+from ..shuffle import DRAW_BLOCK_SIZE, shuffle_schedule, shuffled_item
 from .photo import IMAGE_MODE, draw_photo, prefetch
 
 
@@ -66,7 +66,6 @@ COLLECTIONS = {
 }
 SLIDESHOW = "Slideshow"
 RANDOM = "Random"
-DRAW_BLOCK_SIZE = 65_536
 
 
 def image_title(path):
@@ -79,31 +78,12 @@ IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
 
 @lru_cache(maxsize=8)
 def random_schedule(style, size=None):
-    """Record a long sequence of queue draws and its effect on the queue order."""
-    rng = Random(style)
-    images = list(COLLECTIONS[style] if size is None else range(size))
-    rng.shuffle(images)
-    window = min(10, max(1, len(images) // 2))
-    queue = list(range(len(images)))
-    draws = []
-    for _ in range(DRAW_BLOCK_SIZE):
-        chosen = queue.pop(rng.randrange(window))
-        draws.append(chosen)
-        queue.append(chosen)
-    return tuple(images), tuple(draws), tuple(queue)
+    return shuffle_schedule(style, COLLECTIONS[style] if size is None else range(size))
 
 
 @lru_cache(maxsize=64)
 def random_image(style, slot, size=None):
-    images, draws, permutation = random_schedule(style, size)
-    block, offset = divmod(slot, len(draws))
-    # Repeat the draw positions, carrying the queue forward across blocks.
-    # Follow just this position's cycle to skip directly to any Unix time slot.
-    index = draws[offset]
-    cycle = [index]
-    while permutation[cycle[-1]] != index:
-        cycle.append(permutation[cycle[-1]])
-    return images[cycle[block % len(cycle)]]
+    return shuffled_item(random_schedule(style, size), slot)
 
 
 def slide_at(style, mode, slot):

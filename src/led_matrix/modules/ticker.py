@@ -1,91 +1,208 @@
-"""Scrolling text and bilingual sayings."""
+"""Scrolling text and multilingual sayings."""
 
-from bisect import bisect_right
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from itertools import accumulate
-from math import ceil
+from math import ceil, lcm
 
-from PIL import ImageDraw
+from PIL import Image
 
-from ..layer_types import TEXT, Field, Module, color_field
+from ..image_cache import ImageCache
+from ..layer_types import FRAME_RATE, TEXT, Field, Module, color_field, paint_background, rgba_color
 from ..layout import Window
-from ..typography import font, font_path
-from .sayings import SAYINGS
-from .text_rendering import draw_text
+from ..shuffle import shuffle_schedule, shuffled_item
+from ..typography import downsample, font, font_path, text_draw
+from .sayings import lines_for
+from .text_rendering import draw_text as draw_uncached
 
 CUSTOM = "Custom text"
 WISE = "Wise sayings"
-LANGUAGE = Field("Language", "de", ("de", "en"))
-SPEED = 24
+LANGUAGE_FIELD = Field("Languages", ["de"])
+PLAYS = Field("Plays per saying", 1, bounds=(1, 10), unit="×")
+PAUSE = Field("Pause between sayings", 0, bounds=(0, 600), unit="s")
+BACKGROUND_FADE = Field("Background fade", 1, bounds=(0, 5), unit="s")
+SPEED = FRAME_RATE  # One physical pixel per panel tick.
+_masks = ImageCache(8 * 1024 * 1024)
+_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ticker")
 
 
-@lru_cache(maxsize=32)
-def saying_track(language, width, size, path):
-    """Measure once in panel pixels so previews and the panel change lines together."""
-    face = font(size, path)
-    lines = tuple(saying.line(language) for saying in SAYINGS)
-    ends = tuple(accumulate(width + ceil(face.getlength(line)) for line in lines))
-    return lines, ends
-
-
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=4096)
 def rendered_width(line, size, path, samples):
-    # Smooth previews can use a substitute font and supersampling.
     face = font(size * samples, path)
     return ceil(face.getlength(line) / samples)
 
 
+@lru_cache(maxsize=8)
+def saying_schedule(count):
+    return shuffle_schedule(WISE, range(count), complete_rounds=True)
+
+
+@lru_cache(maxsize=64)
+def saying_index(slot, count):
+    return shuffled_item(saying_schedule(count), slot)
+
+
+def line_for_slot(lines, slot):
+    index = saying_index(slot, len(lines))
+    variants = lines[index]
+    # Stagger the languages within a round and rotate each saying on its next draw.
+    return variants[(index + slot // len(lines)) % len(variants)]
+
+
+def line_at(lines, slot, distance, width, size, path, samples, plays, pause):
+    """Advance the queue after the last pass and its pause, in panel ticks."""
+    def span(line):
+        return width + rendered_width(line, size, path, samples)
+
+    while True:
+        if slot % len(lines) == 0 and distance >= len(lines) * (width * plays + pause):
+            # A full translation cycle includes each variant equally often.
+            rounds = lcm(*{len(group) for group in lines})
+            length = sum((span(line) * plays + pause) * (rounds // len(group))
+                         for group in lines for line in group)
+            cycles, distance = divmod(distance, length)
+            slot += cycles * rounds * len(lines)
+        line = line_for_slot(lines, slot)
+        panel_span = span(line)
+        duration = panel_span * plays + pause
+        if distance < duration:
+            return slot, distance, panel_span
+        distance -= duration
+        slot += 1
+
+
+def mask_key(text, size, path, height, settings, context):
+    smooth = settings["antialias"] == "Smooth"
+    opacity = round(255 * settings["opacity"] / 100)
+    return text, size, path, height, context.samples, smooth, opacity, context.resample
+
+
+def line_mask(key):
+    """Rasterize once, leaving room for glyph overhangs and the downsampling filter."""
+    mask = _masks.get(key)
+    if mask is not None:
+        return mask
+    text, size, path, height, samples, smooth, opacity, resample = key
+    width = rendered_width(text, size, path, samples) + 2 * size
+    if width * height * samples**2 > 2_000_000:
+        return None
+    mask = Image.new("L", (width * samples, height * samples))
+    draw = text_draw(mask, smooth)
+    draw.text((size * samples, (height // 2) * samples), text,
+              font=font(size * samples, path), fill=opacity, anchor="lm")
+    mask = downsample(mask, (width, height), resample)
+    mask.info["ink"] = mask.getbbox()
+    _masks.put(key, mask)
+    return mask
+
+
+def draw_ticker(tile, x, text, size, path, settings, context):
+    """Scroll a reusable alpha mask over the live background."""
+    mask = line_mask(mask_key(text, size, path, tile.height, settings, context))
+    if mask is None:
+        # Keep very long messages and large previews bounded by the viewport.
+        draw_uncached(tile, (x, tile.height // 2), text, size, path, "lm", settings, context)
+        return
+    left = x - size
+    if settings["style"] == WISE:
+        # A fade spans all repeats. Keep the background steady at their boundaries.
+        ink = mask.info["ink"]
+        if not ink or (not settings["background_fade"] and
+                       (left + ink[0] >= tile.width or left + ink[2] <= 0)):
+            return False
+    tile.paste(settings["color"], (left, 0, left + mask.width, tile.height), mask)
+
+
+def background_factor(elapsed, remaining, seconds):
+    """Ease the background within the active interval, leaving the full pause clear."""
+    if not seconds:
+        return 1.0
+    duration = min(seconds * SPEED, (elapsed + remaining) / 2)
+    fraction = min(1.0, elapsed / duration, remaining / duration)
+    return fraction * fraction * (3 - 2 * fraction)
+
+
 def saying_position(window, settings, context, size, path):
-    language = settings["language"]
+    languages = tuple(settings["languages"])
+    lines = lines_for(languages)
     panel_path = path
     preset = window.settings.get("font_preset")
     if preset and preset != settings["font_preset"]:
         panel_path = font_path({"font_preset": preset}, context.directory)
-    lines, ends = saying_track(language, window.width, size // context.scale, panel_path)
-    elapsed = context.elapsed
+    tick = round(context.elapsed * SPEED)
+    state = None
+    lead = min(12, window.width)
+    slot, start = 0, -lead
     if context.states is not None:
         state = context.states.get(window.id)
-        if not isinstance(state, dict) or state.get("language") != language or elapsed < state["start"]:
-            state = context.states[window.id] = {"language": language, "start": elapsed}
-        elapsed -= state["start"]
+        if not isinstance(state, dict) or state.get("languages") != languages or tick < state["start"]:
+            # Start on a round boundary. Reopening the layer picks a fresh round.
+            slot = int(context.now.timestamp()) * len(lines)
+            state = context.states[window.id] = {
+                "languages": languages, "slot": slot, "start": tick - lead, "opened": tick,
+            }
+        slot, start = state["slot"], state["start"]
 
-    distance = (elapsed * SPEED + min(12, window.width)) % ends[-1]
-    index = bisect_right(ends, distance)
-    start = ends[index - 1] if index else 0
-    progress = (distance - start) / (ends[index] - start)
-    line = lines[index]
+    plays = settings["plays"]
+    slot, offset, panel_span = line_at(lines, slot, tick - start, window.width,
+                                       size // context.scale, panel_path, context.panel_samples,
+                                       plays, settings["pause"] * SPEED)
+    remaining = panel_span * plays - offset
+    if state is not None:
+        state.update(slot=slot, start=tick - offset)
+    if state is not None and context.scale == 1 and remaining <= 2 * SPEED:
+        # Peek at the same queue slot that will be used after the pause.
+        upcoming = line_for_slot(lines, slot + 1)
+        key = mask_key(upcoming, size, path, window.height, settings, context)
+        if state.get("prepared") != key:
+            state["prepared"] = key
+            _worker.submit(line_mask, key)
+    if remaining <= 0:
+        return None, 0, 0
+    line = line_for_slot(lines, slot)
     width = window.width * context.scale
     span = width + rendered_width(line, size, path, context.samples)
-    return line, width - int(progress * span)
+    # The first line is already a few pixels on screen when the layer opens.
+    elapsed = min(offset, max(0, tick - (state["opened"] if state else 0)))
+    fade = background_factor(elapsed, remaining, settings["background_fade"])
+    return line, width - round((offset % panel_span) * span / panel_span), fade
 
 
 def ticker(tile, window, settings, context):
     path = font_path(settings, context.directory)
     size = settings["size"] or min(15 * context.scale, tile.height)
     if settings["style"] == WISE:
-        # Pillow's built-in face lacks German umlauts and the sharp S.
+        # Use the bundled face for accented characters across languages.
         if path is None:
             path = font_path({"font_preset": "Barlow Condensed"}, context.directory)
-        text, x = saying_position(window, settings, context, size, path)
+        text, x, fade = saying_position(window, settings, context, size, path)
+        if text is None:
+            return False
     else:
         if context.states is not None:
             context.states.pop(window.id, None)
         text = window.content
-        face = font(size, path)
-        span = int(ImageDraw.Draw(tile).textlength(text, font=face)) + tile.width
-        x = tile.width - int(context.elapsed * SPEED * context.scale + tile.width) % span
-    draw_text(tile, (x, tile.height // 2), text, size, path, "lm", settings, context)
+        fade = 1.0
+        span = rendered_width(text, size, path, context.samples) + tile.width
+        x = tile.width - (round(context.elapsed * SPEED) * context.scale + tile.width) % span
+    red, green, blue, alpha = rgba_color(settings["background"])
+    paint_background(tile, (red, green, blue), round(alpha * fade))
+    return draw_ticker(tile, x, text, size, path, settings, context)
 
 
 TICKER = Module(
     Window("news", "ticker", 0, 110, 128, 16, content="Willkommen zu Hause!"),
     {
         "style": Field("Source", CUSTOM, (CUSTOM, WISE)),
-        "language": LANGUAGE,
+        "languages": LANGUAGE_FIELD,
+        "plays": PLAYS,
+        "pause": PAUSE,
+        "background_fade": BACKGROUND_FADE,
         **TEXT,
         "color": color_field("Text color", "#ffce71"),
     },
     ticker,
-    style_fields={WISE: {"language": LANGUAGE}},
+    style_fields={WISE: {"languages": LANGUAGE_FIELD, "plays": PLAYS, "pause": PAUSE,
+                         "background_fade": BACKGROUND_FADE}},
     stateful=True,
+    draws_background=True,
 )

@@ -17,12 +17,13 @@ from .layout import Layout, SIZE
 from .hardware_control import hardware_target
 from .hardware_panel import HardwarePanel, InputPanel, load_panel_preferences
 from .gallery_panel import GalleryPanel
+from .modules.sayings import LANGUAGES
 from .modules.ticker import CUSTOM
 from .inputs import draw_feedback
 from .layout_sets import LayoutSets, valid_name
 from .layer_types import rgba_color
 from .registry import LAYER_NAMES, MODULES
-from .receiver import BrowserPreview
+from .receiver import BrowserPreview, next_tick
 from .render import blank_frame, render
 from .settings import settings_for
 
@@ -32,6 +33,28 @@ from .typography import FONT_BUILTIN, FONT_CHOICES, FONT_CUSTOM, FONT_LEGACY
 def layer_name(window):
     name = LAYER_NAMES[window.module]
     return name if window.id in (MODULES[window.module].window.id, name) else f"{name} · {window.id}"
+
+
+def language_choices(parent, window, selected):
+    group = ttk.LabelFrame(parent, text="Languages")
+    checks = {}
+
+    def update():
+        active = [code for code, (var, _) in checks.items() if var.get()]
+        for code, (_, button) in checks.items():
+            button.state(["disabled" if active == [code] else "!disabled"])
+        return active
+
+    def change():
+        window.settings = dict(window.settings, languages=update())
+
+    for index, (code, name) in enumerate(LANGUAGES.items()):
+        var = tk.BooleanVar(group, value=code in selected)
+        button = ttk.Checkbutton(group, text=name, variable=var, command=change)
+        button.grid(row=index // 3, column=index % 3, sticky="w", padx=4, pady=2)
+        checks[code] = var, button
+    update()
+    return group
 
 
 class Simulator:
@@ -44,7 +67,7 @@ class Simulator:
         self.layer_states = {}
         self.preview_scene = layout_sets.active
         root.protocol("WM_DELETE_WINDOW", self.close)
-        self.started = time.monotonic()
+        self.started = self.deadline = time.monotonic()
         self.edit = False
         self.drag = None
         self.selected = None
@@ -247,6 +270,12 @@ class Simulator:
         row = 0
         gallery = None
         for key, field in fields.items():
+            if w.module == "ticker" and key == "languages":
+                choices = language_choices(pane, w, current[key])
+                choices.grid(row=row, column=0, columnspan=4, sticky="ew", padx=4, pady=3)
+                field_widgets[key] = [choices]
+                row += 1
+                continue
             if w.module == "gallery":
                 if key == "collections":
                     gallery = GalleryPanel(pane, w, self.path.parent, inputs["playback"])
@@ -701,4 +730,6 @@ class Simulator:
             color = "#ffb43d" if int(elapsed*2) % 2 else "white"
             for box in (first, last):
                 self.canvas.create_rectangle(*box, fill=color, outline="", tags="selection")
-        self.root.after(40, self.tick)
+        finished = time.monotonic()
+        self.deadline = next_tick(self.deadline, finished)
+        self.root.after(max(1, round(1000 * (self.deadline - finished))), self.tick)

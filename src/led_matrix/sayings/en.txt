@@ -1,0 +1,286 @@
+English
+# ID | Credit | Text
+# For a standalone saying, append a line with just Credit | Text.
+
+1 | Johann Wolfgang von Goethe | We err as long as we strive.
+2 | AI | Whoever gets the last word sometimes misses the punchline.
+3 | AI | People who are always right learn suspiciously little.
+4 | Marie von Ebner-Eschenbach | Those who know nothing have to believe everything.
+5 | AI | A good question leaves the door ajar.
+6 | AI | A first draft is allowed to be wrong. That's its job.
+7 | Arthur Conan Doyle | You see, but you do not observe.
+8 | AI | Good advice often begins with a follow-up question.
+9 | AI | Some shortcuts are worth taking just for the view.
+10 | William Shakespeare | Brevity is the soul of wit.
+11 | AI | Look closely and even the thread of a story has loose ends.
+12 | AI | A comma can give two people time to breathe.
+13 | William Shakespeare | Give every man thy ear, but few thy voice.
+14 | AI | Sometimes the best reply to a yawn is a full stop.
+15 | AI | Once you've sung in a choir, you hear the rests differently.
+16 | Benjamin Franklin | Lost time is never found again.
+17 | AI | Leave room in a conversation for a surprise.
+18 | AI | The best clock in the house is the smell from the kitchen.
+19 | Jane Austen | Half of the world cannot understand the pleasures of the other.
+20 | AI | Speak softly and you might hear who disagrees.
+21 | Oscar Wilde | The truth is rarely pure and never simple.
+22 | AI | Some friendships begin with a forgotten pencil.
+23 | AI | Even a precise clock doesn't know when it's time to leave.
+24 | Friedrich Nietzsche | Without music, life would be a mistake.
+25 | AI | Two eyewitnesses can tell three different stories.
+26 | AI | An honest maybe is a good start.
+27 | Alexander Pope | To err is human, to forgive, divine.
+28 | AI | A bad day is allowed to end before midnight.
+29 | AI | The mirror knows only half your haircut.
+30 | Henry David Thoreau | Our life is frittered away by detail.
+31 | AI | If everyone keeps the beat, who plays the tune?
+32 | AI | A calendar has no box for a lucky coincidence.
+33 | William Shakespeare | All the world's a stage.
+34 | AI | An evening off doesn't have to earn its keep.
+35 | AI | A child knows a puddle by its possibilities.
+36 | Wilhelm Busch | So it has been decreed, we all have things to learn.
+37 | AI | The dishes can wait. The sunset can't.
+38 | AI | Dancing tells you how big a room really is.
+39 | Lewis Carroll | The best way to explain it is to do it.
+40 | AI | If you save time all day, spend some this evening.
+41 | Immanuel Kant | Have the courage to use your own understanding!
+42 | AI | The heaviest box on moving day is the one marked Maybe.
+43 | AI | If your opinion pinches, try another one on.
+44 | Heinrich Heine | We leave heaven to the angels and the sparrows.
+45 | AI | The best ending to an argument is a new question.
+46 | AI | Even your favorite idea can stand a visit from its opposite.
+47 | William Shakespeare | Wisely and slow. They stumble that run fast.
+48 | AI | The sea pays no attention to property lines.
+49 | AI | Someone who changes their mind has seen something along the way.
+50 | Friedrich Schiller | Those who seek mastery start practicing early.
+51 | AI | A good listener learns the cat's name too.
+52 | AI | Your first crooked cup still holds coffee.
+53 | William Blake | The road of excess leads to the palace of wisdom.
+54 | AI | A full wastebasket can mean a good day's work.
+55 | AI | Sometimes a problem needs a walk around the block.
+56 | Alexandre Dumas | Wait and hope!
+57 | AI | Poking at the glue teaches you little about patience.
+58 | AI | Planting a garden is making a date with next spring.
+59 | Charlotte Brontë | I am no bird, and no net ensnares me.
+60 | AI | Practice lets you hear mistakes you used to miss.
+61 | Ralph Waldo Emerson | Nothing great was ever achieved without enthusiasm.
+62 | AI | Put a date on a mistake and you almost have a lab report.
+63 | AI | You can spot enthusiasm by the number of open tabs.
+64 | William Shakespeare | All that glisters is not gold.
+65 | AI | Every hobby begins with an innocent glance in a shop window.
+66 | AI | A good plan leaves room for someone with a better idea.
+67 | Francis Bacon | A wise man will make more opportunities than he finds.
+68 | AI | For one hour the first snow makes every path equally important.
+69 | AI | Sometimes happiness is just one more fork away.
+70 | William Shakespeare | What's past is prologue.
+71 | AI | If you strike the wrong note, you can start the tune again.
+72 | AI | The best line in an old diary is often the most embarrassing.
+73 | Marie von Ebner-Eschenbach | A stimulating book is a meal that makes you hungry.
+74 | AI | Memories rarely follow the seating chart.
+75 | AI | An empty bench in the shade is an underrated luxury.
+76 | H. G. Wells | Time is only a kind of space.
+77 | AI | Even a detour becomes part of the directions in the end.
+78 | AI | The best way to time a minute is to hold a plank.
+79 | William Shakespeare | Nothing will come of nothing.
+80 | AI | The scent is missing from the photo. We add it when we tell the story.
+81 | Jane Austen | Vanity and pride are different things.
+82 | AI | You can spot good teachers by their patience with beginners.
+83 | AI | If you want applause, take your hands out of your pockets first.
+84 | Charles Dickens | I wear the chain I forged in life.
+85 | AI | Praise means more when you say what it's for.
+86 | AI | It's possible to be quietly delighted with yourself.
+87 | Benjamin Franklin | A small leak will sink a great ship.
+88 | AI | My wanderlust knows the train schedule better than I do.
+89 | AI | A hat fits better when you don't hold your head too high.
+90 | Johann Wolfgang von Goethe | All theory, dear friend, is gray.
+91 | AI | A steady hand often starts with a deep breath.
+92 | AI | No staircase creaks on paper.
+93 | William Shakespeare | Love looks not with the eyes but with the mind.
+94 | AI | Every blueprint should spend a day in the rain.
+95 | AI | The best part of a recipe is the stain on the page.
+96 | Arthur Conan Doyle | It is a capital mistake to theorise before one has data.
+97 | AI | A spirit level settles a surprising number of arguments.
+98 | AI | Add a leaf to the table and you change the conversation.
+99 | Friedrich Nietzsche | You cannot learn to fly just by taking flight.
+100 | AI | The finishing touch often takes both hands.
+101 | Henry David Thoreau | Men have become the tools of their tools.
+102 | AI | Even a full toolbox needs a free hand.
+103 | AI | A dead battery can start a conversation.
+104 | Alexander Pope | A little learning is a dangerous thing.
+105 | AI | Even a smart device needs a night off.
+106 | AI | Measure everything and soon you'll need a shelf for tape measures.
+107 | William Shakespeare | The time is out of joint.
+108 | AI | Sometimes the bravest word in a meeting is Why.
+109 | AI | The easiest time to forget a password is just after changing it.
+110 | Mark Twain | Work consists of whatever a body is obliged to do.
+111 | AI | If you plan to count the stars, keep the evening free.
+112 | AI | Procrastination often means the desk is clean now.
+113 | J. M. Barrie | All children, except one, grow up.
+114 | AI | The hardest part of a break is starting it.
+115 | AI | Your own house looks different from across the street.
+116 | Charlotte Brontë | Conventionality is not morality.
+117 | AI | The evening begins with one last look at the clock.
+118 | AI | A dog reads the news with its nose.
+119 | Sun Tzu | All warfare is based on deception.
+120 | AI | Sometimes the mark of good work is that nobody needs to call.
+121 | Friedrich Nietzsche | One must still have chaos in one, to give birth to a dancing star.
+122 | AI | If you only see the top, you underestimate the ladder.
+123 | AI | A little clutter gives away what's on someone's mind.
+124 | William Shakespeare | Be not afraid of greatness.
+125 | AI | A blank page is just the right size for an idea.
+126 | AI | A good idea rarely comes in through the front door.
+127 | Arthur Conan Doyle | That head of yours should be for use as well as ornament.
+128 | AI | Starting over goes a little faster the second time.
+129 | AI | In a sketchbook, even clouds can have corners.
+130 | Lewis Carroll | Sometimes I've believed as many as six impossible things before breakfast.
+131 | AI | It takes practice to share a silence.
+132 | AI | The morning is young. Let it have its coffee first.
+133 | William Blake | Eternity is in love with the productions of time.
+134 | AI | An alarm clock has a remarkably poor sense of timing.
+135 | AI | The shortest way to Grandma's kitchen is through your nose.
+136 | Jane Austen | If I loved you less, I might be able to talk about it more.
+137 | AI | Even Monday has a sunny side somewhere.
+138 | AI | A good joke gives even the last person time to laugh.
+139 | William Shakespeare | What's done is done.
+140 | AI | Fresh bread shortens the walk to the breakfast table.
+141 | Oscar Wilde | Nowadays people know the price of everything and the value of nothing.
+142 | AI | Anyone building a bridge should know both banks.
+143 | AI | A borrowed book has two stories.
+144 | Heinrich Heine | Enough bread grows here on earth for all humankind.
+145 | AI | Some gifts arrive in an old ice cream tub.
+146 | AI | The most precious cup in the cupboard bears a child's fingerprint.
+147 | Benjamin Franklin | Diligence is the mother of good luck.
+148 | AI | Asking for directions can be the start of a guided tour.
+149 | AI | Time spent together is hard to gift-wrap.
+150 | Ralph Waldo Emerson | Trust thyself. Every heart vibrates to that iron string.
+151 | AI | Some doors only open when you take a step back.
+152 | AI | Courage can sound like a soft knock on a door.
+153 | William Shakespeare | This above all, to thine own self be true.
+154 | AI | You can hold the railing for the first step.
+155 | AI | An empty chair turns a circle into an invitation.
+156 | Leo Tolstoy | Happy families are all alike.
+157 | AI | Even a trembling hand can draw a clear line.
+158 | AI | A second look often reveals who turned on the light.
+159 | Lewis Carroll | We're all mad here.
+160 | AI | A jump into the pool looks different from the edge.
+161 | Johann Wolfgang von Goethe | Two souls, alas, live in my breast.
+162 | AI | Even the best binoculars can't find the glasses on your head.
+163 | AI | Negotiate with yourself and you'll know every excuse.
+164 | Francis Bacon | Revenge is a kind of wild justice.
+165 | AI | A tough decision can wait a night before the vote.
+166 | AI | A timely no saves two halfhearted yeses.
+167 | William Shakespeare | Our doubts are traitors.
+168 | AI | An hour without a signal can bring people closer.
+169 | AI | If you listen to yourself, let yourself finish.
+170 | Jane Austen | My good opinion once lost is lost for ever.
+171 | AI | Most treasures in the basement come with a cable that fits nothing.
+172 | AI | An apology needs no appendix of evidence.
+173 | Marie von Ebner-Eschenbach | Composure is a graceful form of self-confidence.
+174 | AI | A follow-up question gives a story a second chapter.
+175 | AI | A compliment is too good to leave in your drafts.
+176 | Alexander Pope | Fools rush in where angels fear to tread.
+177 | AI | Good friends know when to leave the soup at the door.
+178 | AI | The fence looks just as high from either side.
+179 | Friedrich Nietzsche | What does not kill me makes me stronger.
+180 | AI | A place set at the table can say more than an invitation.
+181 | Herman Melville | It is not down in any map. True places never are.
+182 | AI | Today is a fine day to put something off for the last time.
+183 | AI | Sit by the river and you'll see the same bridge twice.
+184 | William Shakespeare | The course of true love never did run smooth.
+185 | AI | The horizon doesn't care how many steps your watch counts.
+186 | AI | A bench turns a stretch of road into a place.
+187 | Charles Dickens | There is nothing in the world so irresistibly contagious as laughter and good-humour.
+188 | AI | Clouds make every window one of a kind.
+189 | AI | The best directions include a bakery.
+190 | William Shakespeare | The readiness is all.
+191 | AI | A bookmark is a small promise to tomorrow.
+192 | AI | A spare key is optimism with experience.
+193 | William Shakespeare | We are such stuff as dreams are made on.
+194 | AI | The right tool is usually under the wrong one.
+195 | AI | If you explain the stars, remember to look up now and then.
+196 | Jane Austen | Money can only give happiness where there is nothing else to give it.
+197 | AI | Plan B sleeps best within reach.
+198 | AI | The last slice of cake tests the character of everyone at the table.
+199 | F. Scott Fitzgerald | So we beat on, boats against the current, borne back ceaselessly into the past.
+200 | AI | If the light is still on at the end, someone must be reading on.
+201 | Lewis Carroll | It's a poor sort of memory that only works backwards.
+202 | Friedrich Schiller | United, even the weak grow powerful.
+203 | Oscar Wilde | I can resist everything except temptation.
+204 | Blaise Pascal | The heart has its reasons, which reason does not know.
+205 | L. Frank Baum | True courage is in facing danger when you are afraid.
+206 | Friedrich Nietzsche | Let us count the day lost if we did not dance at least once!
+207 | Arthur Conan Doyle | The world is full of obvious things which nobody by any chance ever observes.
+208 | Voltaire | We must cultivate our garden.
+209 | William Shakespeare | If music be the food of love, play on.
+210 | Hermann Hesse | Wisdom cannot be passed on.
+211 | L. M. Montgomery | Isn't it nice to think that tomorrow is a new day with no mistakes in it yet?
+212 | Johann Wolfgang von Goethe | All that passes is but a parable.
+213 | Miguel de Cervantes | Where one door shuts, another opens.
+214 | Mary Shelley | I am fearless and therefore powerful.
+215 | Confucius | Learning without thought is labor lost. Thought without learning is perilous.
+216 | Friedrich Schiller | An axe in the house saves a call to the carpenter.
+217 | Kahlil Gibran | Work is love made visible.
+218 | Charles Dickens | Ask no questions, and you'll be told no lies.
+219 | Louisa May Alcott | I'm not afraid of storms, for I'm learning how to sail my ship.
+220 | William Shakespeare | Have more than thou showest. Speak less than thou knowest.
+221 | Leo Tolstoy | Spring is the time of plans and projects.
+222 | Rainer Maria Rilke | You must change your life.
+223 | Epictetus | Everything has two handles, the one by which it may be carried, the other by which it cannot.
+224 | Oscar Wilde | To love oneself is the beginning of a lifelong romance.
+225 | Rudyard Kipling | We be of one blood, ye and I.
+226 | Friedrich Schiller | Time brings counsel. Wait for it patiently.
+227 | Homer | There is a time for making speeches, and a time for going to bed.
+228 | H. G. Wells | There is no intelligence where there is no change and no need of change.
+229 | Aristotle | One swallow does not make a summer, nor does one day.
+230 | William Shakespeare | There is nothing either good or bad but thinking makes it so.
+231 | Voltaire | Our labour preserves us from three great evils - weariness, vice, and want.
+232 | Johann Wolfgang von Goethe | Let us be noble, helpful and good!
+233 | Arthur Conan Doyle | When you have eliminated the impossible whatever remains, however improbable, must be the truth.
+234 | Kahlil Gibran | Your children are not your children.
+235 | Daniel Defoe | Fear of danger is ten thousand times more terrifying than danger itself.
+236 | William Shakespeare | Better a witty fool than a foolish wit.
+237 | Blaise Pascal | Justice without might is helpless. Might without justice is tyrannical.
+238 | L. Frank Baum | Experience is the only thing that brings knowledge.
+239 | Friedrich Schiller | Even the most pious cannot live in peace if a wicked neighbor objects.
+240 | Marcus Aurelius | The universe is transformation. Life is opinion.
+241 | Oscar Wilde | We are all in the gutter, but some of us are looking at the stars.
+242 | Immanuel Kant | Only through education can we become human.
+243 | Hermann Hesse | The opposite of every truth is just as true!
+244 | William Shakespeare | How far that little candle throws his beams! So shines a good deed in a naughty world.
+245 | Michel de Montaigne | The greatest thing in the world is for a man to know that he is his own.
+246 | Johann Wolfgang von Goethe | Feeling is everything. A name is sound and smoke.
+247 | Sun Tzu | If you know the enemy and know yourself, you need not fear the result of a hundred battles.
+248 | Charles Dickens | Take nothing on its looks. Take everything on evidence.
+249 | Plato | The life which is unexamined is not worth living.
+250 | William Shakespeare | The fool doth think he is wise, but the wise man knows himself to be a fool.
+
+# Traditional proverbs
+251 | Proverb | All roads lead to Rome.
+252 | Proverb | He who laughs last laughs best.
+253 | Proverb | Better late than never.
+254 | Proverb | The apple doesn't fall far from the tree.
+255 | Proverb | One hand washes the other.
+256 | Proverb | Sow the wind and reap the whirlwind.
+257 | Proverb | When the cat's away, the mice will play.
+258 | Proverb | Don't count your chickens before they hatch.
+259 | Proverb | Nothing ventured, nothing gained.
+260 | Proverb | Out of sight, out of mind.
+261 | Proverb | There's no smoke without fire.
+262 | Proverb | Practice makes perfect.
+263 | Proverb | Still waters run deep.
+264 | Proverb | Never look a gift horse in the mouth.
+265 | Proverb | Appearances can be deceptive.
+266 | Proverb | The early bird catches the worm.
+267 | Proverb | Barking dogs seldom bite.
+268 | Proverb | Too many cooks spoil the broth.
+269 | Proverb | Rome wasn't built in a day.
+270 | Proverb | Speech is silver, silence is golden.
+271 | Proverb | Hunger is the best sauce.
+272 | Proverb | A bird in the hand is worth two in the bush.
+273 | Proverb | Time heals all wounds.
+274 | Proverb | Love is blind.
+275 | Proverb | Birds of a feather flock together.
+276 | Proverb | After rain comes sunshine.
+277 | Proverb | Necessity is the mother of invention.
+278 | Proverb | The road to hell is paved with good intentions.
+279 | Proverb | Little gifts keep friendship alive.
+280 | Proverb | All's well that ends well.

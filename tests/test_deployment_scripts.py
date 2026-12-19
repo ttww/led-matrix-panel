@@ -81,6 +81,9 @@ class DeploymentScriptsTest(unittest.TestCase):
         (source / "new.py").write_text("value = 1\n", encoding="utf-8")
         (source / "ignored.txt").write_text("not Python", encoding="utf-8")
         shutil.copytree(ROOT / "src/led_matrix/web", source / "web")
+        shutil.copytree(ROOT / "src/led_matrix/sayings", source / "sayings")
+        (source / "modules").mkdir()
+        shutil.copyfile(ROOT / "src/led_matrix/modules/sayings.py", source / "modules/sayings.py")
         artwork = source / "artwork"
         artwork.mkdir()
         (artwork / "santa-sleigh.png").write_bytes(b"bundled scene image")
@@ -126,6 +129,8 @@ class DeploymentScriptsTest(unittest.TestCase):
         for name in ("__main__.py", "__init__.py", "README.md", "COPYING"):
             self.assertTrue((self.remote / "src/rgb_frame_driver" / name).is_file(), name)
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
+        for path in (ROOT / "src/led_matrix/sayings").glob("*.txt"):
+            self.assertEqual((self.remote / path.relative_to(ROOT)).read_bytes(), path.read_bytes())
         for name in ("index.html", "editor.css", "editor.js", "gallery.js"):
             self.assertTrue((self.remote / "src/led_matrix/web" / name).is_file())
         self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
@@ -135,6 +140,14 @@ class DeploymentScriptsTest(unittest.TestCase):
                          b"bundled scene image")
         self.assertFalse((self.remote / "src/led_matrix/ignored.txt").exists())
         self.assertFalse((self.remote / "src/led_matrix/__pycache__").exists())
+
+    def test_copy_rejects_bad_sayings_before_transferring(self):
+        self.prepare_copy()
+        (self.local / "src/led_matrix/sayings/fr.txt").write_text("Français\nNo credit\n", encoding="utf-8")
+        result = self.run_script("copy_to_ledi.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("fr.txt:2", result.stderr)
+        self.assertFalse((self.remote / "src/led_matrix/new.py").exists())
 
     def test_copy_reuses_socket_and_checks_contents_without_overwriting_settings(self):
         self.prepare_copy()
