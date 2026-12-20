@@ -2,6 +2,7 @@
 
 import logging
 import os
+import re
 import time
 import tkinter as tk
 import webbrowser
@@ -477,7 +478,7 @@ class Simulator:
         entered = simpledialog.askstring(title, "Set name", initialvalue=initial, parent=self.root)
         if entered is None:
             return None
-        name = entered.strip()
+        name = re.sub(r"^[\s\u200b\ufeff]+|[\s\u200b\ufeff]+$", "", entered)
         if not valid_name(name):
             messagebox.showerror(title, "Enter a name of 1–64 printable characters.", parent=self.root)
         elif name == initial:
@@ -537,9 +538,7 @@ class Simulator:
             return
         layouts = self.layouts_before_switch()
         if layouts is not None:
-            layouts[name] = deepcopy(self.layout)
-            if self.store_sets(LayoutSets(name, layouts)):
-                self.show_active_set()
+            self.save_as(name, layouts)
 
     def rename_set(self):
         active = self.layout_sets.active
@@ -551,11 +550,13 @@ class Simulator:
                 self.status.configure(text=f"Renamed set: {name}")
 
     def save(self):
-        active = self.layout_sets.active
-        layouts = {**self.layout_sets.layouts, active: deepcopy(self.layout)}
-        if self.store_sets(LayoutSets(active, layouts)):
+        self.save_as(self.layout_sets.active, self.layout_sets.layouts.copy())
+
+    def save_as(self, name, layouts):
+        layouts[name] = deepcopy(self.layout)
+        if self.store_sets(LayoutSets(name, layouts)):
             self.saved_layout = deepcopy(self.layout)
-            self.status.configure(text=f"Saved set: {active}")
+            self.status.configure(text=f"Saved set: {name}")
 
     def reload(self):
         try:

@@ -153,9 +153,12 @@ $("sets").onchange = e => {
 };
 
 function nameSet(copy) {
-  const name = prompt(copy ? "Name for the new copy" : "Rename layout set", copy ? "" : active)?.trim();
-  if (!name || (!copy && name === active)) return;
-  if (sets.has(name) || [...name].length > 64 || /[\x00-\x1f\x7f-\x9f]/.test(name)) {
+  const entered = prompt(copy ? "Name for the new copy" : "Rename layout set", copy ? "" : active);
+  if (entered === null) return;
+  const name = entered.replace(/^[\s\u200b]+|[\s\u200b]+$/gu, "");
+  if (!copy && name === active) return;
+  // Match Python's str.isprintable() before changing the active set.
+  if (!name || sets.has(name) || [...name].length > 64 || /[^\p{L}\p{M}\p{N}\p{P}\p{S} ]/u.test(name)) {
     notice("Choose a unique, printable set name of up to 64 characters.");
     return;
   }
@@ -163,6 +166,7 @@ function nameSet(copy) {
   if (!copy) sets.delete(active);
   showSet(name);
   change();
+  flushChanges();
 }
 $("copy").onclick = () => nameSet(true);
 $("rename").onclick = () => nameSet(false);
