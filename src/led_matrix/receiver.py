@@ -17,7 +17,7 @@ from uuid import uuid4
 from PIL import Image
 
 from .automations import Engine, scalar, validate
-from .overlays import label as overlay_label, overlay_window, validate_overlay
+from .overlays import bind_overlay, overlay_window, validate_overlay
 from .connections import Connections, validate_sources
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
@@ -28,6 +28,7 @@ from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .registry import MODULES
 from .render import active_display, blank_frame, render
+from .sounds import MAX_WAV, Sounds
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
 from .system_stats import SystemMonitor
 from .weather import WeatherCache
@@ -167,6 +168,11 @@ class Handler(PreviewHandler):
         elif path in PAGES:
             filename, mime = PAGES[path]
             self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
+        elif path == "/sounds":
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            self.reply(200, json.dumps(self.server.sounds.status()).encode(), "application/json")
         elif path == "/hardware":
             self.hardware_request("read")
         elif path in ("/ha/entities", "/automations/history", "/connections", "/connections/status", "/inputs", "/modules", "/layout", "/automations", "/automations/status"):
@@ -210,9 +216,49 @@ class Handler(PreviewHandler):
         else:
             super().do_GET()
 
+    def sound_request(self, op):
+        if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+            self.reply(403)
+            return
+        audio = self.server.sounds
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= size <= (MAX_WAV if op == "upload" else 16384):
+                self.reply(413)
+                return
+            raw = self.rfile.read(size)
+            if op == "upload":
+                key = audio.upload(unquote(self.headers.get("X-Sound-Name", "")), raw)
+                self.reply(201, json.dumps({"id": key}).encode(), "application/json")
+                return
+            data = json.loads(raw or b"{}")
+            if not isinstance(data, dict):
+                raise ValueError("Expected audio settings")
+            if op == "settings":
+                audio.configure(data)
+            elif op == "play":
+                audio.preview(data)
+            elif op == "stop":
+                audio.stop()
+            elif op in ("rename", "delete"):
+                if op == "rename" and not isinstance(data.get("name"), str):
+                    raise ValueError("Expected a sound name")
+                with self.server.layout_lock:
+                    audio.edit(data.get("id"), data.get("name", "") if op == "rename" else None, self.server.rules)
+            else:
+                self.reply(404)
+                return
+            self.reply(204)
+        except (ValueError, RecursionError, OverflowError) as exc:
+            self.reply(400, str(exc).encode(errors="replace"))
+        except OSError as exc:
+            self.reply(500, str(exc).encode(errors="replace"))
+
     def do_POST(self):
         prefix, _, action = self.path.rpartition("/")
-        if self.path == "/automations/overlay.png":
+        if prefix == "/sounds":
+            self.sound_request(action)
+        elif self.path == "/automations/overlay.png":
             if not self.control_allowed():
                 self.reply(403)
                 return
@@ -231,7 +277,11 @@ class Handler(PreviewHandler):
                 value = data.get("sample", "")
                 if not scalar(value):
                     raise ValueError("Expected a sample value")
-                content = overlay_label(action, value)
+                samples = data.get("samples", [])
+                if not isinstance(samples, list) or len(samples) > 3 or not all(map(scalar, samples)):
+                    raise ValueError("Expected up to three sample values")
+                history = self.server.engine.trends.get(action.get("overlay_source"), ())
+                action, content = bind_overlay(action, value, samples=samples, history=history)
                 if not content:
                     raise ValueError("No text to display. Check the sample and formula.")
                 now = datetime.now().astimezone()
@@ -466,6 +516,8 @@ class Receiver(ThreadingHTTPServer):
         self.manual_scene = None
         self.history = deque(maxlen=100)
         self.active_rules = {}
+        self.sounds = Sounds(directory)
+        self.sound_dirty = False
         self.manual_until = 0
         self.rules_path = directory / "automations.json"
         self.rules_etag = f'"{uuid4().hex}"'
@@ -492,6 +544,8 @@ class Receiver(ThreadingHTTPServer):
         self.connections.refresh()
 
     def server_close(self):
+        if hasattr(self, "sounds"):
+            self.sounds.close()
         if hasattr(self, "connections"):
             self.connections.close()
         super().server_close()
@@ -503,8 +557,10 @@ class Receiver(ThreadingHTTPServer):
     def save_rules(self, rules):
         validate(rules, self.scenes)
         validate_sources(rules)
+        self.sounds.check_rules(rules)
         write_layout(self.rules_path, rules)
         self.engine = self.engine.reconfigure(rules)
+        self.sound_dirty = True
         self.connections.refresh()
         self.rules, self.rules_error = rules, None
         self.rules_etag = f'"{uuid4().hex}"'
@@ -525,6 +581,9 @@ class Receiver(ThreadingHTTPServer):
         tick = time.monotonic()
         for key, value in self.engine.values(tick).items():
             engine.update(key, value, self.engine.readings[key].updated - tick)
+        for key in engine.trends:
+            if key in self.engine.trends:
+                engine.trends[key] = self.engine.trends[key]
         engine.prime(now, 0)
         for key, value in data.get("states", {}).items():
             engine.update(key, value, 0, message=key.startswith("mqtt."))
@@ -544,6 +603,7 @@ class Receiver(ThreadingHTTPServer):
                               forecast.get, layer_states={}, ambient_lux=lux,
                               native=True, system_stats=self.system_monitor.snapshot)
         return {**result.status, "scene": result.scene, "time": now.isoformat(timespec="seconds"),
+                "sounds": [a.get("sound", "Stop") for _, a in result.sounds],
                 "overlays": [w.content for w in result.layout.windows if w.id.startswith("@reading:")],
                 "windows": [vars(w) for w in result.layout.windows]}, preview
 
@@ -557,6 +617,10 @@ class Receiver(ThreadingHTTPServer):
         if self.engine.draft:
             rule, until = self.engine.draft
             active[rule["name"]] = until
+        if self.sound_dirty or active != self.active_rules:
+            testing = {r["name"] for r in result.status["active"] if r.get("test")}
+            self.sounds.sync(active, result.sounds, tick, testing)
+            self.sound_dirty = False
         if active != self.active_rules:
             for name in sorted(active.keys() | self.active_rules.keys()):
                 if name not in active:

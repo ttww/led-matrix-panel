@@ -178,6 +178,20 @@ def ticker(tile, window, settings, context):
 def ticker_text(tile, window, settings, context):
     path = font_path(settings, context.directory)
     size = settings["size"] or min(15 * context.scale, tile.height)
+    if getattr(window, "effects", {}).get("fit"):
+        lines = window.content.splitlines()[:min(8, tile.height)] or [""]
+        row = tile.height // len(lines)
+        size = min(size, max(1, int(row * .92)))
+        width = max(rendered_width(line, size, path, context.samples) for line in lines)
+        if width > tile.width:
+            size = max(1, int(size * tile.width / width))
+        red, green, blue, alpha = rgba_color(settings["background"])
+        paint_background(tile, (red, green, blue), alpha)
+        for i, line in enumerate(lines):
+            if line:
+                draw_uncached(tile, (tile.width // 2, (2*i+1)*tile.height // (2*len(lines))),
+                              line, size, path, "mm", settings, context)
+        return
     if settings["style"] == WISE:
         # Use the bundled face for accented characters across languages.
         if path is None:

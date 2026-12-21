@@ -275,3 +275,99 @@ class AutomationTests(unittest.TestCase):
             self.assertIsNone(pixels(0).getbbox())
             self.assertIsNotNone(pixels(.4).crop((0, 0, 14, 17)).getbbox())
             self.assertNotEqual(pixels(.4).tobytes(), pixels(.8).tobytes())
+
+    def test_view_metadata_does_not_change_runtime_order_or_interrupt_events(self):
+        first = dict(self.rule, order=1, group="Bedroom")
+        second = dict(first, order=0, name="Second", actions=[{"select_set": "A"}])
+        self.assertEqual(self.engine(first, second).resolve(self.scenes, self.now, 0).scene, "A")
+        for bad in [{"group": " "}, {"order": -1}, {"group": 1}, {"order": True}, {"queue": True}]:
+            with self.assertRaises(ValueError):
+                self.engine({**first, **bad})
+
+    def test_queued_overlays_keep_full_duration_and_survive_regrouping(self):
+        a = {"name": "A", "when": {"state": "mqtt.door", "op": "changed"}, "queue": True,
+             "actions": [{"overlay_text": "Door"}], "duration": 3}
+        b = dict(a, name="B", priority=90, actions=[{"overlay_text": "Bell"}])
+        engine = self.engine(a, b)
+        engine.update("mqtt.door", "off", 0)
+        engine.update("mqtt.door", "on", 1)
+        result = engine.resolve(self.scenes, self.now, 1)
+        self.assertEqual(result.status["queued"], ["A"])
+        self.assertEqual(result.layout.windows[-1].content, "Bell")
+        engine = engine.reconfigure([dict(a, order=1, group="Test"), dict(b, order=0)])
+        self.assertEqual(engine.resolve(self.scenes, self.now, 2).status["active"][0]["remaining"], 2)
+        result = engine.resolve(self.scenes, self.now, 4)
+        self.assertEqual(result.layout.windows[-1].content, "Door")
+        self.assertEqual(result.status["active"][0]["remaining"], 3)
+        self.assertFalse(engine.resolve(self.scenes, self.now, 7).status["active"])
+        with self.assertRaises(ValueError):
+            self.engine(dict(a, actions=[{"select_set": "B"}]))
+
+    def test_state_exit_releases_overlay_after_transition(self):
+        from datetime import timedelta
+        e = self.engine({
+            "name": "Door", "while": {"state": "door", "value": "on"},
+            "actions": [{"overlay_text": "Open", "transition": "Fade"}]})
+        e.update("door", "on", 0)
+        e.resolve(self.scenes, self.now, 0)
+        e.update("door", "off", 1)
+        result = e.resolve(self.scenes, self.now + timedelta(seconds=1), 1)
+        self.assertFalse(result.status["active"])
+        self.assertEqual(result.layout.windows[-1].content, "Open")
+        self.assertEqual(e.resolve(self.scenes, self.now + timedelta(seconds=2), 2).layout,
+                         self.scenes.layouts["A"])
+
+    def test_sources_formats_and_expiry(self):
+        action = {"overlay_source": "mqtt.room", "sources": ["ha.sensor.outside"], "max_age": 10,
+                  "template": "Room {value}\nOutside {value2}", "formula": "value / 1000", "decimals": 1,
+                  "formats": [{"op": ">=", "value": "24", "color": "#ffaa00"},
+                              {"op": ">=", "value": "26", "color": "#ff0000", "text": "Hot"}]}
+        e = self.engine(dict(self.rule, actions=[action]))
+        e.update("ha.sensor.outside", 12, 0)
+        e.update("mqtt.room", 24500, 2)
+        w = e.resolve(self.scenes, self.now, 3).layout.windows[-1]
+        self.assertEqual(w.content, "Room 24.5\nOutside 12.0")
+        self.assertEqual(w.settings["color"], "#ffaa00")
+        e.update("mqtt.room", 27000, 4)
+        w = e.resolve(self.scenes, self.now, 10).layout.windows[-1]
+        self.assertEqual(w.content, "Room Hot\nOutside –")
+        self.assertEqual(w.settings["color"], "#ff0000")
+        self.assertEqual(e.resolve(self.scenes, self.now, 14).layout, self.scenes.layouts["A"])
+        self.assertNotIn("appearance", action)
+
+    def test_meter_pixels_and_trend_limit(self):
+        for kind in ("Bar", "Battery", "Trend"):
+            a = {"overlay_source": "mqtt.level", "box": [0, 80, 128, 48], "design": "Battery",
+                 "meter": {"kind": kind, "min": 0, "max": 100}, "fit": True,
+                 "template": "Battery\n{value} %", "formats": [{"op": "=", "value": "50", "text": "Half"}]}
+            e = self.engine(dict(self.rule, actions=[a]))
+            for i in range(51):
+                e.update("mqtt.level", i, i)
+            result = e.resolve(self.scenes, self.now, 51)
+            w = result.layout.windows[-1]
+            self.assertEqual(w.content, "Battery\nHalf %")
+            self.assertEqual(w.effects["level"], .5)
+            if kind == "Trend":
+                self.assertEqual(len(w.effects["trend"]), 32)
+            frame = render(result.layout, self.now, 0, Path("."), native=True)
+            self.assertTrue(frame.crop((0, 120, 128, 128)).getbbox())
+            self.assertTrue(frame.crop((0, 80, 128, 96)).getbbox())
+            self.assertTrue(frame.crop((0, 102, 128, 116)).getbbox())
+
+    def test_custom_sprite_and_blink(self):
+        from datetime import timedelta
+        a = {"overlay_text": "Door", "animation": "Blink", "pixels": "ff0000ff"*256 + "00ff00ff"*256}
+        e = self.engine(dict(self.rule, actions=[a]))
+        layout = e.resolve(self.scenes, self.now, 0).layout
+        def pixel(t):
+            return render(layout, self.now + timedelta(seconds=t), t, Path("."), native=True).getpixel((5, 120))
+        self.assertEqual(pixel(0), (255, 0, 0))
+        self.assertEqual(pixel(.3), (0, 255, 0))
+        self.assertEqual(pixel(.7), (0, 0, 0))
+
+    def test_format_validation(self):
+        for fields in [{"pixels": "abcd"}, {"formats": [{"op": ">=", "value": "on"}]},
+                       {"meter": {"kind": "Bar", "min": 1, "max": 1}}, {"template": "{value2}"},
+                       {"sources": ["a"]*4, "template": "{value}"}, {"fit": 1}, {"design": " "}]:
+            with self.assertRaises(ValueError):
+                self.engine(dict(self.rule, actions=[{"overlay_source": "power", **fields}]))

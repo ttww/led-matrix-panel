@@ -222,7 +222,7 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 .ruleRow { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 12px 0 }
 .ruleRow label { display: grid; gap: 4px; flex: 1 1 123px; min-width: 0 }
 .ruleRow .check { display: flex; align-items: center; min-height: 35px; flex: 0 0 auto }
-#rulesDialog textarea { width: 100%; min-height: 46vh; color: inherit; background: var(--bg); padding: 12px; font: 13px/1.5 monospace; resize: vertical }
+#rulesDialog #ruleJSON { width: 100%; min-height: 46vh; color: inherit; background: var(--bg); padding: 12px; font: 13px/1.5 monospace; resize: vertical }
 #ruleNew { justify-self: start }
 #ruleCards .days { display: flex; flex-wrap: wrap; gap: 14px }
 #ruleCards .days label { display: flex; gap: 5px; align-items: center }
@@ -280,8 +280,13 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 .conditionBlock { border-left: 2px solid var(--accent); padding: 4px 12px; margin: 10px 0 }
 #ruleHistory { max-height: 180px; overflow-y: auto; color: var(--muted); font-size: 13px; line-height: 1.8 }
 @media (max-width: 730px) {
-  #overlayBody { grid-template-columns: minmax(0, 1fr); padding: 12px }
-  .overlayPreview { width: min(100%, 340px); margin: auto }
+  #overlayBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+    padding: 12px; min-height: 0; gap: 12px; overflow: hidden }
+  .overlayPreview { display: grid; grid-template-columns: min(42vw, 29dvh) minmax(0, 1fr); gap: 14px }
+  .overlaySamplesPanel { max-height: min(42vw, 29dvh); overflow: auto }
+  #overlayControls { overflow: auto; padding: 3px }
+  #overlayCanvas { margin: 0; align-self: start }
+  #overlaySamples { grid-template-columns: 1fr }
   .overlayPresets button { font-size: 11px }
 }
 
@@ -294,3 +299,37 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 #ruleResult { display: block; margin-top: 10px }
 #ruleCards .primary { white-space: normal }
 #overlayPlay { margin-top: 10px }
+
+#ruleTools, #ruleTools label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+#ruleTools { gap: 16px }
+#ruleTools button { margin-left: auto }
+#ruleCards .ruleGroup { border: 0; padding: 0; background: none }
+.ruleGroup > summary { color: var(--accent); padding: 5px 0 }
+.ruleGroup > details { margin-top: 8px }
+
+#ruleCards textarea { min-width: 0; width: 100%; padding: 8px; resize: vertical; font: inherit;
+  color: inherit; background: #121719; border: 1px solid #3b474d; border-radius: 7px }
+.overlayWide { grid-column: 1/-1 }
+#overlayBody .fitLabel { display: flex; align-items: center; gap: 8px }
+#overlayData, #overlayFormats, #overlaySamples { display: grid; gap: 9px }
+#overlayData { border-top: 1px solid var(--line); padding-top: 12px }
+#overlayRange, #overlaySamples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 8px }
+#overlaySamples { margin-bottom: 10px }
+.formatRow { display: grid; grid-template-columns: 52px 1fr 1.5fr 16px 36px 32px; align-items: center; gap: 5px }
+.formatRow button { padding: 4px }
+@media (min-width: 731px) {
+  .overlayPreview { position: sticky; top: 0; align-self: start; max-height: 70dvh; overflow: auto }
+}
+
+#soundDialog[open] { display: flex; flex-direction: column; max-height: 92dvh }
+#soundBody { overflow: auto; padding: 18px }
+#soundStatus { background: var(--bg); padding: 10px 12px; border-radius: 7px; color: var(--accent); overflow-wrap: anywhere }
+#soundStatus.error, #soundMessage { color: #ffab91 }
+#soundMessage { margin-right: auto; overflow-wrap: anywhere }
+#soundDialog .bar:last-child { border-top: 1px solid var(--line); border-bottom: none }
+.audioRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 14px }
+.audioRow span { margin-right: auto; overflow-wrap: anywhere }
+#soundList .audioRow { border-top: 1px solid var(--line); padding-top: 8px; margin-block: 8px }
+#soundList button { padding: 4px 8px }
+#soundList small { width: 58px }
+#soundBody output { color: var(--accent) }

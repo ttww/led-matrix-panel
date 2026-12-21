@@ -13,7 +13,7 @@
 
   function field(parent, title, value, change, choices, props = {}) {
     const label = element("label", {textContent: title});
-    const control = element(choices ? "select" : "input", props);
+    const control = element(choices ? "select" : props.rows ? "textarea" : "input", props);
     if (choices) options(control, choices, value);
     else if (props.type === "checkbox") {
       label.className = "check";
@@ -93,6 +93,7 @@
       delete rule.when;
       delete rule.while;
       delete rule.duration;
+      delete rule.queue;
       const isEvent = v === "Event";
       if (!isEvent) delete spec.message;
       if (!isEvent && spec.op === "changed") spec.op = "available";
@@ -234,9 +235,18 @@
     }
   }
 
+  const styleKeys = ["box", "appearance", "position", "icon", "transition", "animation", "fit", "pixels", "design"];
+  function copyDesign(source, target = {}) {
+    for (const key of styleKeys) {
+      if (key in source) target[key] = clone(source[key]);
+      else delete target[key];
+    }
+    return target;
+  }
+
   function actionFields(parent, rule, action, refresh) {
     const group = row(parent);
-    const kinds = {select_set: "Select set", brightness: "Brightness", overlay: "Overlay set", overlay_source: "Live overlay", overlay_text: "Text overlay", layer: "Layer"};
+    const kinds = {select_set: "Select set", sound: "Play sound", stop_sound: "Stop sound", brightness: "Brightness", overlay: "Overlay set", overlay_source: "Live overlay", overlay_text: "Text overlay", layer: "Layer"};
     const key = Object.keys(kinds).find(k => k in action);
     const index = rule.actions.indexOf(action);
     const names = [...sets.keys()];
@@ -247,10 +257,12 @@
     }
     field(group, "Action", kinds[key], v => {
       const kind = Object.keys(kinds).find(k => kinds[k] === v);
+      if (!["overlay_text", "overlay_source", "sound"].includes(kind)) delete rule.queue;
       if (kind === "layer") return setLayer(active);
-      const design = Object.fromEntries(["box", "appearance", "position", "icon", "transition", "animation"]
-        .filter(k => k in action).map(k => [k, action[k]]));
-      if (kind === "overlay_text") {
+      const design = copyDesign(action);
+      if (kind === "sound") rule.actions[index] = {sound: "chime"};
+      else if (kind === "stop_sound") rule.actions[index] = {stop_sound: true};
+      else if (kind === "overlay_text") {
         const text = action.template?.replace(/\{[^}]+\}/g, "") || (action.prefix || "") + (action.suffix || "");
         rule.actions[index] = {...design, overlay_text: text.trim() || "Hello"};
       } else if (kind === "overlay_source") {
@@ -259,7 +271,44 @@
       } else rule.actions[index] = {[kind]: kind === "brightness" ? 25 : active};
       refresh();
     }, Object.values(kinds));
-    if (key === "brightness") {
+    if (key === "sound") {
+      const clips = soundPanel.library;
+      const choice = field(group, "Sound", action.sound, v => action.sound = v, Object.keys(clips));
+      for (const option of choice.options) option.text = clips[option.value];
+      const modes = {once: "Once", repeat: "Repeat", active: "While active", loop: "Loop"};
+      const mode = action.mode || "once";
+      const select = field(group, "Playback", mode, v => { action.mode = v; refresh(); }, Object.keys(modes));
+      for (const option of select.options) option.text = modes[option.value];
+      const controls = row(parent);
+      function number(label, key, fallback, min, max) {
+        field(controls, label, action[key] ?? fallback, v => action[key] = v, null, {type: "number", min, max});
+      }
+      number("Volume (%)", "volume", 70, 0, 100);
+      number("Audio priority", "priority", 50, 0, 100);
+      number("Cooldown (s)", "cooldown", 0, 0, 86400);
+      if (mode === "repeat") number("Total plays", "count", 2, 1, 50);
+      if (["repeat", "active"].includes(mode)) number("Pause (s)", "interval", 1, 0, 3600);
+      const test = row(parent);
+      field(test, "Respect quiet hours", action.respect_quiet !== false, v => action.respect_quiet = v, null, {type: "checkbox"});
+      test.append(button("▶ Test sound", async () => {
+        try {
+          await soundPanel.send("play", action);
+          message("Sound test requested · one play on LEDi");
+          setTimeout(async () => {
+            try {
+              const state = await soundPanel.read();
+              if (state.error) message(state.error);
+            } catch (e) { message(e.message); }
+          }, 700);
+        } catch (e) { message(e.message); }
+      }), button("■ Stop all", async () => {
+        try { await soundPanel.send("stop"); message("Playback stopped."); }
+        catch (e) { message(e.message); }
+      }));
+      parent.append(element("small", {textContent: "Panel tests and simulations stay silent. Higher audio priorities interrupt lower ones."}));
+    } else if (key === "stop_sound") {
+      parent.append(element("small", {textContent: "Stops playback and clears all pending sounds when the rule starts."}));
+    } else if (key === "brightness") {
       field(group, "Percent", action.brightness, v => action.brightness = v, null, {type: "number", min: 0, max: 100});
     } else if (key === "overlay_source") {
       const input = field(group, "Source key", action.overlay_source, v => action.overlay_source = v);
@@ -268,16 +317,31 @@
       field(display, "Show", "template" in action ? "Template" : "Value with labels", v => {
         if (v === "Fixed text") {
           const fixed = (action.template || (action.prefix || "") + (action.suffix || "")).replace(/\{[^}]+\}/g, "");
-          for (const k of ["prefix", "suffix", "formula", "template", "decimals", "max_age", "overlay_source"]) delete action[k];
+          for (const k of ["prefix", "suffix", "formula", "template", "decimals", "max_age", "overlay_source", "sources", "meter", "formats"]) delete action[k];
           action.overlay_text = fixed.trim() || "Hello";
         } else if (v === "Template") {
           action.template = (action.prefix || "") + "{value}" + (action.suffix || "");
-        } else delete action.template;
+        } else { delete action.template; delete action.sources; }
         refresh();
       }, ["Fixed text", "Value with labels", "Template"]);
       if ("template" in action) {
-        field(display, "Template", action.template, v => action.template = v);
+        field(display, "Template", action.template, v => action.template = v, null, {rows: 2, maxLength: 256});
         parent.append(element("small", {textContent: "Use {value}, {raw}, {source}, {date} or {time}. Example: CPU {value} °C"}));
+        const extra = action.sources || [];
+        extra.forEach((source, i) => {
+          const item = row(parent);
+          liveField(field(item, "{value" + (i+2) + "}", source, v => extra[i] = v));
+          if (i === extra.length - 1) item.append(button("Remove source", () => {
+            extra.pop();
+            action.template = action.template.replaceAll("{value" + (i+2) + "}", "").trim();
+            refresh();
+          }));
+        });
+        if (extra.length < 3) parent.append(button("+ Source", () => {
+          action.sources = [...extra, ""];
+          action.template += " {value" + (extra.length + 2) + "}";
+          refresh();
+        }));
       } else {
         field(display, "Prefix", action.prefix, v => action.prefix = v);
         field(display, "Suffix", action.suffix, v => action.suffix = v);
@@ -294,7 +358,7 @@
       field(format, "Timeout (s) · 0 = off", action.max_age ?? 0, v => action.max_age = v, null,
         {type: "number", min: 0, max: 604800});
     } else if (key === "overlay_text") {
-      field(group, "Text", action.overlay_text, v => action.overlay_text = v);
+      field(group, "Text", action.overlay_text, v => action.overlay_text = v, null, {rows: 2, maxLength: 256});
       parent.append(element("small", {textContent: "Fixed text only. The trigger value stays hidden."}));
     } else if (key === "layer") {
       field(group, "In set", action.set, setLayer, names);
@@ -336,7 +400,20 @@
       if (!action.box) field(bar, "Position", action.position === "top" ? "Top" : "Bottom",
         v => { action.position = v.toLowerCase(); refresh(); }, ["Top", "Bottom"]);
       const [x,y,w,h] = action.box || [0, action.position === "top" ? 0 : 111, 128, 17];
+      const overlays = rules.flatMap(r => r.actions).filter(a => "overlay_text" in a || "overlay_source" in a);
+      const designs = new Map(overlays.filter(a => a.design).map(a => [a.design, a]));
+      if (designs.size) {
+        const select = field(bar, "Shared design", action.design || "", v => {
+          if (v) copyDesign(designs.get(v), action);
+          else delete action.design;
+          refresh();
+        }, ["", ...designs.keys()]);
+        select.options[0].text = "Independent";
+      }
       bar.append(button("Design overlay…", () => designOverlay(action, next => {
+        const linked = next.design ? overlays.filter(a => a !== action && a.design === next.design) : [];
+        if (linked.length && !confirm("Apply this design to " + linked.length + " other overlay(s) in this draft?")) return false;
+        for (const other of linked) copyDesign(next, other);
         rule.actions[index] = next;
         refresh();
       })), element("small", {textContent: w + " × " + h + " px · X " + x + " · Y " + y}));
@@ -344,10 +421,57 @@
     if (rule.actions.length > 1) group.append(button("Remove", () => { rule.actions.splice(index, 1); refresh(); }));
   }
 
+  const sort = $("ruleSort"), grouped = $("ruleGrouped");
+  const folded = new Set();
+  const byName = (a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: "base"});
+  try {
+    sort.value = localStorage.getItem("ruleSort") || "Manual";
+    grouped.checked = localStorage.getItem("ruleGrouped") !== "false";
+  } catch {}
+  sort.onchange = grouped.onchange = () => {
+    try {
+      localStorage.setItem("ruleSort", sort.value);
+      localStorage.setItem("ruleGrouped", grouped.checked);
+    } catch {}
+    draw();
+  };
+  $("ruleCollapse").onclick = () => {
+    for (const card of cards.querySelectorAll("details")) card.open = false;
+  };
+  function uniqueName(base) {
+    for (let i = 1; ; i++) {
+      const suffix = i === 1 ? "" : " " + i;
+      const name = base.slice(0, 64 - suffix.length) + suffix;
+      if (!rules.some(r => r.name === name)) return name;
+    }
+  }
   function draw(open = -1) {
     cards.replaceChildren();
-    rules.forEach((rule, index) => {
+    const manual = rules.map((_, i) => i).sort((a,b) => (rules[a].order ?? a) - (rules[b].order ?? b));
+    const order = manual.slice();
+    if (sort.value === "Name") order.sort((a,b) => byName(rules[a].name, rules[b].name));
+    if (sort.value === "Priority") order.sort((a,b) => (rules[b].priority ?? 50) - (rules[a].priority ?? 50));
+    const groups = [...new Set(rules.map(r => r.group).filter(Boolean))].sort(byName);
+    $("ruleGroups").replaceChildren(...groups.map(value => element("option", {value})));
+    const sections = new Map();
+    if (grouped.checked && groups.length) {
+      for (const name of [...groups, ""]) {
+        const members = rules.filter(r => (r.group || "") === name);
+        if (!members.length) continue;
+        const section = element("details", {className: "ruleGroup",
+          open: !folded.has(name) || (open >= 0 && (rules[open].group || "") === name)});
+        section.append(element("summary", {textContent: (name || "Ungrouped") + " · " + members.length}));
+        section.ontoggle = () => {
+          if (section.isConnected) section.open ? folded.delete(name) : folded.add(name);
+        };
+        sections.set(name, section);
+        cards.append(section);
+      }
+    }
+    order.forEach(index => {
+      const rule = rules[index], section = sections.get(rule.group || "") || cards;
       const card = element("details", {open: index === open});
+      card.dataset.index = index;
       const refresh = () => draw(index);
       const heading = element("summary");
       const title = () => heading.textContent = rule.name + (rule.enabled === false ? " · Off" : "") +
@@ -369,6 +493,41 @@
       });
       testPanel.className = "primary";
       group.append(testPanel, button("Delete rule", () => { rules.splice(index, 1); draw(); }));
+      const tools = row(card);
+      const groupInput = field(tools, "Group", rule.group, value => {
+        const name = value.trim();
+        if (name) rule.group = name;
+        else delete rule.group;
+      }, null, {placeholder: "Ungrouped", maxLength: 64});
+      groupInput.setAttribute("list", "ruleGroups");
+      tools.append(button("Apply group", () => reveal(index)));
+      groupInput.onkeydown = e => { if (e.key === "Enter") reveal(index); };
+      const duplicate = button("Duplicate", () => {
+        const copy = clone(rule);
+        copy.name = uniqueName(rule.name.slice(0, 54).trim() + " copy");
+        copy.enabled = false;
+        const next = rules.push(copy) - 1;
+        manual.splice(manual.indexOf(index) + 1, 0, next);
+        manual.forEach((i,n) => rules[i].order = n);
+        reveal(next);
+        message("Copy created. Enable it when ready.");
+      });
+      duplicate.disabled = rules.length >= 128;
+      tools.append(duplicate);
+      if (sort.value === "Manual") {
+        const siblings = manual.filter(i => !grouped.checked || rules[i].group === rule.group);
+        for (const [label, offset] of [["↑ Up", -1], ["↓ Down", 1]]) {
+          const other = siblings[siblings.indexOf(index) + offset];
+          const move = button(label, () => {
+            const a = manual.indexOf(index), b = manual.indexOf(other);
+            [manual[a], manual[b]] = [manual[b], manual[a]];
+            manual.forEach((i,n) => rules[i].order = n);
+            reveal(index);
+          });
+          move.disabled = other === undefined;
+          tools.append(move);
+        }
+      }
       const spec = rule.while || rule.if;
       const conditions = spec?.all || spec?.any || (spec ? [spec] : []);
       if ((rule.while && rule.if) || conditions.some(c => !(c.calendar || c.sun || c.state !== undefined)) ||
@@ -377,11 +536,26 @@
       } else {
         conditionGroup(card, rule, refresh);
         for (const action of rule.actions) actionFields(card, rule, action, refresh);
-        card.append(button("+ Action", () => { rule.actions.push({select_set: active}); refresh(); }));
+        card.append(button("+ Action", () => {
+          rule.actions.push(rule.queue ? {overlay_text: "Hello", position: "top"} : {select_set: active});
+          refresh();
+        }));
+        if (rule.when && rule.actions.every(a => "overlay_source" in a || "overlay_text" in a || "sound" in a)) {
+          field(row(card), "Queue notification", !!rule.queue, v => {
+            if (v) rule.queue = true;
+            else delete rule.queue;
+          }, null, {type: "checkbox"});
+          card.append(element("small", {textContent: "Queued events appear one at a time. Their timer starts when shown."}));
+        }
       }
-      cards.append(card);
+      section.append(card);
     });
     if (dialog.open) scheduleCheck(true);
+  }
+
+  function reveal(index) {
+    draw(index);
+    cards.querySelector('[data-index="' + index + '"]').scrollIntoView({block: "nearest"});
   }
 
   async function history() {
@@ -398,7 +572,7 @@
   const draft = () => json.hidden ? rules : JSON.parse(json.value);
   function mode(advanced) {
     json.hidden = !advanced;
-    cards.hidden = $("ruleNew").hidden = advanced;
+    cards.hidden = $("ruleTools").hidden = $("ruleNew").hidden = advanced;
     $("rulesMode").textContent = advanced ? "Form" : "JSON";
     if (advanced) json.value = JSON.stringify(rules, null, 2);
     else draw();
@@ -419,7 +593,7 @@
   };
   $("automations").onclick = async () => {
     try {
-      const response = await request("/automations");
+      const [response] = await Promise.all([request("/automations"), soundPanel.read()]);
       revision = response.headers.get("ETag");
       rules = await response.json();
       original = JSON.stringify(rules);
@@ -434,10 +608,9 @@
     } catch (e) { notice(e.message); }
   };
   $("ruleNew").onclick = () => {
-    rules.push({name: "Rule " + (rules.length + 1), priority: 50, enabled: true,
+    rules.push({name: uniqueName("Rule " + (rules.length + 1)), priority: 50, enabled: true,
       while: {calendar: {start: "08:00", end: "09:00"}}, actions: [{select_set: active}]});
-    draw(rules.length - 1);
-    cards.lastChild.scrollIntoView({block: "nearest"});
+    reveal(rules.length - 1);
   };
   function sampleFields() {
     const keys = new Map();
@@ -455,6 +628,7 @@
       for (const action of rule.actions) {
         const key = action.overlay_source || action.content_source;
         if (key && !keys.has(key)) keys.set(key, undefined);
+        for (const source of action.sources || []) if (source && !keys.has(source)) keys.set(source, undefined);
       }
     }
     const root = $("ruleSamples");
@@ -506,7 +680,7 @@
   }
   live.addEventListener("load", showLive);
   back.onclick = backToLive;
-  dialog.addEventListener("close", backToLive);
+  dialog.addEventListener("close", () => { if (!dialog.open) backToLive(); });
   simulation.ontoggle = () => {
     if (!simulation.open) {
       $("ruleSamples").replaceChildren();
@@ -554,6 +728,8 @@
       $("ruleResult").textContent = [
         "At " + result.time.slice(0,19).replace("T", " ") + " LEDi would show “" + result.scene + "”.",
         result.active.length ? "Active rules · " + result.active.map(r => r.name).join(", ") : "No rule matches these inputs.",
+        ...(result.queued?.length ? ["Queued · " + result.queued.join(", ")] : []),
+        ...(result.sounds || []).map(key => "Sound · " + (soundPanel.library[key] || key) + " (silent preview)"),
         ...result.overlays.map(text => "Overlay · " + text),
         ...Object.entries(result.sources).map(([key, name]) => key + " ← " + name)
       ].join("\n");

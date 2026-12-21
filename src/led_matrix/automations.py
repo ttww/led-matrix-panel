@@ -9,10 +9,11 @@ from functools import lru_cache
 
 from .layout import Layout, SIZE, Window
 from .layout_sets import valid_name
-from .overlays import geometry, label as overlay_label, overlay_window, validate_overlay
+from .overlays import bind_overlay, geometry, number, overlay_window, validate_overlay
 from .registry import MODULES
 from .render import active_display
 from .settings import settings_for
+from .sounds import validate_sound
 from .solar import latest_sun_event, sun_matches, validate_sun
 
 WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -100,6 +101,9 @@ def target(action, scenes):
 
 def validate_action(action, scenes):
     require(isinstance(action, dict), "Expected an action")
+    if "sound" in action or "stop_sound" in action:
+        validate_sound(action)
+        return
     if "overlay_source" in action or "overlay_text" in action:
         validate_overlay(action)
         return
@@ -136,11 +140,13 @@ def validate(rules, scenes):
     for i, rule in enumerate(rules, 1):
         try:
             require(isinstance(rule, dict) and rule.keys() <= {
-                "name", "enabled", "priority", "while", "when", "if", "duration", "actions"
+                "name", "group", "order", "queue", "enabled", "priority", "while", "when", "if", "duration", "actions"
             }, "Invalid rule fields")
             name = rule.get("name")
             require(valid_name(name) and name not in names, "Choose a unique rule name")
             names.add(name)
+            require("group" not in rule or valid_name(rule["group"]), "Choose a group name of up to 64 characters")
+            require(type(rule.get("order", 0)) is int and 0 <= rule.get("order", 0) < 128, "Invalid display order")
             priority = rule.get("priority", 50)
             require(type(priority) is int and 0 <= priority <= 100, "Priority must be 0–100")
             require(type(rule.get("enabled", True)) is bool, "Invalid enabled flag")
@@ -156,6 +162,9 @@ def validate(rules, scenes):
             require(isinstance(actions, list) and 1 <= len(actions) <= 16, "Expected 1–16 actions")
             for action in actions:
                 validate_action(action, scenes)
+            require(type(rule.get("queue", False)) is bool and (not rule.get("queue") or
+                    event and all("overlay_source" in a or "overlay_text" in a or "sound" in a for a in actions)),
+                    "Only events with overlays or sounds can be queued")
         except (ValueError, OverflowError) as exc:
             raise ValueError(f"Rule {i} — {exc}") from exc
 
@@ -220,6 +229,7 @@ class Result:
     scene: str
     layout: Layout
     status: dict
+    sounds: tuple = ()
 
 
 def compose(scenes, scene, actions, owners):
@@ -289,6 +299,12 @@ class Engine:
         self.tests = {}
         self.draft = None
         self.starts = {}
+        self.queued_rules = [rule for rule in reversed(self.ordered) if rule.get("queue")]
+        self.waiting = {}
+        self.trends = {action["overlay_source"]: () for rule in self.ordered for action in rule["actions"]
+                       if action.get("meter", {}).get("kind") == "Trend"}
+        self.visible = {}
+        self.exiting = {}
         self.seen = {}
         self.cached = None
 
@@ -296,14 +312,22 @@ class Engine:
         """Keep running timers and edge detection for unchanged rules."""
         updated = Engine(rules)
         updated.readings = self.readings.copy()
-        old = {r["name"]: r for r in self.ordered}
+        for key in updated.trends:
+            updated.trends[key] = self.trends.get(key, ())
+
+        def behavior(rule):
+            return {k: v for k, v in rule.items() if k not in ("group", "order")}
+
+        old = {r["name"]: behavior(r) for r in self.ordered}
         for rule in updated.ordered:
             name = rule["name"]
-            if old.get(name) == rule:
+            if old.get(name) == behavior(rule):
                 for source, dest in ((self.previous, updated.previous), (self.until, updated.until),
-                                     (self.seen, updated.seen)):
+                                     (self.seen, updated.seen), (self.starts, updated.starts)):
                     if name in source:
                         dest[name] = source[name]
+        unchanged = {r["name"] for r in updated.queued_rules if old.get(r["name"]) == behavior(r)}
+        updated.waiting = {k: v for k, v in self.waiting.items() if k in unchanged}
         return updated
 
     def prime(self, now, tick):
@@ -317,6 +341,10 @@ class Engine:
         require(isinstance(source, str) and source and (value is None or scalar(value)), "Invalid reading")
         if message and not snapshot:
             self.messages.add(source)
+        if source in self.trends:
+            sample = number(value)
+            if sample is not None:
+                self.trends[source] = (*self.trends[source][-31:], sample)
         previous = self.readings.get(source)
         # Compare scalar readings before replacement. JSON booleans are distinct from numbers.
         if (not snapshot and previous and previous.expires > tick
@@ -369,8 +397,38 @@ class Engine:
                     self.seen[name] = day
                     fire = delay < duration
         if fire and ("if" not in rule or matches(rule["if"], now, states)):
-            self.until[name] = tick + duration - delay
+            if rule.get("queue") and self.until.get(name, tick) <= tick:
+                # One pending notification per rule. Retriggers refresh its duration.
+                self.waiting[name] = duration - delay
+            else:
+                self.until[name] = tick + duration - delay
         return max(0, self.until.get(name, tick) - tick)
+
+    def advance_queue(self, now, tick, states):
+        playing = False
+        for rule in self.queued_rules:
+            if self.event(rule, now, tick, states) > 0:
+                playing = True
+        if not playing and self.waiting:
+            name = next(iter(self.waiting))
+            self.until[name] = tick + self.waiting.pop(name)
+
+    def finish_transitions(self, actions, now, tick, bindings):
+        """Keep only the last visible state overlay for each unoccupied box."""
+        current = {}
+        for name, action in actions:
+            if "overlay_text" in action or "overlay_source" in action:
+                current[tuple(geometry(action))] = (name, action)
+        for box, (name, action) in self.visible.items():
+            if box not in current and action.get("transition", "None") != "None" and action.get("_end") is None:
+                self.exiting[box] = (tick + .35, name, dict(action, _end=now.timestamp() + .35))
+        self.visible = current
+        for box, (expires, name, action) in list(self.exiting.items()):
+            if tick >= expires or box in current:
+                del self.exiting[box]
+            else:
+                actions.append((name, action))
+                bindings.append((box, expires))
 
     def test_rule(self, name, tick):
         require(any(rule["name"] == name for rule in self.ordered), "Choose a saved, enabled rule")
@@ -384,7 +442,7 @@ class Engine:
     def resolve(self, scenes, now, tick, manual=None):
         states = self.values(tick)
         selected = scenes.active
-        active, actions, bindings = [], [], []
+        active, actions, bindings, sounds = [], [], [], []
         owners = {}
         if self.draft and tick >= self.draft[1]:
             self.draft = None
@@ -392,6 +450,8 @@ class Engine:
         draft = self.draft[0] if self.draft else None
         ordered = self.ordered if not draft else [*self.ordered, draft]
         starts = {}
+        if self.queued_rules:
+            self.advance_queue(now, tick, states)
         for rule in ordered:
             name = rule["name"]
             test = self.tests.get(name, tick) - tick
@@ -399,7 +459,8 @@ class Engine:
             if rule is draft:
                 test = self.draft[1] - tick
             elif "when" in rule:
-                remaining = self.event(rule, now, tick, states)
+                remaining = (self.until.get(name, tick) - tick if rule.get("queue")
+                             else self.event(rule, now, tick, states))
                 applies = remaining > 0
             else:
                 applies = matches(rule["while"], now, states) and (
@@ -414,18 +475,27 @@ class Engine:
             else:
                 continue
             starts[name] = self.starts.get(name, now.timestamp())
-            for action in rule["actions"]:
-                if "select_set" in action:
+            for index, action in enumerate(rule["actions"]):
+                if "sound" in action or "stop_sound" in action:
+                    sounds.append(((name, index), action))
+                elif "select_set" in action:
                     selected = action["select_set"]
                     owners["Set"] = rule["name"]
                 else:
                     if "overlay_source" in action or "overlay_text" in action or "content_source" in action:
                         source = action.get("overlay_source", action.get("content_source"))
-                        value = states.get(source)
                         age = action.get("max_age", 0)
-                        if age and value is not None and tick - self.readings[source].updated >= age:
-                            value = None
-                        text = overlay_label(action, value, now)
+
+                        def reading(key):
+                            if age and key in self.readings and tick - self.readings[key].updated >= age:
+                                return None
+                            return states.get(key)
+
+                        samples = [reading(key) for key in action.get("sources", [])]
+                        action, text = bind_overlay(action, reading(source), now, samples,
+                                                    self.trends.get(source, ()))
+                        bindings.append((action.get("_level"), action.get("_trend"),
+                                         action.get("appearance", {}).get("color")))
                         if action.get("transition", "None") != "None" or action.get("animation", "None") != "None":
                             end = now.timestamp() + remaining if remaining else None
                             action = dict(action, _start=starts[name], _end=end)
@@ -437,6 +507,7 @@ class Engine:
                         if "content_source" in action:
                             action["settings"] = {**action.get("settings", {}), "style": "Custom text"}
                     actions.append((rule["name"], action))
+        self.finish_transitions(actions, now, tick, bindings)
         self.starts = starts
         self.messages.clear()
         self.changed.clear()
@@ -446,4 +517,4 @@ class Engine:
             layout = compose(scenes, scene, actions, owners) if actions else scenes.layouts[scene]
             self.cached = scenes, key, layout, owners
         return Result(scene, self.cached[2], {"automatic_set": selected, "active": active,
-                                              "sources": self.cached[3]})
+                                              "sources": self.cached[3], "queued": list(self.waiting)}, tuple(sounds))

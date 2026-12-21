@@ -23,6 +23,7 @@ PAGES = {
     "/editor.css": ("editor.css", "text/css"),
     "/lux.js": ("lux.js", "text/javascript"),
     "/gallery.js": ("gallery.js", "text/javascript"),
+    "/sounds.js": ("sounds.js", "text/javascript"),
     "/connections.js": ("connections.js", "text/javascript"),
     "/overlays.js": ("overlays.js", "text/javascript"),
     "/topics.js": ("topics.js", "text/javascript"),

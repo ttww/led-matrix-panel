@@ -33,6 +33,20 @@ to stop an automation. Remove or retarget references before renaming a set.
 A configuration error at startup leaves the receiver running with rules
 inactive. The editor reports the error.
 
+## Organize rules
+
+**Duplicate** creates a disabled copy with a unique name. Review the
+actions before enabling it. Enter or select a **Group** and press
+**Apply group** to move the rule into a collapsible section. Clear the
+field to remove the assignment. **Group rules** switches between grouped
+and flat views.
+
+Sort by name, descending priority or manual order. Use **↑ Up** and
+**↓ Down** within the current group in manual mode. The receiver saves
+`group` and `order` as display metadata with **Save rules**. The browser
+remembers the sort and grouping preferences. Moving cards preserves
+execution priority, original list order for ties and running event timers.
+
 ## Rule format
 
 Use **+ Condition** to add time and state checks. Select **All (AND)** or
@@ -243,18 +257,71 @@ For a door alert, use a Home Assistant trigger and **Text overlay** with
 `Tür ist offen`. **Live overlay → Show → Fixed text** keeps the design and
 removes the data binding. The trigger still determines when the text appears.
 
-Choose **Live overlay → Show → Template** for a single source. For example,
+Choose **Live overlay → Show → Template** to combine readings. For example,
 `CPU {value} °C` uses the formatted reading. Other placeholders are `{raw}`,
 `{source}`, `{date}` and `{time}`. The optional formula accepts numbers,
 `value`, parentheses and `+ - * / %` before decimal formatting. Use
 `value / 1000` for millidegrees. Missing readings and failed calculations
 hide the overlay.
 
-In **Design overlay…**, choose an icon, **Pulse** for the whole overlay or
-**Bounce icon** for just the icon. **Fade** and **Slide** animate the
-entrance and the end of timed events and tests. State rules disappear
-immediately when their condition becomes false. **Play effects** runs
-a preview in the editor only.
+Add up to three further sources with **+ Source**. Use `{value2}`,
+`{value3}` and `{value4}` for them. The primary source controls visibility,
+formulas, value formats and meters. A missing or expired secondary
+reading displays a dash. Decimal precision and timeout apply to all inputs.
+
+Under **Design overlay…** use **+ Value format** to match a value with
+`=`, `>=` or `<=` after calculation and before rounding. Each match can
+replace the displayed value and optionally change the foreground color.
+Later matches take precedence for the fields they set. For example, map
+`on` to `Open` and `off` to `Closed`, or use the following temperature action.
+
+```json
+{
+  "overlay_source": "mqtt.room/temperature",
+  "sources": ["ha.sensor.outside"],
+  "template": "In {value} °C\nOut {value2} °C",
+  "box": [0, 40, 128, 48],
+  "decimals": 1,
+  "formats": [
+    {"op": ">=", "value": "24", "color": "#ffbb00"},
+    {"op": ">=", "value": "28", "color": "#ff4040"}
+  ],
+  "meter": {"kind": "Trend", "min": 10, "max": 35}
+}
+```
+
+- **Meter** draws a bar, battery or trend below the text. Set the range
+  in calculated units. **Trend** stores the last 32 numeric readings
+  in memory while the rule is enabled. Points are spaced by sample,
+  regardless of the interval. History clears when the receiver restarts.
+- **Auto fit text** reduces the font size to fit the box. Explicit line
+  breaks automatically enable fitting for up to eight lines.
+- **Custom PNG** converts a PNG to a 16 × 16 RGBA icon in the browser.
+  A horizontal strip of two to four square frames plays at four frames
+  per second. The rule contains the icon pixels.
+- **Pulse** and **Blink** affect the whole overlay. **Bounce icon** moves
+  the icon. **Fade** and **Slide** animate entry and exit, including
+  state changes. A new overlay in the same box replaces the exiting one.
+  **Play effects** runs a preview in the editor only.
+- Name a **Shared design** to reuse position, typography, colors, icon
+  and effects. Select its name on another overlay. The editor asks before
+  propagating changes to other linked actions. **Independent** unlinks
+  a copy. Designs live in the actions that use them. Removing the last
+  reference removes the design. Text, readings, meters and value formats
+  stay independent.
+
+### Queue notifications
+
+Enable **Queue notification** on events containing only sound, text or live
+overlays. Queued rules share one in-memory queue. The first event runs
+immediately. Later events wait their turn and get their full duration.
+Simultaneous events start in descending priority order. Repeated triggers
+restart the active timer or refresh one pending entry per rule. Waiting
+names appear in the automation status under `queued`. Live overlays
+use readings available at display time. Ordinary rules still follow
+normal overlay priority and can cover a queued notification.
+
+### Position and preview
 
 Choose **Text overlay** for a fixed message or **Live overlay** for a
 reading. **Design overlay…** opens the graphical editor on a 128 × 128
@@ -326,3 +393,50 @@ the previous one. Saving rules ends tests.
 Open **Recent activity** to see the last 100 starts, restarts, panel tests
 and ends in receiver time. Close and reopen the section to refresh it.
 The log is in memory and clears at receiver restart.
+
+## Event sounds
+
+Open **Sounds** in the web editor. Select the output, start with low
+master volume and use **Save & play test tone**. The speakers connected
+to the receiver play the sound. **Play** and **Test sound** use the saved
+device and master volume. **Stop all** also clears pending playback.
+
+The library includes a door chime, notification, confirmation, gong,
+warning and test tone. Import WAV or MP3 clips up to 30 seconds and 16 MiB.
+The browser decodes and mixes the clip to mono. LEDi stores up to 64 uploads
+as 44.1 kHz PCM WAV in the receiver's `sounds/` folder. Names and audio
+settings live in `sounds.json`. Renaming a clip preserves rule references.
+Remove references from all saved rules before deleting a clip.
+
+In **Automations**, add **Play sound** alongside a set change or overlay.
+For example, the following rule plays a chime when the door opens and
+shows a message until it closes.
+
+```json
+{
+  "name": "Entrance",
+  "while": {"state": "ha.binary_sensor.wohnungstuer", "value": "on"},
+  "actions": [
+    {"overlay_text": "Tür ist offen"},
+    {"sound": "chime", "volume": 60, "mode": "once", "cooldown": 30}
+  ]
+}
+```
+
+- **Once** plays on activation. **Repeat** plays a fixed number of times
+  with a pause in seconds. These modes may finish after the rule ends.
+- **While active** repeats with a pause. **Loop** repeats continuously.
+  Both stop when the rule ends. **Stop sound** stops all playback on
+  activation, including pending repeats.
+- A retrigger restarts the sound unless its cooldown is still running.
+  A state rule already true when loaded can activate immediately. Use an
+  event for an actual state transition. A queued notification starts its
+  audio when the rule leaves the notification queue.
+- Audio priority ranges from 0 to 100. Higher values interrupt lower ones.
+  Interrupted continuous actions resume if still active. The audio queue
+  holds up to 32 waiting jobs. Output failures appear under **Sounds**.
+- Master and action volume multiply. Quiet hours cap master volume during
+  the selected interval in receiver time, including across midnight. A cap
+  of zero silences respecting actions. Global mute always wins.
+- **Check triggers** and **Test on panel** are silent. **Test sound** plays
+  one rendition on LEDi, regardless of the repeat or loop settings.

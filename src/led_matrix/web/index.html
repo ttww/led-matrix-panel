@@ -14,6 +14,7 @@
   <script defer src="/editor.js"></script>
   <script defer src="/topics.js"></script>
   <script defer src="/overlays.js"></script>
+  <script defer src="/sounds.js"></script>
   <script defer src="/automations.js"></script>
 </head>
 <body>
@@ -26,6 +27,7 @@
   <button id="retry" hidden>Retry</button>
   <button id="save" disabled title="Save all sets and make the displayed set the default (Ctrl/⌘ + S)">Save</button>
   <button id="reload">Reload</button>
+  <button id="sounds">Sounds</button>
   <button id="connections">Connections</button>
   <button id="automations" disabled>Automations</button>
   <button id="hardware" hidden>Hardware</button>
@@ -138,6 +140,29 @@
   </div>
   <div class="bar"><span id="linksMessage" role="status"></span><button class="primary" id="linksSave">Save connections</button></div>
 </dialog>
+<dialog id="soundDialog" aria-labelledby="soundTitle">
+  <div class="bar"><h2 id="soundTitle">Sounds</h2><button id="soundStop">■ Stop all</button><button id="soundClose">Close</button></div>
+  <div id="soundBody">
+    <div id="soundStatus" role="status"></div>
+    <div class="ruleRow">
+      <label>Audio output<select id="soundOutput"></select></label>
+      <label class="check"><input type="checkbox" id="soundMute">Mute</label>
+    </div>
+    <label>Master volume <output id="soundPercent"></output><input type="range" min="0" max="100" id="soundVolume"></label>
+    <label class="audioRow"><input type="checkbox" id="soundQuiet">Quiet hours · receiver time</label>
+    <div class="ruleRow" id="quietFields">
+      <label>From<input type="time" id="soundFrom"></label>
+      <label>Until<input type="time" id="soundTo"></label>
+      <label>Volume cap <output id="limitPercent"></output><input type="range" min="0" max="100" id="soundLimit"></label>
+    </div>
+    <button id="soundTest">Save &amp; play test tone</button>
+    <div class="audioRow"><h2>Sound library</h2><button id="soundUpload">+ Import WAV / MP3</button></div>
+    <input id="soundFile" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" hidden>
+    <small>Up to 30 seconds per clip. Play uses the saved settings and the speakers on LEDi.</small>
+    <div id="soundList"></div>
+  </div>
+  <div class="bar"><span id="soundMessage" role="status"></span><button class="primary" id="soundSave">Save settings</button></div>
+</dialog>
 <dialog id="rulesDialog" aria-labelledby="rulesHeading">
   <div class="bar"><h2 id="rulesHeading">Automations</h2><button id="rulesMode">JSON</button><button id="rulesClose">Close</button></div>
   <div id="rulesWorkspace">
@@ -149,6 +174,12 @@
   <div id="rulesBody">
     <div id="rulesLive"></div>
     <details id="historyPanel"><summary>Recent activity</summary><div id="ruleHistory"></div></details>
+    <div id="ruleTools">
+      <label>Sort by <select id="ruleSort"><option>Manual</option><option>Name</option><option>Priority</option></select></label>
+      <label><input id="ruleGrouped" type="checkbox" checked> Group rules</label>
+      <button id="ruleCollapse">Collapse all</button>
+    </div>
+    <datalist id="ruleGroups"></datalist>
     <div id="ruleCards"></div>
     <button id="ruleNew">+ Add rule</button>
     <textarea id="ruleJSON" aria-label="Rules JSON" spellcheck="false" hidden></textarea>
@@ -191,23 +222,42 @@
         <img id="overlayImage" alt="Overlay preview" draggable="false">
         <div id="overlayBox" tabindex="0" aria-label="Move overlay with arrow keys, hold Shift to resize"><span></span></div>
       </div>
-      <small>Drag to move · Drag the corner to resize</small>
-      <label id="sampleLabel">Preview value<input id="overlaySample"></label>
-      <button id="overlayPlay">Play effects</button> <small>The panel stays unchanged.</small>
+      <div class="overlaySamplesPanel">
+        <small>Drag to move · Drag the corner to resize</small>
+        <label id="sampleLabel">Preview value<input id="overlaySample"></label>
+        <div id="overlaySamples"></div>
+        <button id="overlayPlay">Play effects</button> <small>The panel stays unchanged.</small>
+      </div>
     </div>
     <div id="overlayControls">
+      <label class="overlayWide">Shared design name · optional<input id="overlayDesign" maxlength="64" placeholder="Independent"></label>
+      <small class="overlayWide">Name a design to reuse its position, style and effects in other rules.</small>
       <div class="overlayPresets"><button id="overlayTop">Top</button><button id="overlayMiddle">Middle</button><button id="overlayBottom">Bottom</button><button id="overlayFull">Full width</button></div>
       <div id="overlayCoords"></div>
       <label>Font<select id="overlayFont"></select></label>
       <label>Size (px)<input id="overlaySize" type="number" min="1" max="64"></label>
-      <label>Icon<select id="overlayIcon"><option>None</option><option>Door</option><option>Bell</option><option>Thermometer</option><option>Heart</option><option>Warning</option><option>Power</option><option>Sun</option></select></label>
-      <label>Animation<select id="overlayAnimation"><option>None</option><option>Pulse</option><option value="Bounce">Bounce icon</option></select></label>
+      <label>Icon<select id="overlayIcon"><option>None</option><option>Door</option><option>Bell</option><option>Thermometer</option><option>Heart</option><option>Warning</option><option>Power</option><option>Sun</option><option>Custom PNG</option></select></label>
+      <label>Animation<select id="overlayAnimation"><option>None</option><option>Pulse</option><option>Blink</option><option value="Bounce">Bounce icon</option></select></label>
+      <label class="overlayWide" id="iconFileLabel">PNG · one icon or 2–4 square frames side by side<input type="file" id="iconFile" accept="image/png"></label>
       <label>Transition<select id="overlayTransition"><option>None</option><option>Fade</option><option>Slide</option></select></label>
       <label>Short text<select id="overlayMotion"><option>Center</option><option>Scroll</option></select></label>
+      <label class="overlayWide fitLabel"><input type="checkbox" id="overlayFit"> Auto fit text · line breaks always fit</label>
       <label>Text color<input type="color" id="overlayColor"></label>
       <label>Text opacity <output id="textPercent"></output><input type="range" min="0" max="100" id="overlayOpacity"></label>
       <label>Background<input type="color" id="overlayBackground"></label>
       <label>Background opacity <output id="bgPercent"></output><input type="range" min="0" max="255" id="overlayAlpha"></label>
+      <div class="overlayWide" id="overlayData">
+        <label>Meter<select id="overlayMeter"><option>None</option><option>Bar</option><option>Battery</option><option>Trend</option></select></label>
+        <div id="overlayRange">
+          <label>Minimum<input type="number" step="any" id="meterMin"></label>
+          <label>Maximum<input type="number" step="any" id="meterMax"></label>
+        </div>
+        <small id="meterHint">Allow room below the text. Trend shows the last 32 readings.</small>
+        <strong>Value formats</strong>
+        <small>Match the calculated value. Later matches override earlier ones.</small>
+        <div id="overlayFormats"></div>
+        <button id="formatNew">+ Value format</button>
+      </div>
     </div>
   </div>
   <div class="bar"><small id="overlayFeedback" role="status"></small><button class="primary" id="overlayApply">Apply to draft</button></div>

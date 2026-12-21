@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
+from pathlib import Path
 
 from .hardware import matrix_user
 from .hardware_control import manual_profile_path, poll_control, read_message, write_profile
@@ -58,6 +59,10 @@ def validate_profile(defaults, overrides):
             raise ValueError(f"Unknown hardware option: {name}")
         if not valid:
             raise ValueError(f"Invalid hardware option: {name}")
+    if Path("/sys/module/snd_bcm2835").is_dir():
+        if options.get("disable_hardware_pulsing") is False:
+            raise ValueError("Onboard audio requires software-timed LED pulses")
+        options["disable_hardware_pulsing"] = True
     tuning = {name: value for name, value in options.items() if name not in BASE_OPTIONS}
     return {name: options[name] for name in sorted(BASE_OPTIONS)} | {"tuning": tuning}
 

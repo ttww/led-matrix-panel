@@ -45,6 +45,12 @@ class ConnectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 subscriptions([], "mqtt", [key])
 
+    def test_template_sources_subscribe_to_both_adapters(self):
+        rules = [{"actions": [{"overlay_source": "mqtt.indoor",
+                               "sources": ["ha.sensor.outside", "mqtt.power::watts"]}]}]
+        self.assertEqual(set(subscriptions(rules, "mqtt", [])), {"indoor", "power"})
+        self.assertEqual(set(subscriptions(rules, "ha", [])), {"sensor.outside"})
+
     def test_ha_snapshot_changes_and_disconnect(self):
         trigger, finish = threading.Event(), threading.Event()
 

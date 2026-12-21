@@ -29,10 +29,17 @@ routes on the same port as layout sync.
 | `PUT /automations` | JSON array of rules, up to 512 KiB, optional `If-Match` | `204` with the new ETag |
 | `GET /ha/entities` | None | `200` HA connection state and entity snapshot with scalar attributes |
 | `GET /automations/history` | None | `200` up to 100 recent events, newest first |
-| `POST /automations/overlay.png` | JSON object with `action` and optional scalar `sample` and animation time `phase` in seconds, up to 16 KiB | `200` 128 × 128 preview PNG |
+| `POST /automations/overlay.png` | JSON object with `action` and optional scalar `sample`, up to three extra `samples` and animation time `phase` in seconds, up to 16 KiB | `200` 128 × 128 preview PNG |
 | `POST /automations/test` | `{"name":"Existing rule"}` or a draft object under `rule`, optional rules ETag in `If-Match` | `204` five-second panel test |
 | `GET /automations/status` | None | `200` JSON with automatic selection, active rules, sources and startup error |
-| `POST /automations/simulate` | JSON object, up to 512 KiB | `200` resolved status, time, scene, overlay texts and windows without live changes |
+| `POST /automations/simulate` | JSON object, up to 512 KiB | `200` resolved status, time, scene, overlay texts, silent sound actions and windows without live changes |
+| `GET /sounds` | None | `200` devices, library, settings, playback and error status |
+| `POST /sounds/settings` | Full `config` object from `GET /sounds` | `204` |
+| `POST /sounds/play` | Sound action, e.g. `{"sound":"chime","volume":40}` | `204` queued for a single play |
+| `POST /sounds/stop` | None | `204` stops playback and clears the queue |
+| `POST /sounds/upload` | 44.1 kHz mono 16-bit PCM WAV, up to 30 seconds, URL-encoded `X-Sound-Name` header | `201` with clip ID |
+| `POST /sounds/rename` | JSON with `id` and `name` | `204` |
+| `POST /sounds/delete` | JSON with `id` | `204` for an unused uploaded clip |
 | `GET /inputs` | None | `200` JSON input state and recent button events |
 | `POST /inputs/<button>` | No body. Button is `previous`, `next` or `power` | `204` |
 

@@ -275,6 +275,8 @@ command and open
   reach the port can control the display. Keep the port on a trusted network.
 - Configure [MQTT and Home Assistant](docs/automations.md#mqtt-and-home-assistant)
   under **Connections** to monitor values, trigger rules and feed a ticker.
+- Open [**Sounds**](docs/automations.md#event-sounds) to choose the ALSA
+  output, set quiet hours and import WAV or MP3 clips for **Play sound**.
 - Open [**Automations**](docs/automations.md) to create and simulate
   calendar, sun and sensor rules. Choose **Live overlay** or **Text overlay**,
   then [**Design overlay…**](docs/automations.md#design-overlays) to position

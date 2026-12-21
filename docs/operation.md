@@ -63,3 +63,24 @@ preview has no effect on the running layout. To keep the last published state
 after reboot, leave the receiver directory and its asset cache in place.
 
 See the [HTTP API reference](http-api.md) for request formats and responses.
+
+## Audio output
+
+The Linux receiver uses ALSA `aplay` from `alsa-utils` and needs write
+access to the selected playback device. **Sounds** lists ALSA card IDs and
+PCM device numbers. Automatic selection prefers Headphones, then the first
+non-HDMI device. A pinned output stays selected across card renumbering.
+Device discovery runs again when playing and when opening the sound panel.
+
+On LEDi's Pi 3 B+, the analog jack shares a hardware resource with
+hardware-timed matrix pulses. The active hardware profile uses
+`disable_hardware_pulsing: true`. The systemd drop-in
+`/etc/systemd/system/led-matrix.service.d/ledi-analog.conf` loads
+`snd_bcm2835` with `enable_headphones=1 enable_hdmi=0` before the service
+starts. The original boot settings and module blacklist remain in place.
+The application requires software-timed pulses while that module is loaded.
+
+To migrate to USB, select the USB output in **Sounds**, save and test it.
+To recover hardware pulse timing on this installation, remove the analog
+drop-in, reload systemd and reboot. Verify that `snd_bcm2835` is absent
+before clearing **Disable hardware pulsing** in the hardware editor.

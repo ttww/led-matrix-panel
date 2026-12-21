@@ -23,32 +23,73 @@ def draw_overlay(tile, window, settings, context, draw_text):
     transition = fx["transition"]
     original = tile.copy()
     icon = ICONS.get(fx["icon"])
+    pixels = fx.get("pixels")
     scale = context.scale
-    unit = max(1, min(window.height - 2, window.width // 3) // 8) * scale
-    inset = 0 if not icon else len(icon[0]) * unit + 4 * scale
+    color = (*rgba_color(settings["color"])[:3], round(255 * settings["opacity"] / 100))
+    size = min(window.height - 2, window.width // 3, 32)
+    unit = max(1, size // 8) * scale
+    if pixels:
+        width = height = max(1, size) * scale
+    elif icon:
+        width, height = len(icon[0]) * unit, len(icon) * unit
+    else:
+        width = 0
+    inset = width + 4 * scale if width else 0
     if inset >= tile.width:
         inset = 0
-    if not inset:
+    meter = fx.get("meter")
+    strip = {"Battery": 8, "Bar": 4, "Trend": 10}.get(meter, 0) * scale
+    if strip >= tile.height or tile.width - inset < 12 * scale:
+        strip = 0
+    if not inset and not strip:
         draw_text(tile, window, settings, context)
     else:
-        text = tile.crop((inset, 0, tile.width, tile.height))
+        text = tile.crop((inset, 0, tile.width, tile.height - strip))
         draw_text(text, window, settings, context)
-        tile.paste(text, (inset, 0))
-        side = original.crop((0, 0, inset, tile.height))
         *rgb, alpha = rgba_color(settings["background"])
-        paint_background(side, tuple(rgb), alpha)
-        draw = ImageDraw.Draw(side, "RGBA")
-        top = (side.height - len(icon) * unit) // 2
-        if fx["animation"] == "Bounce":
-            top += round(2 * scale * math.sin(elapsed * math.tau))
-        color = (*rgba_color(settings["color"])[:3], round(255 * settings["opacity"] / 100))
-        for y, row in enumerate(icon):
-            for x, bit in enumerate(row):
-                if bit == "1":
-                    left, up = 2 * scale + x * unit, top + y * unit
-                    draw.rectangle((left, up, left + unit - 1, up + unit - 1), fill=color)
-        tile.paste(side, (0, 0))
+        paint_background(tile, tuple(rgb), alpha)
+        tile.paste(text, (inset, 0))
+        draw = ImageDraw.Draw(tile, "RGBA")
+        if inset:
+            top = (tile.height - height) // 2
+            if fx["animation"] == "Bounce":
+                top += round(2 * scale * math.sin(elapsed * math.tau))
+            if pixels:
+                offset = (int(elapsed * 4) % (len(pixels) // 2048)) * 2048
+                image = Image.frombytes("RGBA", (16, 16), bytes.fromhex(pixels[offset:offset + 2048]))
+                image = image.resize((width, height), Image.Resampling.NEAREST)
+                mask = image.getchannel("A").point(lambda v: v * color[3] // 255)
+                tile.paste(image, (2 * scale, top), mask)
+            else:
+                for y, row in enumerate(icon):
+                    for x, bit in enumerate(row):
+                        if bit == "1":
+                            left, up = 2 * scale + x * unit, top + y * unit
+                            draw.rectangle((left, up, left + unit - 1, up + unit - 1), fill=color)
+        if strip:
+            x, y = inset + scale, tile.height - strip + scale
+            right, bottom = tile.width - scale, tile.height - scale
+            if meter == "Battery":
+                right -= 2 * scale
+                draw.rectangle((x, y, right - 1, bottom - 1), outline=color, width=scale)
+                draw.rectangle((right, y + 2 * scale, right + 2 * scale - 1, bottom - 2 * scale - 1), fill=color)
+                x, y, right, bottom = x + 2 * scale, y + 2 * scale, right - 2 * scale, bottom - 2 * scale
+            if meter == "Trend":
+                values = fx["trend"]
+                step = (right - x - 1) / max(1, len(values) - 1)
+                points = [(right - 1 - round(i * step), bottom - 1 - round(v * (bottom - y - 1)))
+                          for i, v in enumerate(reversed(values))]
+                draw.line(points, fill=color, width=scale)
+                end_x, end_y = points[0]
+                draw.rectangle((end_x - scale, end_y - scale, end_x, end_y), fill=color)
+            else:
+                fill = round((right - x) * fx["level"])
+                draw.rectangle((x, y, right - 1, bottom - 1), fill=(*color[:3], color[3] // 4))
+                if fill:
+                    draw.rectangle((x, y, x + fill - 1, bottom - 1), fill=color)
     amount = 1.0
+    if fx["animation"] == "Blink" and elapsed % 1 >= .6:
+        amount = 0
     if fx["animation"] == "Pulse":
         amount = .75 + .25 * math.cos(elapsed * math.tau / 1.6)
     if transition != "None":

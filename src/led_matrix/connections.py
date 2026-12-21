@@ -41,9 +41,10 @@ def subscriptions(rules, kind, watch):
                     if key.startswith(kind + "."):
                         keys.add(key[len(kind)+1:])
             for action in rule.get("actions", []):
-                key = action.get("content_source", action.get("overlay_source", ""))
-                if key.startswith(kind + "."):
-                    keys.add(key[len(kind)+1:])
+                primary = action.get("content_source", action.get("overlay_source", ""))
+                for key in (primary, *action.get("sources", [])):
+                    if key.startswith(kind + "."):
+                        keys.add(key[len(kind)+1:])
     targets = {}
     for key in sorted(keys):
         topic, sep, path = key.partition("::")

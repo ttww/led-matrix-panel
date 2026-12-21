@@ -587,6 +587,7 @@ function readings(state) {
   $("running").textContent = automation.error || (running.length ? "Active · " + running.join(", ") : "");
   const owners = Object.entries(automation.sources).map(([field, name]) =>
     field + " ← " + (field === "Set" && state.manual_seconds > 0 ? "Manual" : name));
+  if (automation.queued?.length) owners.unshift("Queued · " + automation.queued.join(", "));
   $("rulesLive").textContent = [$("running").textContent || "No rules active", ...owners].join("\n");
   const seconds = Math.ceil(state.manual_seconds || 0);
   $("manual").textContent = seconds ? `Back to ${automation.automatic_set} in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";

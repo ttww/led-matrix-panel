@@ -388,3 +388,42 @@ class WebEditorTests(unittest.TestCase):
             tick.return_value = 205
             self.assertEqual(self.server.layout.windows[-1].content, "Saved")
         self.assertEqual(self.request("GET", "/automations"), (tag, [saved]))
+
+    def test_sound_action_only_plays_on_real_activation(self):
+        self.request("GET", "/sounds.js")
+        rule = {"name": "Door", "while": {"state": "door", "value": "on"},
+                "actions": [{"sound": "chime"}, {"overlay_text": "Open"}]}
+        with patch.object(self.server.sounds, "enqueue") as enqueue:
+            self.request("PUT", "/automations", [rule], status=204)
+            result = self.request("POST", "/automations/simulate", {"states": {"door": "on"}})[1]
+            self.assertEqual(result["sounds"], ["chime"])
+            self.assertEqual(result["overlays"], ["Open"])
+            self.request("POST", "/automations/test", {"rule": dict(rule, name="Draft")}, status=204)
+            enqueue.assert_not_called()
+            self.server.update_state("door", "on")
+            self.server.update_state("door", "on")
+            self.server.effective()
+            self.assertEqual(enqueue.call_count, 1)
+            self.server.update_state("door", "off")
+            self.server.update_state("door", "on")
+            self.assertEqual(enqueue.call_count, 2)
+
+    def test_sound_http_library_and_controls(self):
+        import wave
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as stream:
+            stream.setparams((1, 2, 44100, 0, "NONE", ""))
+            stream.writeframes(bytes(4410))
+        key = self.request("POST", "/sounds/upload", buf.getvalue(), {"X-Sound-Name": "T%C3%BCr"}, 201)[1]["id"]
+        state = self.request("GET", "/sounds")[1]
+        self.assertEqual(state["library"][key], "Tür")
+        self.request("POST", "/sounds/rename", {"id": key, "name": None}, status=400)
+        self.request("POST", "/sounds/rename", {"id": key, "name": "Bell"}, status=204)
+        self.request("POST", "/sounds/settings", dict(state["config"], mute=True), status=204)
+        self.request("POST", "/sounds/play", {"sound": key}, status=400)
+        self.request("POST", "/sounds/stop", {}, status=204)
+        self.request("POST", "/sounds/delete", {"id": key}, status=204)
+        self.request("PUT", "/automations", [{"name": "A", "while": {"state": "power", "value": True},
+                                              "actions": [{"sound": key}]}], status=400)
+        self.request("POST", "/sounds/play", {"sound": "test"}, {"Origin": "http://other"}, 403)
+        self.request("GET", "/sounds", headers={"Origin": "http://other"}, status=403)
