@@ -11,8 +11,6 @@ I use a Raspberry Pi and four 64×64 RGB panels, but the panel count and layout 
 
 I build scenes on my laptop and see the changes live on the matrix. I can position and resize widgets freely, set their stacking order and adjust colors, fonts and transparency. I can also save scenes and switch between them via the HTTP API.
 
-![The same scene in the desktop editor](https://raw.githubusercontent.com/ttww/led-matrix-panel/main/previews/readme/example-editor.jpg)
-
 **Available widgets**
 
 - Analog and digital clocks in several styles, date and scrolling text
@@ -27,7 +25,7 @@ For smoother edges, I can render at up to 512×512 and choose from six filters t
 
 ![A few pictures from the slideshow](https://raw.githubusercontent.com/ttww/led-matrix-panel/main/previews/readme/art-styles.png)
 
-The [code, wiring notes and simulator are on GitHub](https://github.com/ttww/led-matrix-panel). You can try the editor without any hardware.
+The [code, wiring notes and web editor are on GitHub](https://github.com/ttww/led-matrix-panel). You can try the editor without any hardware.
 
 Cheers,  
 Thomas

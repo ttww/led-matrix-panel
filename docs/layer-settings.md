@@ -30,7 +30,7 @@ the [artwork catalog](artwork-catalog.md) and in `GET /modules` under
 `modules.gallery.groups`. The `catalog` map contains each collection's titles.
 
 For example, these settings alternate between two photos and the entire
-catalog on the desktop. Replace both paths with uploaded asset references
+catalog in a local layout. Replace both paths with uploaded asset references
 for the receiver.
 
 ```json
@@ -51,7 +51,7 @@ each nonempty collection once per round and draws from its own queue.
 Each draw moves one of the first ten images to the back. For fewer than
 20 images the draw window is half the queue size, rounded down to at least one.
 Slideshow and random playback use Unix time. Synchronized clocks, matching
-settings and identical image order keep the desktop and receiver in sync.
+settings and identical image order keep multiple receivers in sync.
 
 **fit** preserves the entire image, **fill** crops centrally and **stretch**
 changes the proportions. **auto** fits photos and looks for artwork variants
@@ -293,6 +293,7 @@ Switch back to **Custom text** to resume the saved message.
 | Key | Default | Accepted values |
 | --- | --- | --- |
 | `style` | `"Custom text"` | `"Custom text"`, `"Wise sayings"` |
+| `motion` | `"Scroll"` | `"Scroll"` or `"Center"` for custom text. Long text always scrolls. |
 | `languages` | `["de"]` | Nonempty list of distinct catalog codes. Bundled codes are `de`, `en`, `es`, `fr`, `it` |
 | `plays` | `1` | Integer 1–10 passes of each saying |
 | `pause` | `0` | Integer 0–600 s between sayings |

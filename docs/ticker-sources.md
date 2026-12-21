@@ -21,7 +21,7 @@ Blank lines and lines beginning with `#` are ignored.
   first line and at least one entry below it. The filename stem is the code
   stored in the layout. Choose a font that covers the characters you need.
 - Keep each ID and each text unique within its file. Reserve `|` for field
-  separators. Save as UTF-8 and restart the simulator to load the changes.
+  separators. Save as UTF-8 and restart the receiver to load the changes.
   For the panel, run `./copy_to_ledi.sh` and restart the receiver service.
   The copy script checks the catalogs before transfer and reports invalid
   entries with their file and line number.

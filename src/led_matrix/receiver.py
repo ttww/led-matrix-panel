@@ -1,5 +1,6 @@
 """Headless display receiver with an HTTP preview."""
 
+import base64
 import hashlib
 import io
 import json
@@ -10,15 +11,19 @@ from datetime import datetime
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
+from urllib.parse import unquote
 from uuid import uuid4
 
 from PIL import Image
 
+from .automations import Engine, scalar, validate
+from .overlays import label as overlay_label, overlay_window, validate_overlay
+from .connections import Connections, validate_sources
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
-from .layout import SIZE, Layout
+from .layout import SIZE, Layout, write_layout
 from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .registry import MODULES
@@ -36,6 +41,7 @@ img{width:90vmin;image-rendering:pixelated}</style>
 <script>watchPreview(document.querySelector('img'), '/frame.png?live')</script>"""
 
 
+MANUAL_SECONDS = 300
 FRAME_INTERVAL = 1 / FRAME_RATE
 
 
@@ -139,25 +145,6 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.reply(404)
 
 
-class BrowserPreview(ThreadingHTTPServer):
-    """Expose the editor's current frame over a read-only loopback port."""
-
-    def __init__(self, frame):
-        self.frame = frame
-        self.preview = None
-        self.preview_cache = PreviewCache()
-        super().__init__(("127.0.0.1", 0), PreviewHandler)
-        Thread(target=self.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True).start()
-
-    @property
-    def url(self):
-        return f"http://127.0.0.1:{self.server_port}/"
-
-    def close(self):
-        self.shutdown()
-        self.server_close()
-
-
 class Handler(PreviewHandler):
     def do_GET(self):
         path = self.path.partition("?")[0]
@@ -182,13 +169,33 @@ class Handler(PreviewHandler):
             self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
         elif path == "/hardware":
             self.hardware_request("read")
-        elif path in ("/inputs", "/modules", "/layout"):
+        elif path in ("/ha/entities", "/automations/history", "/connections", "/connections/status", "/inputs", "/modules", "/layout", "/automations", "/automations/status"):
             if not self.control_allowed():
                 self.reply(403)
                 return
             etag = None
             if path == "/inputs":
                 payload = self.server.input_status()
+            elif path == "/ha/entities":
+                with self.server.layout_lock:
+                    ha = self.server.connections.links["ha"]
+                    payload = {"state": ha.status["state"], "entities": ha.entities.copy()}
+            elif path == "/automations/history":
+                with self.server.layout_lock:
+                    payload = list(reversed(self.server.history))
+            elif path in ("/connections", "/connections/status"):
+                with self.server.layout_lock:
+                    if path == "/connections":
+                        payload = self.server.connections.public()
+                        etag = self.server.connections.etag
+                    else:
+                        payload = self.server.connections.status()
+            elif path == "/automations":
+                with self.server.layout_lock:
+                    payload = self.server.rules
+                    etag = self.server.rules_etag
+            elif path == "/automations/status":
+                payload = self.server.input_status()["automations"]
             elif path == "/modules":
                 payload = editor_schema(self.server.hardware is not None)
             else:
@@ -205,7 +212,63 @@ class Handler(PreviewHandler):
 
     def do_POST(self):
         prefix, _, action = self.path.rpartition("/")
-        if prefix == "/assets" and action in ("photo", "font"):
+        if self.path == "/automations/overlay.png":
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 < size <= 16384:
+                    self.reply(413)
+                    return
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict) or not isinstance(data.get("action"), dict):
+                    raise ValueError("Expected overlay action")
+                action = data["action"]
+                if not ("overlay_text" in action or "overlay_source" in action):
+                    raise ValueError("Expected overlay source or text")
+                validate_overlay(action)
+                value = data.get("sample", "")
+                if not scalar(value):
+                    raise ValueError("Expected a sample value")
+                content = overlay_label(action, value)
+                if not content:
+                    raise ValueError("No text to display. Check the sample and formula.")
+                now = datetime.now().astimezone()
+                phase = data.get("phase", 0)
+                if type(phase) not in (int, float) or not 0 <= phase <= 3600:
+                    raise ValueError("Invalid preview time")
+                if "phase" in data:
+                    start = now.timestamp() - phase
+                    action = dict(action, _start=start, _end=start + 2)
+                window = overlay_window("preview", action, content)
+                image = render(Layout([window]), now, phase, self.server.directory,
+                               native=True, backdrop=self.server.frame)
+                buf = io.BytesIO()
+                image.save(buf, format="PNG")
+                self.reply(200, buf.getvalue(), "image/png")
+            except (ValueError, RecursionError, OverflowError) as exc:
+                self.reply(400, str(exc).encode(errors="replace"))
+        elif self.path == "/mqtt/browser":
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 < size <= 1024:
+                    self.reply(413)
+                    return
+                data = json.loads(self.rfile.read(size))
+                with self.server.layout_lock:
+                    result = self.server.connections.browse(data)
+                self.reply(200, json.dumps(result).encode(), "application/json")
+            except (ValueError, RecursionError) as exc:
+                self.reply(400, str(exc).encode())
+        elif self.path == "/automations/test":
+            self.automation_request(test=True)
+        elif self.path == "/automations/simulate":
+            self.automation_request(simulate=True)
+        elif prefix == "/assets" and action in ("photo", "font"):
             if not self.control_allowed():
                 self.reply(403)
                 return
@@ -266,8 +329,63 @@ class Handler(PreviewHandler):
         status, response = self.server.hardware.request(action, profile)
         self.reply(status, json.dumps(response).encode(), "application/json")
 
+    def automation_request(self, simulate=False, connections=False, test=False):
+        if not self.control_allowed():
+            self.reply(403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "-1"))
+            if not 0 < size <= MAX_LAYOUT:
+                self.reply(413)
+                return
+            data = json.loads(self.rfile.read(size))
+            with self.server.layout_lock:
+                if simulate:
+                    result, preview = self.server.simulate(data)
+                elif connections:
+                    links = self.server.connections
+                    if self.headers.get("If-Match", links.etag) != links.etag:
+                        self.reply(412, b"Connections changed elsewhere. Reopen Connections.")
+                        return
+                    links.save(data)
+                    etag = links.etag
+                else:
+                    if self.headers.get("If-Match", self.server.rules_etag) != self.server.rules_etag:
+                        self.reply(412, b"Rules changed elsewhere. Reopen Automations.")
+                        return
+                    if test:
+                        if not isinstance(data, dict):
+                            raise ValueError("Expected a rule name")
+                        if "rule" in data:
+                            rule = data["rule"]
+                            validate([rule], self.server.scenes)
+                            validate_sources([rule])
+                            self.server.engine.test_draft(rule, time.monotonic())
+                        else:
+                            self.server.engine.test_rule(data.get("name"), time.monotonic())
+                        self.server.effective()
+                    else:
+                        self.server.save_rules(data)
+                    etag = self.server.rules_etag
+            if simulate:
+                # Render outside the layout lock so a preview cannot stall the panel.
+                if preview:
+                    buf = io.BytesIO()
+                    preview().save(buf, format="PNG")
+                    result["preview"] = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+                self.reply(200, json.dumps(result).encode(), "application/json")
+            else:
+                self.reply(204, etag=etag)
+        except (ValueError, RecursionError, OverflowError) as exc:
+            self.reply(400, str(exc).encode(errors="replace"))
+        except OSError as exc:
+            self.reply(500, str(exc).encode())
+
     def do_PUT(self):
         name = self.path[1:]
+        if name in ("automations", "connections"):
+            self.automation_request(connections=name == "connections")
+            return
         if name == "hardware":
             self.hardware_request("apply")
             return
@@ -296,9 +414,11 @@ class Handler(PreviewHandler):
                             and self.server.snapshot() != json.loads(data)):
                         self.reply(412, b"Receiver has a different layout")
                         return
-                    self.server.accept_layout(data, save=self.headers.get("X-Save-Layout") == "1")
+                    manual = self.headers.get("X-Manual-Set")
+                    self.server.accept_layout(data, save=self.headers.get("X-Save-Layout") == "1",
+                                              manual=unquote(manual) if manual is not None else None)
                     if self.headers.get("X-Select-Set") == "1":
-                        self.server.scene = self.server.scenes.active
+                        self.server.manual_scene = None
                     etag = self.server.etag
             else:
                 if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
@@ -343,16 +463,130 @@ class Receiver(ThreadingHTTPServer):
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.scenes, self.frame_directory = scenes, frame_directory
         self.saved = (scenes, frame_directory)
-        self.scene = scenes.active
+        self.manual_scene = None
+        self.history = deque(maxlen=100)
+        self.active_rules = {}
+        self.manual_until = 0
+        self.rules_path = directory / "automations.json"
+        self.rules_etag = f'"{uuid4().hex}"'
+        self.rules = []
+        self.rules_error = None
+        try:
+            if self.rules_path.exists():
+                self.rules = json.loads(self.rules_path.read_text(encoding="utf-8"))
+                validate(self.rules, self.scenes)
+                validate_sources(self.rules)
+        except (ValueError, OSError, RecursionError) as exc:
+            self.rules_error = str(exc)
+            print(f"Automations inactive: {exc}", flush=True)
+        self.engine = Engine([] if self.rules_error else self.rules)
+        self.engine.update("power", self.power, time.monotonic())
+        self.engine.update("lux", self.lux, time.monotonic())
+        self.weather_cache = self.forecast_cache = None
         self.preview_cache = PreviewCache()
         self.frame, self.preview = render_tick(self.layout, datetime.now().astimezone(), 0,
                                                frame_directory, {}, {}, {}, None, True, None)
         super().__init__((bind, port), Handler)
         self.local_only = self.server_address[0].startswith("127.")
+        self.connections = Connections(self)
+        self.connections.refresh()
+
+    def server_close(self):
+        if hasattr(self, "connections"):
+            self.connections.close()
+        super().server_close()
+
+    def select_manual(self, name):
+        self.manual_scene = name
+        self.manual_until = time.monotonic() + MANUAL_SECONDS
+
+    def save_rules(self, rules):
+        validate(rules, self.scenes)
+        validate_sources(rules)
+        write_layout(self.rules_path, rules)
+        self.engine = self.engine.reconfigure(rules)
+        self.connections.refresh()
+        self.rules, self.rules_error = rules, None
+        self.rules_etag = f'"{uuid4().hex}"'
+        self.effective()
+
+    def simulate(self, data):
+        if not isinstance(data, dict) or not isinstance(data.get("states", {}), dict):
+            raise ValueError("Expected simulation settings")
+        rules = data.get("rules", self.rules)
+        validate(rules, self.scenes)
+        validate_sources(rules)
+        now = datetime.now().astimezone()
+        if "time" in data:
+            if not isinstance(data["time"], str):
+                raise ValueError("Expected local date and time")
+            now = datetime.fromisoformat(data["time"]).astimezone()
+        engine = Engine(rules)
+        tick = time.monotonic()
+        for key, value in self.engine.values(tick).items():
+            engine.update(key, value, self.engine.readings[key].updated - tick)
+        engine.prime(now, 0)
+        for key, value in data.get("states", {}).items():
+            engine.update(key, value, 0, message=key.startswith("mqtt."))
+        result = engine.resolve(self.scenes, now, 0)
+        preview = None
+        if data.get("preview") is True:
+            # Show the settled overlay even for a newly triggered fade or slide.
+            for window in result.layout.windows:
+                if hasattr(window, "effects"):
+                    window.effects["transition"] = "None"
+            weather = self.weather_cache.snapshot() if self.weather_cache else {}
+            forecast = self.forecast_cache.snapshot() if self.forecast_cache else {}
+            lux = engine.values(0).get("lux")
+            if lux is not None and (type(lux) not in (int, float) or not 0 <= lux <= 1_000_000):
+                raise ValueError("Enter a numeric lux reading between 0 and 1000000")
+            preview = partial(render, result.layout, now, 0, self.frame_directory, weather.get,
+                              forecast.get, layer_states={}, ambient_lux=lux,
+                              native=True, system_stats=self.system_monitor.snapshot)
+        return {**result.status, "scene": result.scene, "time": now.isoformat(timespec="seconds"),
+                "overlays": [w.content for w in result.layout.windows if w.id.startswith("@reading:")],
+                "windows": [vars(w) for w in result.layout.windows]}, preview
+
+    def effective(self):
+        tick = time.monotonic()
+        manual = self.manual_scene if tick < self.manual_until else None
+        now = datetime.now().astimezone()
+        result = self.engine.resolve(self.scenes, now, tick, manual)
+        active = {r["name"]: (self.engine.tests if r.get("test") else self.engine.until).get(r["name"])
+                  for r in result.status["active"]}
+        if self.engine.draft:
+            rule, until = self.engine.draft
+            active[rule["name"]] = until
+        if active != self.active_rules:
+            for name in sorted(active.keys() | self.active_rules.keys()):
+                if name not in active:
+                    event = "Ended"
+                elif (self.engine.tests.get(name, tick) > tick or
+                      self.engine.draft and self.engine.draft[0]["name"] == name):
+                    event = "Panel test"
+                elif name not in self.active_rules:
+                    event = "Started"
+                elif active[name] != self.active_rules[name]:
+                    event = "Restarted"
+                else:
+                    continue
+                self.history.append({"time": now.isoformat(timespec="seconds"), "name": name, "event": event})
+            self.active_rules = active
+        return result
+
+    def update_state(self, source, value, *, ttl=None, snapshot=False):
+        """Adapters deliver snapshots on connect and transitions thereafter."""
+        with self.layout_lock:
+            self.engine.update(source, value, time.monotonic(), ttl, snapshot=snapshot)
+            self.effective()
+
+    @property
+    def scene(self):
+        return self.effective().scene
 
     @property
     def layout(self):
-        return self.scenes.layouts[self.scene]
+        return self.effective().layout
 
     def snapshot(self):
         if not self.startup:
@@ -363,14 +597,21 @@ class Receiver(ThreadingHTTPServer):
 
     def input_status(self):
         with self.layout_lock:
+            result = self.effective()
             info = self.frame.info
             brightness = info.get("brightness", {
                 "source": "unscaled", "lux": None, "target": 100, "current": 100})
             if not self.power:
                 brightness = {"source": "off", "lux": None, "target": 0, "current": 0}
-            return {"brightness": brightness, "session": self.session, "etag": self.etag,
+            stamp = time.time()
+            return {"clock": [datetime.fromtimestamp(stamp + offset).isoformat(timespec="seconds")
+                              for offset in (0, 60)],
+                    "connections": self.connections.status(),
+                    "brightness": brightness, "session": self.session, "etag": self.etag,
                     "gallery": info.get("gallery") if self.power else None,
-                    "scene": self.scene, "power": self.power,
+                    "manual_seconds": max(0, self.manual_until - time.monotonic()) if self.manual_scene else 0,
+                    "scene": result.scene, "power": self.power,
+                    "automations": {**result.status, "error": self.rules_error},
                     "motion": None, "lux": self.lux, "system": self.system_monitor.snapshot,
                     "events": list(self.events)}
 
@@ -378,11 +619,13 @@ class Receiver(ThreadingHTTPServer):
         with self.layout_lock:
             if action == "power":
                 self.power = not self.power
+                self.engine.update("power", self.power, time.monotonic())
+                self.effective()
                 message = "Display on" if self.power else "Display off"
             else:
                 names = sorted(self.scenes.layouts, key=str.casefold)
                 step = 1 if action == "next" else -1
-                self.scene = names[(names.index(self.scene) + step) % len(names)]
+                self.select_manual(names[(names.index(self.scene) + step) % len(names)])
                 message = self.scene
             self.feedback = message
             self.feedback_until = time.monotonic() + FEEDBACK_SECONDS
@@ -392,15 +635,20 @@ class Receiver(ThreadingHTTPServer):
     def set_lux(self, value):
         with self.layout_lock:
             self.lux = value
+            self.engine.update("lux", value, time.monotonic())
+            self.effective()
 
     def get_request(self):
         connection, address = super().get_request()
         connection.settimeout(10)
         return connection, address
 
-    def accept_layout(self, data, *, save=False):
+    def accept_layout(self, data, *, save=False, manual=None):
         snapshot = json.loads(data)
         candidate = LayoutSets.from_dict(snapshot, MODULES)
+        validate(self.engine.rules, candidate)
+        if manual is not None and manual not in candidate.layouts:
+            raise ValueError("Unknown manual set")
         for layout in candidate.layouts.values():
             for window in layout.windows:
                 for owner, key in assets(vars(window)):
@@ -419,12 +667,16 @@ class Receiver(ThreadingHTTPServer):
             candidate.save(self.path)
             self.saved = (candidate, self.directory)
         if changed:
-            if candidate.active != self.scenes.active or self.scene not in candidate.layouts:
-                self.scene = candidate.active
+            if candidate.active != self.scenes.active or self.manual_scene not in candidate.layouts:
+                self.manual_scene = None
+            self.engine.draft = None
+            self.engine.cached = None
             self.scenes, self.frame_directory = candidate, self.directory
             self.startup = False
             self.portable = None
             self.etag = f'"{uuid4().hex}"'
+        if manual is not None:
+            self.select_manual(manual)
 
 
 def serve(directory, port, bind="127.0.0.1", frame_output=None,
@@ -436,6 +688,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
             watch_inputs(input_options or {}, server.press, server.set_lux), server.system_monitor.watch():
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
+        server.weather_cache, server.forecast_cache = weather, forecast
         start = time.monotonic()
         published = (server.scenes, server.frame_directory)
         deadline = changed = start
@@ -446,7 +699,8 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                 now = time.monotonic()
                 with server.layout_lock:
                     current = (server.scenes, server.frame_directory)
-                    scene, layout = server.scene, server.layout
+                    result = server.effective()
+                    scene, layout = result.scene, result.layout
                     power, lux = server.power, server.lux
                     feedback = server.feedback if now < server.feedback_until else None
                 if published != current:

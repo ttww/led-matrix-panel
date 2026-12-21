@@ -1,5 +1,6 @@
 """Exercise real HTTP handlers without binding a network port."""
 
+import base64
 import io
 import json
 import tempfile
@@ -148,6 +149,26 @@ class WebEditorTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/inputs")[1]["etag"], new)
         self.assertEqual(self.request("GET", "/layout")[1], snapshot)
 
+    def test_manual_selection_expires_after_last_switch(self):
+        _, snapshot = self.request("GET", "/layout")
+        snapshot["sets"] = {"Art": {"windows": []}, "Küche": {"windows": []}}
+        with patch("led_matrix.receiver.time.monotonic", return_value=100) as clock:
+            self.request("PUT", "/layout", snapshot, {"X-Manual-Set": "K%C3%BCche"}, 204)
+            self.assertEqual(self.server.scene, "Küche")
+            clock.return_value = 390
+            self.request("POST", "/inputs/next", status=204)
+            self.assertEqual(self.server.scene, "Art")
+            self.request("POST", "/inputs/power", status=204)
+            clock.return_value = 689
+            self.request("PUT", "/layout", snapshot, status=204)
+            self.assertEqual(self.request("GET", "/inputs")[1]["manual_seconds"], 1)
+            self.assertEqual(self.server.scene, "Art")
+            clock.return_value = 690
+            self.assertEqual(self.server.scene, "Default")
+            self.assertFalse(self.server.power)
+            self.assertEqual(self.request("GET", "/layout")[1], snapshot)
+            self.request("PUT", "/layout", snapshot, {"X-Manual-Set": "missing"}, 400)
+
     def test_upload_and_import_startup_assets(self):
         photo = self.root / "photo.png"
         Image.new("RGB", (4, 4), "red").save(photo)
@@ -193,21 +214,177 @@ class WebEditorTests(unittest.TestCase):
         w["settings"]["photos"].append("../not-allowed.png")
         self.request("PUT", "/layout", {"windows": [w]}, status=400)
 
-    def test_desktop_sync_pauses_after_web_edit_and_on_resume(self):
+    def test_client_sync_pauses_after_web_edit_and_on_resume(self):
         publisher = Publisher(self.root, 8765)
         self.addCleanup(publisher.close)
-        desktop = LayoutSets.single(Layout.demo()).to_dict()
+        payload = LayoutSets.single(Layout.demo()).to_dict()
         with patch("led_matrix.sync.HTTPConnection") as connection:
             client = connection.return_value
             response = client.getresponse.return_value
             response.status = 204
             response.getheader.return_value = self.server.etag
-            publisher.publish(desktop)
+            publisher.publish(payload)
             publisher.heartbeat = 0
             response.status = 412
             with self.assertRaises(LayoutConflict):
-                publisher.publish(desktop)
+                publisher.publish(payload)
             self.assertEqual(client.request.call_args.args[3]["If-Match"], self.server.etag)
-        self.request("PUT", "/layout", desktop, status=204)
-        self.request("PUT", "/layout", desktop, {"X-Resume-Sync": "1"}, 204)
+        self.request("PUT", "/layout", payload, status=204)
+        self.request("PUT", "/layout", payload, {"X-Resume-Sync": "1"}, 204)
         self.request("PUT", "/layout", {"windows": []}, {"X-Resume-Sync": "1"}, 412)
+
+    def test_rules_are_independent_persistent_and_simulation_is_isolated(self):
+        self.request("GET", "/automations.js")
+        layout = {"windows": [], "active_set": "Home", "sets": {"Art": {"windows": []}}}
+        tag, _ = self.request("PUT", "/layout", layout, {"X-Save-Layout": "1"}, 204)
+        revision, rules = self.request("GET", "/automations")
+        self.assertEqual(rules, [])
+        rule = {"name": "Evening", "while": {"state": "lux", "op": "lt", "value": 10},
+                "actions": [{"select_set": "Art"}, {"brightness": 15}]}
+        result = self.request("POST", "/automations/simulate", {
+            "time": "2026-12-25T20:00", "states": {"lux": 5}, "rules": [rule]})[1]
+        self.assertEqual(result["scene"], "Art")
+        self.assertEqual(result["windows"][0]["settings"]["brightness"], 15)
+        self.assertEqual(self.server.scene, "Home")
+        new, _ = self.request("PUT", "/automations", [rule], {"If-Match": revision}, 204)
+        self.request("PUT", "/automations", [], {"If-Match": revision}, 412)
+        self.request("PUT", "/automations", [{}], status=400)
+        self.assertEqual(self.request("GET", "/automations"), (new, [rule]))
+        self.server.set_lux(5)
+        self.assertEqual(self.request("GET", "/automations/status")[1]["automatic_set"], "Art")
+        self.assertEqual(self.request("GET", "/layout"), (tag, layout))
+        self.request("PUT", "/layout", {"windows": []}, status=400)
+        self.server = self.receiver()
+        self.assertEqual(self.server.scene, "Home")
+        self.server.set_lux(1)
+        self.assertEqual(self.server.scene, "Art")
+        self.assertEqual(self.request("GET", "/layout")[1], layout)
+
+    def test_manual_timer_returns_to_current_automation(self):
+        self.request("PUT", "/layout", {"windows": [], "active_set": "A",
+                     "sets": {"B": {"windows": []}, "C": {"windows": []}}}, status=204)
+        self.request("PUT", "/automations", [{"name": "Cinema",
+                     "while": {"state": "mqtt.beamer", "value": "ON"},
+                     "actions": [{"select_set": "C"}]}], status=204)
+        with patch("led_matrix.receiver.time.monotonic", return_value=100) as tick:
+            self.server.press("next", "esp32")
+            self.server.update_state("mqtt.beamer", "ON", snapshot=True)
+            self.assertEqual(self.server.scene, "B")
+            tick.return_value = 400
+            self.assertEqual(self.server.scene, "C")
+            self.server.update_state("mqtt.beamer", None)
+            self.assertEqual(self.server.scene, "A")
+
+    def test_rules_reject_other_origins(self):
+        for method, path in [("GET", "/automations"), ("PUT", "/automations"),
+                             ("POST", "/automations/simulate"), ("GET", "/automations/status")]:
+            self.request(method, path, headers={"Origin": "http://other"}, status=403)
+
+    def test_simulation_snapshot_shows_door_without_changing_live_frame(self):
+        key = "ha.binary_sensor.door"
+        rule = {"name": "Door", "while": {"state": key, "value": "on"},
+                "actions": [{"overlay_text": "Tür ist offen", "box": [0, 49, 128, 29],
+                             "transition": "Fade"}]}
+        before = self.request("GET", "/frame.png")
+        def snapshot(value):
+            result = self.request("POST", "/automations/simulate", {
+                "states": {key: value}, "rules": [rule], "preview": True})[1]
+            prefix, data = result["preview"].split(",", 1)
+            self.assertEqual(prefix, "data:image/png;base64")
+            image = Image.open(io.BytesIO(base64.b64decode(data)))
+            self.assertEqual(image.size, (128, 128))
+            return image
+        visible = snapshot("on")
+        self.assertIsNotNone(visible.crop((0, 49, 128, 78)).getbbox())
+        self.assertIsNone(visible.crop((0, 0, 128, 49)).getbbox())
+        self.assertIsNone(snapshot("off").getbbox())
+        self.assertEqual(before, self.request("GET", "/frame.png"))
+        self.assertNotIn("preview", self.request("POST", "/automations/simulate", {})[1])
+        self.assertNotIn(key, self.server.engine.readings)
+
+    def test_simulation_uses_live_inputs_and_sample_conditions_on_first_schedule(self):
+        rule = {"name": "Conditional", "when": {"calendar": {"at": "08:00"}}, "duration": 60,
+                "if": {"all": [{"state": "power", "value": True}, {"state": "light", "value": "on"}]},
+                "actions": [{"brightness": 5}]}
+        result = self.request("POST", "/automations/simulate", {
+            "time": "2026-03-01T08:00:15", "states": {"light": "on"}, "rules": [rule]})[1]
+        self.assertEqual(result["active"], [{"name": "Conditional", "remaining": 45}])
+        self.assertEqual(self.server.input_status()["automations"]["active"], [])
+
+    def test_invalid_startup_rules_leave_receiver_available(self):
+        self.server.rules_path.write_text("[{}]", encoding="utf-8")
+        self.server = self.receiver()
+        self.assertIn("Rule 1", self.request("GET", "/automations/status")[1]["error"])
+        self.request("PUT", "/automations", [], status=204)
+        self.assertIsNone(self.request("GET", "/automations/status")[1]["error"])
+
+    def test_connections_write_only_secrets_and_revision(self):
+        self.request("GET", "/connections.js")
+        tag, config = self.request("GET", "/connections")
+        config["mqtt"].update(host="test", password="fixture", username="panel")
+        config["ha"].update(token="other-fixture", url="https://test")
+        new, _ = self.request("PUT", "/connections", config, {"If-Match": tag}, 204)
+        self.request("PUT", "/connections", config, {"If-Match": tag}, 412)
+        public = self.request("GET", "/connections")[1]
+        self.assertNotIn("fixture", json.dumps(public))
+        self.assertNotIn("fixture", json.dumps(self.request("GET", "/connections/status")[1]))
+        self.request("PUT", "/connections", public, {"If-Match": new}, 204)
+        public["ha"]["url"] = "https://another"
+        self.request("PUT", "/connections", public, status=400)
+        self.server = self.receiver()
+        self.assertEqual(self.server.connections.config["ha"]["token"], "other-fixture")
+        self.assertEqual(self.server.connections.path.stat().st_mode & 0o077, 0)
+        for method, path in [("GET", "/connections"), ("PUT", "/connections"), ("GET", "/connections/status")]:
+            self.request(method, path, headers={"Origin": "http://other"}, status=403)
+
+    def test_browser_requires_enabled_mqtt_and_same_origin(self):
+        self.request("GET", "/topics.js")
+        self.request("POST", "/mqtt/browser", {"action": "open"}, status=400)
+        self.request("POST", "/mqtt/browser", {"action": "open"}, {"Origin": "http://other"}, 403)
+        self.request("POST", "/mqtt/browser", {"action": "poll", "session": "bad"}, status=400)
+
+    def test_overlay_preview_does_not_change_live_frame(self):
+        self.request("GET", "/overlays.js")
+        original = self.server.frame.copy()
+        action = {"overlay_source": "mqtt.test", "box": [5, 6, 70, 20],
+                  "appearance": {"background": "#ff0000ff", "size": 12}}
+        body = {"action": action, "sample": "OK"}
+        _, data = self.request("POST", "/automations/overlay.png", body)
+        with Image.open(io.BytesIO(data)) as preview:
+            self.assertEqual(preview.getpixel((5, 6)), (255, 0, 0))
+            self.assertEqual(preview.getpixel((4, 6)), original.getpixel((4, 6)))
+        self.assertEqual(self.server.frame.tobytes(), original.tobytes())
+        action["box"][0] = 100
+        self.request("POST", "/automations/overlay.png", body, status=400)
+
+    def test_panel_test_and_history(self):
+        rules = [{"name": "Hello", "while": {"state": "power", "value": False},
+                  "actions": [{"overlay_text": "Hello"}]}]
+        tag, _ = self.request("PUT", "/automations", rules, status=204)
+        self.request("POST", "/automations/test", {"name": "Hello"}, {"If-Match": "old"}, 412)
+        with patch("led_matrix.receiver.time.monotonic", return_value=200) as tick:
+            self.request("POST", "/automations/test", {"name": "Hello"}, {"If-Match": tag}, 204)
+            self.assertEqual(self.server.layout.windows[-1].content, "Hello")
+            tick.return_value = 205
+            self.assertFalse(self.server.layout.windows)
+        history = self.request("GET", "/automations/history")[1]
+        self.assertEqual([entry["event"] for entry in history], ["Ended", "Panel test"])
+        self.assertEqual(self.request("GET", "/automations"), (tag, rules))
+
+    def test_new_endpoints_reject_cross_origin(self):
+        for method, path in [("GET", "/ha/entities"), ("GET", "/automations/history"),
+                             ("POST", "/automations/test"), ("POST", "/automations/overlay.png")]:
+            self.request(method, path, headers={"Origin": "http://other"}, status=403)
+
+    def test_draft_test_ignores_trigger_and_preserves_saved_rule(self):
+        saved = {"name": "Door", "while": {"state": "power", "value": True},
+                 "actions": [{"overlay_text": "Saved"}]}
+        tag, _ = self.request("PUT", "/automations", [saved], status=204)
+        draft = {"name": "Door", "while": {"state": "power", "value": False},
+                 "actions": [{"overlay_text": "Draft", "icon": "Door"}]}
+        with patch("led_matrix.receiver.time.monotonic", return_value=200) as tick:
+            self.request("POST", "/automations/test", {"rule": draft}, {"If-Match": tag}, 204)
+            self.assertEqual(self.server.layout.windows[-1].content, "Draft")
+            tick.return_value = 205
+            self.assertEqual(self.server.layout.windows[-1].content, "Saved")
+        self.assertEqual(self.request("GET", "/automations"), (tag, [saved]))

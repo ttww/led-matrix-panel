@@ -189,3 +189,108 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 .lux-point input { padding: 4px 5px; background: var(--panel) }
 .lux-points input { appearance: textfield }
 .lux-points input::-webkit-inner-spin-button { appearance: none }
+
+#manual, #running { text-align: center; color: var(--accent); font-size: 13px; overflow-wrap: anywhere }
+#rulesDialog { width: min(1280px, 96vw); max-height: 94dvh; overflow: hidden }
+#rulesWorkspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); min-height: 0; overflow: hidden }
+#ruleMonitor { padding: 16px; background: var(--bg); border-right: 1px solid var(--line); display: flex;
+  flex-direction: column; gap: 10px; align-items: center; min-height: 0 }
+.ruleMonitorBar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px; min-height: 32px }
+#ruleView { color: var(--accent) }
+#ruleMonitor:has(#ruleBack:not([hidden])) #ruleView { color: #ffd186 }
+#ruleBack { padding: 4px 8px; font-size: 12px }
+#ruleFrame { width: min(100%, 94dvh - 260px); height: auto; aspect-ratio: 1; background: #000;
+  image-rendering: pixelated; border-radius: 4px; outline: 1px solid var(--line) }
+#ruleFrame[hidden] { display: block !important; visibility: hidden }
+#ruleCaption { width: 100%; overflow-wrap: anywhere; overflow: auto }
+@media (max-width: 800px) {
+  #rulesWorkspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) }
+  #ruleMonitor { display: grid; grid-template-columns: min(42vw, 29dvh) minmax(0, 1fr); padding: 10px;
+    border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 1fr }
+  #ruleFrame { grid-column: 1; grid-row: 1 / 3; width: 100% }
+  .ruleMonitorBar { flex-wrap: wrap }
+  #ruleCaption { align-self: start; max-height: 16dvh }
+}
+#rulesDialog[open] { display: flex; flex-direction: column }
+#rulesBody { min-height: 0; min-width: 0; overflow: auto; padding: 16px; display: grid; gap: 14px }
+#rulesDialog .bar:last-child { border-top: 1px solid var(--line); border-bottom: none }
+#ruleMessage { margin-right: auto; overflow-wrap: anywhere; color: #ffab91 }
+#rulesLive, #ruleResult { white-space: pre-line; color: var(--accent); overflow-wrap: anywhere }
+#ruleCards { display: grid; gap: 12px }
+#ruleCards details { background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 12px }
+#rulesBody summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere }
+.ruleRow { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 12px 0 }
+.ruleRow label { display: grid; gap: 4px; flex: 1 1 123px; min-width: 0 }
+.ruleRow .check { display: flex; align-items: center; min-height: 35px; flex: 0 0 auto }
+#rulesDialog textarea { width: 100%; min-height: 46vh; color: inherit; background: var(--bg); padding: 12px; font: 13px/1.5 monospace; resize: vertical }
+#ruleNew { justify-self: start }
+#ruleCards .days { display: flex; flex-wrap: wrap; gap: 14px }
+#ruleCards .days label { display: flex; gap: 5px; align-items: center }
+
+.shortcuts { display: flex; gap: 5px; flex-wrap: wrap }
+.shortcuts button { min-height: 26px; padding: 3px 7px; color: var(--accent); font-size: 12px }
+#linkSummary { text-align: center; font-size: 12px; color: var(--muted); margin: 6px }
+#linksDialog { width: min(760px, 96vw); max-height: 92vh }
+#linksDialog[open] { display: flex; flex-direction: column }
+#linksBody { overflow: auto; padding: 16px; display: grid; gap: 14px }
+#linksBody section { padding: 0 14px 12px; background: var(--bg) }
+#linksBody .bar { padding: 0; margin-bottom: 10px }
+#linksBody .bar label { display: flex; align-items: center; gap: 6px }
+#linksBody [data-state] { font-size: 13px; color: var(--muted) }
+#linksBody [data-state=Connected] { color: var(--accent) }
+#linksBody [data-state=Retrying] { color: #ffab91 }
+#linksBody textarea { width: 100%; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px }
+#linksMessage { margin-right: auto }
+#linksDialog > .bar:last-child { border-top: 1px solid var(--line) }
+#linksBody [id$=Values] div { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; padding: 6px 0 }
+.sourceReading { color: var(--accent); overflow-wrap: anywhere }
+#ruleCards .ruleRow:has(.sourceReading), #ruleCards .ruleRow:has(.shortcuts) { align-items: start }
+
+#topicsDialog { width: min(760px, 96vw); height: min(720px, 88vh) }
+#topicsDialog[open] { display: flex; flex-direction: column }
+.topicControls { padding: 14px 18px; border-bottom: 1px solid var(--line) }
+#topicInfo { margin-top: 9px; color: var(--accent); font-size: 13px }
+#topicTree { overflow: auto; padding: 12px 16px; flex: 1; font: 13px/1.5 ui-monospace, monospace }
+#topicTree details { padding-left: 16px; border-left: 1px solid var(--line) }
+#topicTree summary { cursor: pointer; margin-left: -16px; padding: 6px; overflow-wrap: anywhere }
+#topicTree button { width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; white-space: normal; text-align: left; overflow-wrap: anywhere; margin: 3px 0; font: inherit }
+#topicTree strong { color: var(--accent); text-align: right }
+#topicTree summary:hover { background: var(--active) }
+
+#entitiesDialog, #overlayDialog { width: min(840px, 96vw); max-height: 92vh }
+#entitiesDialog[open], #overlayDialog[open] { display: flex; flex-direction: column }
+#entityTree { overflow: auto; padding: 8px 18px; height: min(550px, 60vh) }
+#entityTree summary { cursor: pointer; padding: 9px 0; overflow-wrap: anywhere }
+#entityTree button { width: 100%; display: flex; justify-content: space-between; white-space: normal; overflow-wrap: anywhere }
+#entityTree strong { color: var(--accent) }
+#overlayBody { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 18px; overflow: auto }
+#overlayCanvas { width: 100%; aspect-ratio: 1; position: relative; background: black; margin-bottom: 10px }
+#overlayImage { width: 100%; image-rendering: pixelated; display: block }
+#overlayBox { position: absolute; outline: 2px solid var(--accent); touch-action: none; cursor: move }
+#overlayBox span { position: absolute; width: 15px; height: 15px; right: -6px; bottom: -6px; background: var(--accent); border: 2px solid var(--bg); cursor: nwse-resize }
+#overlayControls, #overlayCoords, .overlayPresets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; min-width: 0 }
+#overlayCoords, .overlayPresets { grid-column: 1/-1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px }
+.overlayPresets button { padding: 5px }
+#overlayBody label { display: grid; gap: 5px; align-content: start; min-width: 0 }
+#overlayBody input[type=color] { width: 100%; height: 36px }
+#sampleLabel { margin: 8px 0 }
+#overlayBody output { color: var(--accent) }
+#overlayDialog > .bar:last-child { border-top: 1px solid var(--line); justify-content: space-between }
+.conditionBlock { border-left: 2px solid var(--accent); padding: 4px 12px; margin: 10px 0 }
+#ruleHistory { max-height: 180px; overflow-y: auto; color: var(--muted); font-size: 13px; line-height: 1.8 }
+@media (max-width: 730px) {
+  #overlayBody { grid-template-columns: minmax(0, 1fr); padding: 12px }
+  .overlayPreview { width: min(100%, 340px); margin: auto }
+  .overlayPresets button { font-size: 11px }
+}
+
+#ruleSimulation { background: var(--bg); border: 1px solid var(--line); padding: 14px; border-radius: 9px }
+#ruleSimulation p { margin: 10px 0 }
+#ruleSamples code { overflow-wrap: anywhere; flex: 1.5 1 190px; align-self: center }
+@media (max-width: 800px) { #ruleSamples code { flex-basis: 100% } }
+#ruleSamples button { max-width: 180px; overflow: hidden; text-overflow: ellipsis }
+#ruleSamples .ruleRow { padding-top: 9px; border-top: 1px solid var(--line) }
+#ruleResult { display: block; margin-top: 10px }
+#ruleCards .primary { white-space: normal }
+#overlayPlay { margin-top: 10px }

@@ -2,6 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const clone = value => JSON.parse(JSON.stringify(value));
+let baseSet, manualPending = false;
 let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
 let ambientLux = null, luxEditor;
@@ -77,10 +78,17 @@ async function send() {
   savePending = false;
   error = false;
   $("retry").hidden = true;
-  const headers = {"Content-Type": "application/json", "If-Match": etag, "X-Select-Set": "1"};
-  if (persist) headers["X-Save-Layout"] = "1";
-  const snapshot = {active_set: active, windows: windows(),
-    sets: Object.fromEntries([...sets].filter(([name]) => name !== active))};
+  const headers = {"Content-Type": "application/json", "If-Match": etag};
+  const manual = manualPending;
+  manualPending = false;
+  if (persist) {
+    baseSet = active;
+    headers["X-Save-Layout"] = headers["X-Select-Set"] = "1";
+  } else if (manual) {
+    headers["X-Manual-Set"] = encodeURIComponent(active);
+  }
+  const snapshot = {active_set: baseSet, windows: sets.get(baseSet).windows,
+    sets: Object.fromEntries([...sets].filter(([name]) => name !== baseSet))};
   try {
     const response = await request("/layout", {
       method: "PUT", headers,
@@ -94,6 +102,7 @@ async function send() {
       status(saved ? "Saved" : "In sync");
     }
   } catch (e) {
+    manualPending ||= manual;
     savePending ||= persist;
     if (e.status === 412) pause();
     else if (!dirty) {
@@ -117,6 +126,7 @@ $("save").onclick = () => {
   flushChanges();
 };
 window.addEventListener("keydown", e => {
+  if ($("rulesDialog").open || $("linksDialog").open || $("topicsDialog").open) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     $("save").click();
@@ -148,6 +158,7 @@ function showSet(name) {
 }
 
 $("sets").onchange = e => {
+  manualPending = true;
   showSet(e.target.value);
   change();
 };
@@ -163,7 +174,11 @@ function nameSet(copy) {
     return;
   }
   sets.set(name, copy ? clone(sets.get(active)) : sets.get(active));
-  if (!copy) sets.delete(active);
+  if (!copy) {
+    if (active === baseSet) baseSet = name;
+    sets.delete(active);
+  }
+  manualPending = name !== baseSet;
   showSet(name);
   change();
   flushChanges();
@@ -566,6 +581,15 @@ function systemReadings(stats = {}) {
 }
 
 function readings(state) {
+  showConnections(state.connections, state);
+  const automation = state.automations;
+  const running = automation.active.map(r => (r.test ? "Test · " : "") + r.name + (r.remaining ? " (" + Math.ceil(r.remaining) + "s)" : ""));
+  $("running").textContent = automation.error || (running.length ? "Active · " + running.join(", ") : "");
+  const owners = Object.entries(automation.sources).map(([field, name]) =>
+    field + " ← " + (field === "Set" && state.manual_seconds > 0 ? "Manual" : name));
+  $("rulesLive").textContent = [$("running").textContent || "No rules active", ...owners].join("\n");
+  const seconds = Math.ceil(state.manual_seconds || 0);
+  $("manual").textContent = seconds ? `Back to ${automation.automatic_set} in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
   const slide = state.gallery;
   $("galleryCaption").hidden = !slide;
   if (slide) {
@@ -629,10 +653,12 @@ async function start() {
   etag = layout.headers.get("ETag");
   const snapshot = await layout.json();
   const state = await inputs.json();
+  baseSet = snapshot.active_set;
   sets = new Map(Object.entries(snapshot.sets));
   sets.set(snapshot.active_set, {windows: snapshot.windows});
   showSet(sets.has(state.scene) ? state.scene : snapshot.active_set);
   readings(state);
+  $("automations").disabled = false;
   $("save").disabled = false;
   document.querySelector("main").hidden = false;
   const frame = $("frame"), toggle = $("previewEnabled");

@@ -78,11 +78,11 @@ time -p rsync -acv -e "$transport" \
     "$root/start.sh" "$root/setup.sh" "$root/src" "$root/pyproject.toml" "$root/.gitignore" \
     "$root/LICENSE" "$root/README.md" "$root/deploy" "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
 
-printf '%s\n' '[4/5] Checking the receiver serial dependency...'
+printf '%s\n' '[4/5] Checking the receiver dependencies...'
 time -p ssh -S "$socket" -o BatchMode=yes -o ConnectTimeout=10 "$remote" '
     cd "$HOME/led-matrix-panel" || exit 1
-    if [ -x .venv/bin/python ] && ! .venv/bin/python -c "from serial.tools.list_ports import comports; from serial import Serial" 2>/dev/null; then
-        .venv/bin/python -m pip install "pyserial>=3.5"
+    if [ -x .venv/bin/python ] && ! .venv/bin/python -c "from serial.tools.list_ports import comports; from serial import Serial; from paho.mqtt.client import CallbackAPIVersion; from websockets.sync.client import connect" 2>/dev/null; then
+        .venv/bin/python -m pip install "pyserial>=3.5" "paho-mqtt>=2.1,<3" "websockets>=15,<16"
     fi
 '
 printf '%s\n' '[5/5] Synchronizing the adjusted layout...'

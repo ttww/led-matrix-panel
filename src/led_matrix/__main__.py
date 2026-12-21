@@ -12,9 +12,8 @@ from .render import render
 def main():
     parser = argparse.ArgumentParser(description="Preview the 128 × 128 house display")
     parser.add_argument("--layout", type=Path)
-    parser.add_argument("--output", choices=["window", "png", "receiver", "matrix"], default="window")
+    parser.add_argument("--output", choices=["png", "receiver", "matrix"], default="receiver")
     parser.add_argument("--png", type=Path, default=Path("preview.png"))
-    parser.add_argument("--scale", type=int, choices=range(2, 13), default=5)
     parser.add_argument("--port", type=int, default=8765, help="Receiver HTTP port")
     parser.add_argument("--bind", default="127.0.0.1", help="Receiver listen address")
     parser.add_argument("--receiver-dir", type=Path, default=Path(".receiver"))
@@ -72,22 +71,8 @@ def main():
             layout = Layout.load(path, MODULES) if path.exists() else Layout.demo()
             render(layout, datetime.now().astimezone(), 0, path.parent, fetch, partial(fetch, daily=True)).save(args.png, format="PNG")
             return
-        from .layout_sets import LayoutSets
-        layout_sets = LayoutSets.load(path, MODULES) if path.exists() else LayoutSets.single(Layout.demo())
     except (ValueError, OSError, RuntimeError) as exc:
         parser.exit(1, f"{exc}\n")
-
-    try:
-        import tkinter as tk
-        from .simulator import Simulator
-    except ImportError as exc:
-        parser.exit(1, f"Window output requires Tk: {exc}\n")
-    try:
-        root = tk.Tk()
-    except tk.TclError as exc:
-        parser.exit(1, f"Cannot open preview window: {exc}\n")
-    Simulator(root, layout_sets, path, args.scale, args.port)
-    root.mainloop()
 
 
 if __name__ == "__main__":

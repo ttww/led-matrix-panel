@@ -10,7 +10,11 @@
   <script defer src="/preview.js"></script>
   <script defer src="/gallery.js"></script>
   <script defer src="/lux.js"></script>
+  <script defer src="/connections.js"></script>
   <script defer src="/editor.js"></script>
+  <script defer src="/topics.js"></script>
+  <script defer src="/overlays.js"></script>
+  <script defer src="/automations.js"></script>
 </head>
 <body>
 <header>
@@ -20,8 +24,10 @@
   </svg>Matrix editor</h1>
   <span id="status" role="status">Connecting…</span>
   <button id="retry" hidden>Retry</button>
-  <button id="save" disabled title="Save all layout sets on the receiver (Ctrl/⌘ + S)">Save</button>
+  <button id="save" disabled title="Save all sets and make the displayed set the default (Ctrl/⌘ + S)">Save</button>
   <button id="reload">Reload</button>
+  <button id="connections">Connections</button>
+  <button id="automations" disabled>Automations</button>
   <button id="hardware" hidden>Hardware</button>
 </header>
 <div id="notice" role="alert" hidden></div>
@@ -65,6 +71,9 @@
       <div>Root disk free<strong id="pi-disk">—</strong></div>
       <div>Power / throttle<strong id="pi-power">—</strong></div>
     </div>
+    <div id="manual"></div>
+    <div id="running"></div>
+    <div id="linkSummary"></div>
     <p id="event"></p>
   </section>
   <section class="layers">
@@ -88,6 +97,120 @@
     <p id="hardwareError" role="alert"></p>
     <div class="order"><button type="button" id="reset">Clear overrides</button><button class="primary" id="apply">Apply changes</button></div>
   </form>
+</dialog>
+<datalist id="sourceKeys"></datalist>
+<dialog id="linksDialog" aria-labelledby="linksTitle">
+  <div class="bar"><h2 id="linksTitle">Connections</h2><button id="linksClose">Close</button></div>
+  <div id="linksBody">
+    <small>Use a trusted network. Credentials are sent to this receiver over HTTP and stored locally.
+      Leave a secret blank to keep it. Use a dedicated account with limited permissions.</small>
+    <section>
+      <div class="bar"><h2>MQTT</h2><label><input id="mqttEnabled" type="checkbox"> Enabled</label></div>
+      <div id="mqttStatus"></div>
+      <div class="ruleRow">
+        <label>Broker host<input id="mqttHost" placeholder="mqtt.local"></label>
+        <label>Port<input type="number" id="mqttPort" min="1" max="65535"></label>
+        <label>Timeout (s) · 0 = off<input type="number" id="mqttTimeout" min="0" max="604800"></label>
+        <label class="check"><input type="checkbox" id="mqttTls"> TLS</label>
+      </div>
+      <div class="ruleRow">
+        <label>Username<input id="mqttUser" autocomplete="off"></label>
+        <label>Password<input type="password" id="mqttSecret" autocomplete="new-password"></label>
+        <label class="check"><input type="checkbox" id="mqttClear"> Clear password</label>
+      </div>
+      <label>Extra topics · one per line<textarea id="mqttWatch" placeholder="home/projector/power"></textarea></label>
+      <button id="watchBrowse">Browse MQTT topics</button>
+      <div id="mqttValues"></div>
+    </section>
+    <section>
+      <div class="bar"><h2>Home Assistant</h2><label><input id="haEnabled" type="checkbox"> Enabled</label></div>
+      <div id="haStatus"></div>
+      <div class="ruleRow">
+        <label>Base URL<input id="haUrl" placeholder="http://homeassistant.local:8123"></label>
+        <label>Long-lived access token<input type="password" id="haSecret" autocomplete="new-password"></label>
+        <label class="check"><input type="checkbox" id="haClear"> Clear token</label>
+      </div>
+      <label>Extra entities · one per line<textarea id="haWatch" placeholder="light.living_room"></textarea></label>
+      <button id="watchEntities">Browse entities</button>
+      <div id="haValues"></div>
+    </section>
+    <small>Enabled rules automatically add their sources. Append ::brightness for a Home Assistant attribute or ::power.watts for a JSON field.</small>
+  </div>
+  <div class="bar"><span id="linksMessage" role="status"></span><button class="primary" id="linksSave">Save connections</button></div>
+</dialog>
+<dialog id="rulesDialog" aria-labelledby="rulesHeading">
+  <div class="bar"><h2 id="rulesHeading">Automations</h2><button id="rulesMode">JSON</button><button id="rulesClose">Close</button></div>
+  <div id="rulesWorkspace">
+    <aside id="ruleMonitor">
+      <div class="ruleMonitorBar"><strong id="ruleView">Live panel</strong><button id="ruleBack" hidden>Back to live</button></div>
+      <canvas id="ruleFrame" width="128" height="128" aria-label="Matrix preview"></canvas>
+      <small id="ruleCaption" role="status"></small>
+    </aside>
+  <div id="rulesBody">
+    <div id="rulesLive"></div>
+    <details id="historyPanel"><summary>Recent activity</summary><div id="ruleHistory"></div></details>
+    <div id="ruleCards"></div>
+    <button id="ruleNew">+ Add rule</button>
+    <textarea id="ruleJSON" aria-label="Rules JSON" spellcheck="false" hidden></textarea>
+    <details id="ruleSimulation">
+      <summary>Check triggers · preview only</summary>
+      <p>Change a test value to update the snapshot. Blank fields use the current time and live values. The panel stays unchanged.</p>
+      <div class="ruleRow">
+        <label>Receiver date and time<input id="ruleTime" type="datetime-local" step="1"></label>
+      </div>
+      <div id="ruleSamples"></div>
+      <button id="ruleTest" class="primary">Check triggers</button>
+      <output id="ruleResult"></output>
+    </details>
+  </div>
+  </div>
+  <div class="bar"><span id="ruleMessage" role="status"></span><button class="primary" id="rulesSave">Save rules</button></div>
+</dialog>
+<dialog id="topicsDialog" aria-labelledby="topicsTitle">
+  <div class="bar"><h2 id="topicsTitle">MQTT browser</h2><button id="topicsClose">Close</button></div>
+  <div class="topicControls">
+    <input id="topicSearch" type="search" aria-label="Filter topics" placeholder="Search topics and JSON fields…" autocomplete="off">
+    <div id="topicInfo" role="status"></div>
+    <small>Temporary # subscription · Select a value to use it. Topics appear as messages arrive.</small>
+  </div>
+  <div id="topicTree"></div>
+</dialog>
+<dialog id="entitiesDialog" aria-labelledby="entitiesTitle">
+  <div class="bar"><h2 id="entitiesTitle">Home Assistant</h2><button id="entitiesRefresh">Refresh</button><button id="entitiesClose">Close</button></div>
+  <div class="topicControls">
+    <input id="entitySearch" type="search" placeholder="Search entities, names and attributes…" aria-label="Search entities">
+    <small id="entitiesInfo"></small>
+  </div>
+  <div id="entityTree"></div>
+</dialog>
+<dialog id="overlayDialog" aria-labelledby="overlayTitle">
+  <div class="bar"><h2 id="overlayTitle">Design overlay</h2><button id="overlayCancel">Cancel</button></div>
+  <div id="overlayBody">
+    <div class="overlayPreview">
+      <div id="overlayCanvas">
+        <img id="overlayImage" alt="Overlay preview" draggable="false">
+        <div id="overlayBox" tabindex="0" aria-label="Move overlay with arrow keys, hold Shift to resize"><span></span></div>
+      </div>
+      <small>Drag to move · Drag the corner to resize</small>
+      <label id="sampleLabel">Preview value<input id="overlaySample"></label>
+      <button id="overlayPlay">Play effects</button> <small>The panel stays unchanged.</small>
+    </div>
+    <div id="overlayControls">
+      <div class="overlayPresets"><button id="overlayTop">Top</button><button id="overlayMiddle">Middle</button><button id="overlayBottom">Bottom</button><button id="overlayFull">Full width</button></div>
+      <div id="overlayCoords"></div>
+      <label>Font<select id="overlayFont"></select></label>
+      <label>Size (px)<input id="overlaySize" type="number" min="1" max="64"></label>
+      <label>Icon<select id="overlayIcon"><option>None</option><option>Door</option><option>Bell</option><option>Thermometer</option><option>Heart</option><option>Warning</option><option>Power</option><option>Sun</option></select></label>
+      <label>Animation<select id="overlayAnimation"><option>None</option><option>Pulse</option><option value="Bounce">Bounce icon</option></select></label>
+      <label>Transition<select id="overlayTransition"><option>None</option><option>Fade</option><option>Slide</option></select></label>
+      <label>Short text<select id="overlayMotion"><option>Center</option><option>Scroll</option></select></label>
+      <label>Text color<input type="color" id="overlayColor"></label>
+      <label>Text opacity <output id="textPercent"></output><input type="range" min="0" max="100" id="overlayOpacity"></label>
+      <label>Background<input type="color" id="overlayBackground"></label>
+      <label>Background opacity <output id="bgPercent"></output><input type="range" min="0" max="255" id="overlayAlpha"></label>
+    </div>
+  </div>
+  <div class="bar"><small id="overlayFeedback" role="status"></small><button class="primary" id="overlayApply">Apply to draft</button></div>
 </dialog>
 </body>
 </html>

@@ -73,14 +73,14 @@ def blank_frame(layout):
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *,
-           layer_states=None, life_states=None, ambient_lux=None, native=False, system_stats=None):
+           layer_states=None, life_states=None, ambient_lux=None, native=False, system_stats=None, backdrop=None):
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
     display_window = active_display(layout)
     display = settings_for("display", display_window.settings if display_window else {})
     side = SIZE if native else int(display["preview_resolution"])
     scale = side // SIZE
-    frame = Image.new("RGB", (side, side))
+    frame = backdrop.copy() if backdrop is not None else Image.new("RGB", (side, side))
     display_state = None
     resample = DOWNSCALE_FILTERS[display["downscale_filter"]]
     resolution = int(display["render_resolution"])

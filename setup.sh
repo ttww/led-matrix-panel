@@ -14,7 +14,7 @@ fi
 # Editable installs pick up source edits without another package build.
 stamp=.venv/led-matrix-pyproject
 if ! cmp -s pyproject.toml "$stamp" ||
-   ! "$python" -c 'from PIL import Image, ImageFont; from serial import Serial; import led_matrix' 2>/dev/null; then
+   ! "$python" -c 'from PIL import Image, ImageFont; from serial import Serial; import led_matrix; from paho.mqtt.client import CallbackAPIVersion; from websockets.sync.client import connect' 2>/dev/null; then
     "$python" -m pip install -e .
     cp pyproject.toml "$stamp"
 fi

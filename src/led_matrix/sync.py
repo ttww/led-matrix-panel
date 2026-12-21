@@ -10,7 +10,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from threading import Event
 
 from PIL import Image, ImageFont
@@ -19,36 +18,6 @@ from .typography import custom_font
 
 MAX_ASSET = 32 * 1024 * 1024
 MAX_LAYOUT = 512 * 1024
-
-
-SYNC_TARGETS = {"Direct (LAN)": "127.0.0.1", "SSH tunnel": "pi@ledi"}
-
-
-def load_preferences(path, default_port):
-    defaults = {"mode": "Direct (LAN)", "host": SYNC_TARGETS["Direct (LAN)"],
-                "port": default_port, "enabled": False}
-    try:
-        values = json.loads(path.read_text(encoding="utf-8"))
-        if (isinstance(values, dict)
-                and isinstance(values.get("mode"), str) and values["mode"] in SYNC_TARGETS
-                and isinstance(values.get("host"), str) and values["host"].strip()
-                and type(values.get("port")) is int and 1 <= values["port"] <= 65535
-                and type(values.get("enabled")) is bool):
-            return {key: values[key] for key in defaults}
-    except (OSError, ValueError, RecursionError):
-        pass
-    return defaults
-
-
-def save_preferences(path, preferences):
-    payload = json.dumps(preferences, indent=2) + "\n"
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        temporary = Path(temp.name)
-    try:
-        temporary.write_text(payload, encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def assets(window):

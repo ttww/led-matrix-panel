@@ -1,4 +1,4 @@
-"""Browser editor metadata and receiver asset storage. No Tk dependency."""
+"""Browser editor metadata and receiver asset storage."""
 
 import hashlib
 import io
@@ -23,6 +23,10 @@ PAGES = {
     "/editor.css": ("editor.css", "text/css"),
     "/lux.js": ("lux.js", "text/javascript"),
     "/gallery.js": ("gallery.js", "text/javascript"),
+    "/connections.js": ("connections.js", "text/javascript"),
+    "/overlays.js": ("overlays.js", "text/javascript"),
+    "/topics.js": ("topics.js", "text/javascript"),
+    "/automations.js": ("automations.js", "text/javascript"),
     "/editor.js": ("editor.js", "text/javascript"),
 }
 

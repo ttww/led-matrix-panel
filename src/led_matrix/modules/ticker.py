@@ -9,6 +9,7 @@ from PIL import Image
 from ..image_cache import ImageCache
 from ..layer_types import FRAME_RATE, TEXT, Field, Module, color_field, paint_background, rgba_color
 from ..layout import Window
+from ..overlay_effects import draw_overlay
 from ..shuffle import shuffle_schedule, shuffled_item
 from ..typography import downsample, font, font_path, text_draw
 from .sayings import lines_for
@@ -16,6 +17,7 @@ from .text_rendering import draw_text as draw_uncached
 
 CUSTOM = "Custom text"
 WISE = "Wise sayings"
+MOTION = Field("Short text", "Scroll", ("Scroll", "Center"))
 LANGUAGE_FIELD = Field("Languages", ["de"])
 PLAYS = Field("Plays per saying", 1, bounds=(1, 10), unit="×")
 PAUSE = Field("Pause between sayings", 0, bounds=(0, 600), unit="s")
@@ -168,6 +170,12 @@ def saying_position(window, settings, context, size, path):
 
 
 def ticker(tile, window, settings, context):
+    if hasattr(window, "effects"):
+        return draw_overlay(tile, window, settings, context, ticker_text)
+    return ticker_text(tile, window, settings, context)
+
+
+def ticker_text(tile, window, settings, context):
     path = font_path(settings, context.directory)
     size = settings["size"] or min(15 * context.scale, tile.height)
     if settings["style"] == WISE:
@@ -182,8 +190,11 @@ def ticker(tile, window, settings, context):
             context.states.pop(window.id, None)
         text = window.content
         fade = 1.0
-        span = rendered_width(text, size, path, context.samples) + tile.width
-        x = tile.width - (round(context.elapsed * SPEED) * context.scale + tile.width) % span
+        width = rendered_width(text, size, path, context.samples)
+        if settings.get("motion") == "Center" and width <= tile.width:
+            x = (tile.width - width) // 2
+        else:
+            x = tile.width - (round(context.elapsed * SPEED) * context.scale + tile.width) % (width + tile.width)
     red, green, blue, alpha = rgba_color(settings["background"])
     paint_background(tile, (red, green, blue), round(alpha * fade))
     return draw_ticker(tile, x, text, size, path, settings, context)
@@ -193,6 +204,7 @@ TICKER = Module(
     Window("news", "ticker", 0, 110, 128, 16, content="Willkommen zu Hause!"),
     {
         "style": Field("Source", CUSTOM, (CUSTOM, WISE)),
+        "motion": MOTION,
         "languages": LANGUAGE_FIELD,
         "plays": PLAYS,
         "pause": PAUSE,
@@ -201,7 +213,7 @@ TICKER = Module(
         "color": color_field("Text color", "#ffce71"),
     },
     ticker,
-    style_fields={WISE: {"languages": LANGUAGE_FIELD, "plays": PLAYS, "pause": PAUSE,
+    style_fields={CUSTOM: {"motion": MOTION}, WISE: {"languages": LANGUAGE_FIELD, "plays": PLAYS, "pause": PAUSE,
                          "background_fade": BACKGROUND_FADE}},
     stateful=True,
     draws_background=True,

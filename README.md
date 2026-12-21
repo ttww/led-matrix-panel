@@ -2,21 +2,19 @@
 
 Scroll [wise sayings in five languages](#wise-sayings) over a rotating
 [art gallery](#art-gallery), build a clock that looks back at you or create
-a weather dashboard. Arrange layers in a browser or the Python desktop
-editor and preview them without hardware. Send the layout to a Raspberry Pi
-with [Live Sync](#live-sync) or the [HTTP API](docs/http-api.md). The Pi keeps
+a weather dashboard. Arrange layers in the [web editor](#web-editor) on a
+local receiver or directly on the Raspberry Pi. The Pi keeps
 rendering the scene after you close the editor.
 
-## Live preview: editor and hardware
+## Live preview and hardware
 
 <p align="center">
-  <a href="previews/readme/example-editor.jpg"><img src="previews/readme/example-editor.jpg" width="49%" alt="Desktop editor with the clock preview, layer list and display controls"></a>
-  <a href="previews/readme/eyes-clock.gif"><img src="previews/readme/eyes-clock.gif" width="24%" alt="Simulated clock with eyes that blink and look around, the date and a rain forecast"></a>
-  <a href="previews/readme/example-panel.jpg"><img src="previews/readme/example-panel.jpg" width="23%" alt="The clock running on four 64 × 64 HUB75 panels arranged in a square"></a>
+  <a href="previews/readme/eyes-clock.gif"><img src="previews/readme/eyes-clock.gif" width="49%" alt="Simulated clock with eyes that blink and look around, the date and a rain forecast"></a>
+  <a href="previews/readme/example-panel.jpg"><img src="previews/readme/example-panel.jpg" width="49%" alt="The clock running on four 64 × 64 HUB75 panels arranged in a square"></a>
 </p>
 
 The [clock layout](examples/eyes-clock.json) combines animated eyes, the time,
-the date and two weather widgets on a 128 × 128 canvas. The simulator and
+the date and two weather widgets on a 128 × 128 canvas. The local receiver and
 the Pi use the same renderer.
 
 **Thanks to Henner Zeller, Marc Merlin and the
@@ -77,7 +75,6 @@ a new environment.
 | --- | --- |
 | `./start.sh` | Local web editor and preview, with saved sets in `.receiver/web` |
 | `./start.sh web --port 9000` | Web editor on a different port |
-| `./start.sh desktop` | Desktop editor with Tk |
 | `./start.sh png --png preview.png` | Render one PNG and exit |
 | `./start.sh matrix` | Pi hardware and web editor on the LAN, with manual state in `.receiver` |
 | `./setup.sh` or `./setup.sh matrix` | Install dependencies without starting the app |
@@ -86,7 +83,7 @@ Run the scripts as your regular user. Matrix mode requires the
 [driver build prerequisites](#matrix-driver) and uses sudo only to launch
 the hardware supervisor. If systemd already runs the panel, use
 `sudo systemctl restart led-matrix.service` instead. Additional application
-options follow the mode, for example `./start.sh desktop --layout examples/weather-dashboard.json`.
+options follow the mode, for example `./start.sh web --layout examples/weather-dashboard.json`.
 
 ## License
 
@@ -109,8 +106,8 @@ for the combined software.
 
 ## Documentation
 
-- [Operating modes](docs/operation.md) covers local preview, Live Sync to a Pi,
-  and standalone matrix operation, with a diagram and setup for each.
+- [Operating modes](docs/operation.md) covers local preview and standalone Pi operation.
+- [Automations](docs/automations.md) covers schedules, states, overlays and temporary overrides.
 - [HTTP API](docs/http-api.md) lists the preview, asset, layout, and hardware
   endpoints, with request examples and response codes.
 - [Layer settings](docs/layer-settings.md) lists each module's accepted settings,
@@ -118,9 +115,7 @@ for the combined software.
 
 ## Installation
 
-Requires Python 3.9 or newer. The desktop editor also requires Tk; check its
-availability with `python3 -m tkinter`. On Debian-based systems, install
-`python3-venv` and `python3-tk` if needed.
+Requires Python 3.9 or newer. Install `python3-venv` if needed on Debian.
 
 ```sh
 python3 -m venv .venv
@@ -164,12 +159,10 @@ collection to `build/Art-2048x2048/`. Older 512 px assets are enlarged with
 Lanczos, preserving their framing. The export stays off the Pi.
 
 The **Gallery** layer combines **My Photos** with the built-in artwork.
-In both editors, use **+ Add** to select several images at once. The browser
-uploads the files to the receiver. The desktop editor references local images
-and transfers them during live sync. **Manage** lets you remove photos from
+Use **+ Add** to upload several images at once. **Manage** lets you remove photos from
 this layer without deleting the original files or other layouts' copies.
 
-Both editors show the current Gallery title and its **Style** or **Theme**
+The editor shows the current Gallery title and its **Style** or **Theme**
 as the image changes. With a receiver connected, the caption keeps updating
 even when **Live preview** is off. Personal photos use their number in
 **My Photos**.
@@ -178,7 +171,6 @@ even when **Live preview** is off. Personal photos use their number in
   **Themes** to mix individual collections. **Only** selects one collection
   and clears the others. **My Photos** has its own check box.
 - Choose **Single Image** and pick a thumbnail from the selected collections.
-  In the desktop editor, **Choose single image…** opens the picker.
 - **Slideshow** plays in order. **Random → By image** mixes all selected
   images in one shuffled queue. **Random → By collection** gives each
   nonempty collection one turn per round. Select **My Photos** and **All
@@ -221,7 +213,7 @@ control playback.
 
 ![Pixel-art fox running through a scrolling landscape with colorful pipes](previews/readme/retro-runner.gif)
 
-Figures show native 128 × 128 simulator frames enlarged using nearest-neighbor
+Figures show native 128 × 128 rendered frames enlarged using nearest-neighbor
 scaling. Weather values are fixed examples. Regenerate the figures with:
 
 ```sh
@@ -257,7 +249,7 @@ if needed. The existing [full-screen preview](http://ledi.local:8765/) stays
 available at the root URL. Both pages use the same Python renderer. The editor
 uses plain HTML, CSS and JavaScript and needs no additional dependencies.
 
-To try the editor locally without Tk or a Raspberry Pi, run the following
+To try the editor locally without a Raspberry Pi, run the following
 command and open
 [the local editor](http://127.0.0.1:8765/editor).
 
@@ -281,39 +273,22 @@ command and open
   leaves the original `layout.json` intact.
 - Use **Hardware** in matrix mode to change driver settings. Anyone who can
   reach the port can control the display. Keep the port on a trusted network.
+- Configure [MQTT and Home Assistant](docs/automations.md#mqtt-and-home-assistant)
+  under **Connections** to monitor values, trigger rules and feed a ticker.
+- Open [**Automations**](docs/automations.md) to create and simulate
+  calendar, sun and sensor rules. Choose **Live overlay** or **Text overlay**,
+  then [**Design overlay…**](docs/automations.md#design-overlays) to position
+  and style the text. **Check triggers** previews the result locally.
+  **Test on panel · 5s** runs draft actions on the display. **Save rules** applies changes on the receiver.
+- **Reload** discards your local draft and reads the receiver again.
+- The set menu, **Previous**, **Next** and physical scene buttons select a
+  set for five minutes. Each selection restarts the countdown. **Save**
+  makes the displayed set the default and cancels the timer. Automatic
+  edits to layer properties preserve the default.
+- **+ Copy** creates an independent set. **Rename** changes its name.
 
-Disconnect desktop Live sync before switching to web editing. Updated clients
-pause on conflicting edits. **Reload** in the browser discards the local draft
-and reads the receiver again. Manually reconnecting the desktop editor replaces
-the receiver layout with the desktop copy.
+## Layer settings
 
-## Local simulator
-
-Run `./start.sh desktop` from the project directory. Choose **Edit layout** to open the layout editor
-and **Close editor** to return to the preview.
-**Local browser…** opens the current editor frame on a local browser port.
-Switch off **Live preview** to pause local rendering and hide the canvas.
-An open local browser keeps its last frame. Live sync and receiver controls
-stay active.
-**Receiver browser…** appears below **Local browser…** when the receiver is
-connected and opens its preview.
-See the [three operating modes](docs/operation.md) for diagrams and setup.
-Open [**Hardware…**](#hardware-profiles-and-systemd) beside the layout set
-controls to configure the Pi's matrix driver.
-
-The editor shows the display preview, layer list and properties of the selected
-layer. The following screenshots use example layouts with live sync disconnected.
-
-![Layout editor with a composed display, layer list and scrolling text properties](previews/readme/editor-layout.png)
-
-The properties pane exposes module-specific settings. For an analog clock,
-these include the dial style, font, antialiasing and colors of individual parts.
-
-![Analog clock editor with Ocean style and dial color settings](previews/readme/editor-clock.png)
-
-- Select a window on the preview or in the list. Drag its blinking top-left
-  handle to move it, or the bottom-right handle to resize it in matrix pixels.
-- Toggle visibility with the checkbox beside each layer. Select its name to move it.
 - Enable [Gallery](#art-gallery) to display one image or cycle through
   a mix of your photos and the built-in artwork.
 - In **Text Ticker**, choose [Wise sayings](#wise-sayings) and check one or
@@ -325,16 +300,6 @@ these include the dial style, font, antialiasing and colors of individual parts.
   the first pass and out on the last. The text keeps its configured opacity.
   During the pause, the layers below remain fully visible.
   **Custom text** restores your message.
-- **Save layout** saves the active set. **Reload layout** discards current edits
-  and restores the file. Closing the window discards unsaved edits.
-
-Use the **Layout set** menu above the preview to switch between named layouts.
-An existing layout opens as **Default**. **New copy…** saves the current
-composition under a new name, and **Rename…** renames the selected set. Each
-set has its own layer visibility, positions, sizes, order and module settings,
-including the Display settings. When switching away from unsaved changes,
-choose whether to save them, discard them or cancel the switch. The selected
-set is restored at startup and published automatically when Live sync is connected.
 
 Use `--layout PATH` to choose another layout. A missing file starts the demo.
 The top-level `windows` array holds the active layout. When saved from the
@@ -344,9 +309,6 @@ an entry and assigning a unique ID. Each entry has a module (`clock`, `date`, `w
 or `ticker`), integer pixel bounds, and a visibility flag. The ticker's
 `content` is its message. Gallery paths in `settings.photos` are relative to the layout file, so
 copy referenced photos alongside the layout when moving it to another device.
-
-The **Properties** pane beside the layer list follows the selection. Drag the selected layer on the preview to reposition it while editing. Missing keys
-use module defaults. Valid edits update the preview immediately. **Revert edits** restores values from when the layer was selected, and **Save layout** writes them to disk. Built-in modules missing from an older layout appear as unchecked layers.
 
 - Gallery supports **fit** (whole image), **fill** (center crop), **auto**
   (fit with optional artwork variants) and **stretch**, plus centered
@@ -385,11 +347,11 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   Gallery keeps a 32 MiB LRU cache of resized images and preloads the
   next slide in the background. Clocks, dates and weather reuse rendered tiles
   until their inputs or visible backgrounds change. Frames are composited in full.
-  The visible Display layer controls the resolution, including in live sync.
+  The visible Display layer controls the resolution.
 - Enable **weather** and set latitude and longitude in its properties (default:
   Tübingen). **Compact** displays the current temperature in Celsius and a weather
   icon. **Dashboard** adds a large weather icon and today's high and low.
-  The simulator refreshes every 15 minutes, retries after a minute on failure,
+  The receiver refreshes every 15 minutes, retries after a minute on failure,
   and keeps the last successful reading for that location until it closes.
   Missing readings are shown as dashes. Weather data by [Open-Meteo](https://open-meteo.com/).
 - Enable **forecast** and choose **Single day** or **Four days**. **Start day**
@@ -495,7 +457,7 @@ use module defaults. Valid edits update the preview immediately. **Revert edits*
   and RAM usage, free space on the root filesystem, and power/throttle
   status. Select the **Pi Status** layout set for the LED dashboard, or
   enable the layer in another set. Live values also appear below the web
-  editor preview and in the desktop display controls.
+  editor preview.
 - Clock and date support German or English names. For example, use
   `%A, %d. %B` for full names or `%a, %d. %b` for abbreviations.
   Supported tokens include `%Y %y %m %d %H %I %M %S %p` and `%%`.
@@ -509,56 +471,10 @@ For a single frame at the selected preview resolution without a GUI, run:
 .venv/bin/python -m led_matrix --output png --png preview.png
 ```
 
-The simulator, PNG output and matrix driver share `render()`, which returns a
-Pillow RGB image. Editor handles are drawn separately in the desktop preview.
+The web preview, PNG output and matrix driver share `render()`, which returns a
+Pillow RGB image.
 
-## Live sync
-
-Install this project on both devices. On the Pi, start matrix output and its
-receiver together from the repository root (no Tk required):
-
-```sh
-sudo .venv/bin/python -m led_matrix --output matrix
-```
-
-For a separate HTTP receiver without hardware, use `--output receiver`.
-Matrix mode starts the HTTP receiver with the invoking user's privileges and
-initializes GPIO in a separate driver process. The receiver directory and
-its contents must be writable by that account.
-
-Start the desktop simulator with `.venv/bin/python -m led_matrix`, click
-**Edit layout** and choose a **Live sync** mode.
-Set the receiver HTTP port (default 8765) and check **Connect**. The editor
-immediately publishes its layout. The simulator saves the last mode, host,
-port and **Connect** checkbox in a local `.live-sync.json` beside the layout.
-When **Connect** was checked, the simulator reconnects on startup. It pauses
-if the receiver already has a different nonempty layout. Uncheck **Connect** before switching targets or to disable
-autoconnect.
-
-- **SSH tunnel**: set Host to your Raspberry Pi's SSH destination, for example
-  `user@raspberrypi.local`. The editor starts OpenSSH using your SSH configuration
-  and key or agent. Verify that SSH connects without prompts first. The connected
-  status shows the local preview address. Disconnecting or closing the editor
-  closes its tunnel.
-- **Direct (LAN)** defaults to `127.0.0.1` for a receiver on the same machine
-  or a manually forwarded port. For direct network access, start the receiver
-  with `--output matrix --bind 0.0.0.0` (or `--output receiver` for preview only)
-  and enter the receiver hostname or IPv4 address
-  in the editor. This exposes unauthenticated HTTP reads and writes to anyone
-  who can reach the port. Use this mode only on a trusted network.
-  Open `http://<receiver-host>:8765/` for the direct preview.
-
-The editor samples edits about ten times per second, retries failed transfers
-and periodically resends the scene collection. Live sync and `copy_to_ledi.sh`
-send all named sets and their referenced assets. Use one editor per receiver.
-The receiver writes a separate `.receiver/layout.json` after two seconds of
-inactivity, and reopens it at startup. Use `--receiver-dir` to change that
-directory. If no receiver layout exists, matrix mode starts with `--layout`
-(default `layout.json`) or the demo layout. **Save layout** saves the local file
-separately. Disabling sync leaves the last received state active. Managed assets remain in the receiver
-cache, including files referenced by hidden layers. Lux comes from the receiver's
-optional VEML7700 or its local `ambient-lux.txt`. Clocks, ticker phase
-and weather updates run independently on each machine.
+## Matrix inputs
 
 The controls below the preview can test scene and power buttons and show physical
 presses and light readings. **Hardware…** shows the configured ESP32 serial port.
@@ -621,26 +537,9 @@ sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdo
 
 ## Hardware profiles and systemd
 
-In the desktop editor, click **Edit layout** and choose **Hardware…** beside the layout
-set controls. The panel loads the last selected Pi automatically. Enter a
-different receiver address such as `ledi.local:8765` and click **Load** to
-connect to it. On reopening, the
-editor restores its cached values and any unapplied changes from
-`.hardware-ui.json` beside the layout. Click **Save and restart driver** to
-store those changes on the Pi. Hover over a field or label to see the equivalent command-line option
-and a short explanation. The source column shows the value passed on the
-command line or the default. **Profile** marks a saved override and **Edited**
-marks a pending change. **Reset** on a row removes its override so the
-command-line value or default takes effect after saving. Choose
-**Save and restart driver** to apply changes. The JSON file stores overrides only.
+Open **Hardware** in the [Pi web editor](http://ledi.local:8765/editor).
 The profile belongs to that Pi and stays independent of the selected layout set.
-
-![Hardware panel with the startup defaults before loading the Pi profile](previews/readme/hardware-panel.png)
-
-The screenshot shows an earlier version of the panel. The target field is now
-**Receiver host:port**.
-
-The panel uses the same HTTP port as Live sync and the preview. In matrix mode,
+The hardware API uses the same HTTP port as the preview.
 `GET /hardware` returns the effective profile and its sources. To apply a
 profile, send its overrides as a JSON object to `PUT /hardware`. There is no
 login or API key. The regular manual start command
@@ -653,7 +552,7 @@ Without a saved profile, the driver uses its built-in defaults.
 Matrix mode runs a supervisor, an unprivileged HTTP receiver and a separate
 [LED driver process](src/rgb_frame_driver/README.md). The receiver writes
 the latest RGB frame to shared memory and signals the driver through a pipe.
-The driver waits for updates without polling. Changing the hardware profile restarts the driver alone. Live sync and
+The driver waits for updates without polling. Changing the hardware profile restarts the driver alone. The editor and
 the HTTP preview keep running while the panel briefly goes dark.
 
 The defaults match four 64 × 64 panels on two chains.
@@ -688,8 +587,7 @@ This includes the [matrix driver](#matrix-driver).
 Stop any manually launched matrix process and follow the
 [systemd installation instructions](deploy/systemd/HOWTO.md#install-or-update-the-unit).
 
-The service listens on port 8765 on all IPv4 interfaces. Select **Direct (LAN)**
-in the editor and enter the Pi's address. Layouts and uploaded assets
+The service listens on port 8765 on all IPv4 interfaces. Open `http://ledi.local:8765/editor` in your browser. Layouts and uploaded assets
 persist under `/var/lib/led-matrix-pi/receiver`.
 
 ```sh
@@ -746,4 +644,4 @@ The registry supplies the layout validator, demo
 layout, editor and compositor. The render context provides time, asset location
 and sampling settings. Weather data is supplied by the existing cache, and
 stateful layers can keep per-window state in the context. Keep existing module
-IDs and setting keys stable for saved layouts and Live Sync.
+IDs and setting keys stable for saved layouts and API clients.

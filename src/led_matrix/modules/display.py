@@ -20,11 +20,11 @@ SOLID_TEST_COLORS = {
     "test blue": (0, 0, 255),
 }
 
-def sunlight(now, location):
-    """Estimate daylight using the NOAA solar-position equations in UTC."""
+def solar_elevation(now, location):
+    """Estimate solar elevation using the NOAA solar-position equations in UTC."""
     lat, lon = coordinates(location)
     utc = now.astimezone(timezone.utc)
-    hour = utc.hour + utc.minute / 60
+    hour = utc.hour + utc.minute / 60 + utc.second / 3600
     year_days = 365 + isleap(utc.year)
     g = math.tau / year_days * (utc.timetuple().tm_yday - 1 + (hour - 12) / 24)
     sin, cos = math.sin, math.cos
@@ -34,7 +34,11 @@ def sunlight(now, location):
             + 0.000907*sin(2*g) - 0.002697*cos(3*g) + 0.00148*sin(3*g))
     lat = math.radians(lat)
     angle = math.radians(hour*15 + lon + eq/4 - 180)
-    elevation = math.degrees(math.asin(max(-1, min(1, sin(lat)*sin(decl) + cos(lat)*cos(decl)*cos(angle)))))
+    return math.degrees(math.asin(max(-1, min(1, sin(lat)*sin(decl) + cos(lat)*cos(decl)*cos(angle)))))
+
+
+def sunlight(now, location):
+    elevation = solar_elevation(now, location)
     return max(0, min(1, (elevation + 6) / 26))
 
 

@@ -2,8 +2,7 @@
 
 In receiver and matrix modes the default address is `http://127.0.0.1:8765`.
 Use `--port` to change the port and `--bind 0.0.0.0` to listen on the LAN.
-The editor's **Local browser…** button exposes only the first three routes on
-a temporary loopback port. Matrix mode additionally exposes the hardware
+Matrix mode additionally exposes the hardware
 routes on the same port as layout sync.
 
 | Method and path | Request | Success |
@@ -22,6 +21,18 @@ routes on the same port as layout sync.
 | `PUT /layout` | UTF-8 JSON snapshot, up to 512 KiB | `204` |
 | `GET /hardware` | None, matrix mode | `200` JSON hardware state |
 | `PUT /hardware` | UTF-8 JSON overrides, up to 8 KiB including control framing | `200` JSON hardware state |
+| `GET /connections` | None | `200` MQTT and HA configuration with secrets omitted and an independent ETag |
+| `PUT /connections` | JSON configuration, optional `If-Match` | `204` with the new ETag |
+| `POST /mqtt/browser` | JSON browser command, up to 1 KiB | `200` temporary session and topic samples |
+| `GET /connections/status` | None | `200` connection state, message counts, timestamps and monitored values |
+| `GET /automations` | None | `200` JSON array of rules with an independent ETag |
+| `PUT /automations` | JSON array of rules, up to 512 KiB, optional `If-Match` | `204` with the new ETag |
+| `GET /ha/entities` | None | `200` HA connection state and entity snapshot with scalar attributes |
+| `GET /automations/history` | None | `200` up to 100 recent events, newest first |
+| `POST /automations/overlay.png` | JSON object with `action` and optional scalar `sample` and animation time `phase` in seconds, up to 16 KiB | `200` 128 × 128 preview PNG |
+| `POST /automations/test` | `{"name":"Existing rule"}` or a draft object under `rule`, optional rules ETag in `If-Match` | `204` five-second panel test |
+| `GET /automations/status` | None | `200` JSON with automatic selection, active rules, sources and startup error |
+| `POST /automations/simulate` | JSON object, up to 512 KiB | `200` resolved status, time, scene, overlay texts and windows without live changes |
 | `GET /inputs` | None | `200` JSON input state and recent button events |
 | `POST /inputs/<button>` | No body. Button is `previous`, `next` or `power` | `204` |
 
@@ -55,9 +66,11 @@ can still replace the entire layout.
   returning `204`, even when the submitted layout is unchanged.
 - `X-Select-Set: 1` selects the submitted active set even if a physical button
   previously selected a different one. The web editor uses this when saving.
-- `X-Resume-Sync: 1` protects automatic desktop reconnects. A different,
-  nonempty receiver snapshot returns `412`. A manual reconnect publishes the
-  desktop copy, then uses `If-Match` on subsequent writes.
+- `X-Manual-Set` takes a percent-encoded UTF-8 set name in the submitted
+  layout. It starts a five-minute selection without changing the saved
+  default. Keep `active_set` unchanged. `X-Select-Set: 1` cancels this override.
+- `X-Resume-Sync: 1` rejects a different nonempty receiver snapshot with
+  `412` on automatic reconnect.
 
 ## Upload assets and publish a layout
 
@@ -65,7 +78,6 @@ An asset name is the lowercase 64-character hexadecimal SHA-256 digest of the
 raw file. Upload assets before referring to them in the layout. The receiver
 checks that the bytes match the digest and retains the asset under
 `<receiver-dir>/assets/<sha256>`. Reuploading the same bytes is safe.
-The desktop publisher checks photos and custom fonts before upload.
 
 ```sh
 BASE=http://127.0.0.1:8765
@@ -110,6 +122,56 @@ the accepted layout to `<receiver-dir>/layout.json` after two seconds without
 layout changes or on graceful shutdown. The default receiver directory is
 `.receiver/` unless you pass `--receiver-dir`.
 
+## Connections
+
+MQTT `timeout` is optional and measured in seconds. Zero disables expiry.
+The `stale` list in connection status identifies expired readings.
+
+Read [connection setup and permissions](automations.md#mqtt-and-home-assistant)
+before enabling either adapter. PUT replaces both settings groups. Omit
+`mqtt.password` and `ha.token` to retain existing secrets for unchanged
+endpoints, or send an empty string to clear a secret. Use the current
+ETag to avoid overwriting concurrent changes. A successful response
+indicates saved settings. Check the status endpoint for network results.
+
+```json
+{
+  "mqtt": {"enabled": true, "host": "mqtt", "port": 1883, "watch": ["home/solar::watts"]},
+  "ha": {"enabled": false, "watch": []}
+}
+```
+
+`GET /inputs` also includes the connection status under `connections`
+and a `clock` pair of receiver local times for now and 60 seconds later.
+
+### Temporary MQTT browser
+
+POST `{"action":"open"}` to `/mqtt/browser`. Poll with
+`{"action":"poll","session":"<session>","since":0}` and pass the previous
+response's `revision` to receive only changed topics. Each topic includes
+a map of scalar `fields` (empty key for the root value) and a retained flag.
+POST `{"action":"close","session":"<session>"}` when done. See
+[limits and lifetime](automations.md#browse-mqtt-topics).
+
+## Automations
+
+See [Automations](automations.md) for rule syntax and examples. A PUT
+validates all references before replacing the list. An invalid rule or a
+layout update that would break a reference returns `400`. A stale
+`If-Match` returns `412`. Rule revisions are independent of layout revisions.
+
+Simulation accepts optional `rules` (default saved list), `time` (ISO local
+date and time, default now) and `states` (overrides for live readings).
+A sample state can trigger an event relative to the live baseline.
+Set `preview` to `true` to include a 128 × 128 PNG data URL in the response
+field `preview`. It renders the resolved layout using isolated animation state,
+cached weather and fully visible overlays. The live frame stays unchanged.
+
+```sh
+curl -X POST "$BASE/automations/simulate" -H 'Content-Type: application/json' \
+  -d '{"time":"2026-12-24T20:00:00","states":{"lux":12}}'
+```
+
 ## Test buttons and read input events
 
 The `brightness` object in `GET /inputs` reports the last frame's `source`
@@ -125,6 +187,10 @@ as `Photo 2` and both categories are `null`. The entire field is `null`
 when no slide is available, during test patterns or while power is off.
 
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
+`manual_seconds` counts down from 300 after each manual selection or scene
+button press. At zero, the receiver displays the current automatic set.
+The `automations` field includes the same status as `GET /automations/status`.
+`GET /layout` always returns the underlying layout without temporary effects.
 The `system` object contains receiver readings sampled about every two seconds.
 Each field is numeric or `null` when unavailable.
 
@@ -213,5 +279,4 @@ and its supported combinations.
 | `503` | Hardware request in progress or supervisor unavailable |
 
 Hardware errors with a body use a JSON object with an `error` string. Asset and
-layout errors with a body use plain text. The local editor preview supports
-only the two preview GET routes.
+layout errors with a body use plain text.

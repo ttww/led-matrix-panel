@@ -1,20 +1,11 @@
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from led_matrix.layout import Layout, Window
 from led_matrix.render import render
 from led_matrix.settings import settings_for
-
-try:
-    import tkinter as tk
-    from led_matrix.lux_panel import LuxEditor, LuxPanel
-except ImportError as exc:
-    if exc.name not in {"tkinter", "_tkinter"}:
-        raise
-    LuxPanel = None
 
 
 class DisplayLuxTests(unittest.TestCase):
@@ -81,67 +72,6 @@ class DisplayLuxTests(unittest.TestCase):
                        [[1, -1]], [[1, 101]], [[5, 10], [5.0, 20]], [[2, 10], [1, 30]]]:
             with self.subTest(points=points), self.assertRaises(ValueError):
                 settings_for("display", {"lux_curve": points})
-
-    def desktop_panel(self, points, reading):
-        try:
-            root = tk.Tk()
-        except tk.TclError as exc:
-            self.skipTest(str(exc))
-        root.withdraw()
-        self.addCleanup(root.destroy)
-        self.settings["lux_curve"] = points
-        panel = LuxPanel(root, self.layout.windows[0], reading, lambda: panel.refresh())
-        panel.refresh()
-        return panel
-
-    @unittest.skipIf(LuxPanel is None, "Tk is required for the desktop curve")
-    def test_moving_a_point_keeps_its_row_selected_and_protects_neighbors(self):
-        points = [[3.23, 52], [25.27, 70], [25.8, 61], [26.34, 59]]
-        panel = self.desktop_panel(points, lambda: 25.27)
-        dialog = panel.dialog = LuxEditor(panel)
-        x, y = dialog.centers[2]
-        dialog.select_point(SimpleNamespace(x=x, y=y))
-        dialog.drag_point(SimpleNamespace(x=x + 2, y=y + 1))
-        self.assertTrue(25.8 < panel.points[2][0] < 26.33)
-        self.assertEqual(panel.points[2][1], 61)
-        dialog.drag_point(SimpleNamespace(x=x - 100, y=y + 15))
-        self.assertEqual(panel.points[2], [25.28, 51])
-        dialog.release(SimpleNamespace(x=x + 100, y=y - 15))
-        self.assertEqual(panel.points, points[:2] + [[26.33, 71], points[3]])
-        panel.refresh()
-        self.assertEqual(dialog.table.selection(), ("2",))
-        self.assertEqual(dialog.lux_input.get(), "26.33")
-        dialog.undo.invoke()
-        self.assertEqual(panel.points, points)
-        dialog.delete_point()
-        self.assertEqual(panel.points, points[:2] + points[3:])
-
-    @unittest.skipIf(LuxPanel is None, "Tk is required for the desktop slider")
-    def test_slider_pins_one_reading_per_drag_and_undo_restores_the_curve(self):
-        lux = 0
-        panel = self.desktop_panel([[10, 40]], lambda: lux)
-        self.assertEqual(panel.level.get(), 40)
-        self.assertEqual(panel.points, [[10, 40]])
-
-        panel.begin()
-        panel.level.set(15)
-        lux = 5
-        panel.refresh()
-        panel.level.set(20)
-        panel.finish()
-        self.assertEqual(panel.points, [[0, 20], [10, 40]])
-        self.assertEqual(panel.level.get(), 30)
-        panel.undo.invoke()
-        self.assertEqual(panel.points, [[10, 40]])
-
-        lux = 10
-        panel.refresh()
-        panel.level.set(55)
-        self.assertEqual(panel.points, [[10, 55]])
-        lux = None
-        panel.refresh()
-        self.assertEqual(panel.slider.cget("state"), "disabled")
-        self.assertEqual(panel.points, [[10, 55]])
 
     def test_smoothing_in_both_directions_is_frame_rate_independent(self):
         self.assertEqual(self.pixel(0, 0), 0)
