@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -56,6 +56,17 @@ class PhotoCacheTests(unittest.TestCase):
         self.assertEqual(self.resize.call_count, 2)
         with Image.open(file) as fixed:
             fixed.verify()
+
+    def test_restart_skips_source_read_and_repairs_corrupt_hash(self):
+        image = self.cache().get(*self.args)
+        record, = self.disk.glob("*.sha256")
+        saved = record.read_bytes()
+        with patch("led_matrix.photo_cache.content_hash", side_effect=AssertionError):
+            self.assertEqual(self.cache().get(*self.args), image)
+        record.write_bytes(bytes(64))
+        self.assertEqual(self.cache().get(*self.args), image)
+        self.assertEqual(record.read_bytes(), saved)
+        self.assertEqual(self.resize.call_count, 1)
 
     def test_keys_and_replacement_with_preserved_mtime(self):
         cache = self.cache()

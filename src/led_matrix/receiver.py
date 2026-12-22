@@ -4,9 +4,11 @@ import base64
 import hashlib
 import io
 import json
+import random
 import re
 import time
 from collections import deque
+from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,7 +25,7 @@ from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
-from .layout import SIZE, Layout, write_layout
+from .layout import SIZE, Layout, Window, write_layout
 from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
@@ -511,7 +513,7 @@ class Handler(PreviewHandler):
 
 class Receiver(ThreadingHTTPServer):
     def __init__(self, directory, port, bind="127.0.0.1",
-                 initial_path=None, initial_directory=None, hardware=None):
+                 initial_path=None, initial_directory=None, hardware=None, input_options=None):
         self.directory = directory
         self.hardware = hardware
         self.layout_lock = Lock()
@@ -545,6 +547,10 @@ class Receiver(ThreadingHTTPServer):
         self.sounds = Sounds(directory)
         self.sound_dirty = False
         self.manual_until = 0
+        self.cycle_seconds = (input_options or {}).get("cycle_seconds", 60)
+        self.cycle_due = None
+        self.brightness_step = (input_options or {}).get("brightness_step", 5)
+        self.brightness_override = None
         self.rules_path = directory / "automations.json"
         self.rules_etag = f'"{uuid4().hex}"'
         self.rules = []
@@ -582,7 +588,10 @@ class Receiver(ThreadingHTTPServer):
 
     def select_manual(self, name):
         self.manual_scene = name
-        self.manual_until = time.monotonic() + MANUAL_SECONDS
+        now = time.monotonic()
+        self.manual_until = now + MANUAL_SECONDS
+        if self.cycle_due is not None:
+            self.cycle_due = now + self.cycle_seconds
 
     def save_rules(self, rules):
         validate(rules, self.scenes)
@@ -639,7 +648,13 @@ class Receiver(ThreadingHTTPServer):
 
     def effective(self):
         tick = time.monotonic()
-        manual = self.manual_scene if tick < self.manual_until else None
+        if self.cycle_due is not None:
+            if self.manual_scene is None:
+                self.select_manual(self.scenes.active)
+            if self.power and tick >= self.cycle_due:
+                names = sorted(self.scenes.layouts, key=str.casefold)
+                self.select_manual(names[(names.index(self.manual_scene) + 1) % len(names)])
+        manual = self.manual_scene if self.cycle_due is not None or tick < self.manual_until else None
         now = datetime.now().astimezone()
         result = self.engine.resolve(self.scenes, now, tick, manual)
         active = {r["name"]: (self.engine.tests if r.get("test") else self.engine.until).get(r["name"])
@@ -666,6 +681,20 @@ class Receiver(ThreadingHTTPServer):
                     continue
                 self.history.append({"time": now.isoformat(timespec="seconds"), "name": name, "event": event})
             self.active_rules = active
+        if self.brightness_override is not None:
+            # Leave saved layouts and the automation engine's cached result untouched.
+            windows = list(result.layout.windows)
+            display = active_display(result.layout)
+            if display is None:
+                display = Window("@ir", "display", 0, 0, SIZE, SIZE)
+                windows.append(display)
+            settings = dict(display.settings)
+            if self.brightness_override == "lux":
+                settings["mode"] = "lux"
+            else:
+                settings.update(mode="manual", brightness=self.brightness_override)
+            windows[windows.index(display)] = replace(display, settings=settings)
+            result.layout = Layout(windows)
         return result
 
     def update_state(self, source, value, *, ttl=None, snapshot=False):
@@ -704,7 +733,7 @@ class Receiver(ThreadingHTTPServer):
                     "brightness": brightness, "session": self.session, "etag": self.etag,
                     "gallery": info.get("gallery") if self.power else None,
                     "manual_seconds": max(0, self.manual_until - time.monotonic()) if self.manual_scene else 0,
-                    "scene": result.scene, "power": self.power,
+                    "scene": result.scene, "power": self.power, "cycling": self.cycle_due is not None,
                     "automations": {**result.status, "error": self.rules_error},
                     "motion": None, "lux": self.lux, "system": self.system_monitor.snapshot,
                     "events": list(self.events)}
@@ -713,14 +742,48 @@ class Receiver(ThreadingHTTPServer):
         with self.layout_lock:
             if action == "power":
                 self.power = not self.power
+                if self.power and self.cycle_due is not None:
+                    self.cycle_due = time.monotonic() + self.cycle_seconds
                 self.engine.update("power", self.power, time.monotonic())
                 self.effective()
                 message = "Display on" if self.power else "Display off"
+            elif action in ("brighter", "dimmer"):
+                level = self.brightness_override
+                if level is None or level == "lux":
+                    level = round(self.frame.info.get("brightness", {}).get("current", 100))
+                delta = self.brightness_step if action == "brighter" else -self.brightness_step
+                self.brightness_override = max(1, min(100, level + delta))
+                message = f"Brightness {self.brightness_override}%"
+            elif action == "auto_brightness":
+                self.brightness_override = "lux"
+                message = "Auto brightness"
+            elif action == "cycle":
+                current = self.scene
+                self.cycle_due = None if self.cycle_due is not None else 0
+                self.select_manual(current)
+                message = "Cycle off" if self.cycle_due is None else "Cycle on"
             else:
                 names = sorted(self.scenes.layouts, key=str.casefold)
-                step = 1 if action == "next" else -1
-                self.select_manual(names[(names.index(self.scene) + step) % len(names)])
-                message = self.scene
+                current = self.scene
+                if action in ("next", "previous"):
+                    step = 1 if action == "next" else -1
+                    target = names[(names.index(current) + step) % len(names)]
+                elif action == "random":
+                    target = random.choice([name for name in names if name != current] or names)
+                elif action.startswith("slot:"):
+                    index = int(action[5:]) - 1
+                    target = names[index] if 0 <= index < len(names) else None
+                elif action.startswith("scene:"):
+                    target = action[6:]
+                else:
+                    return
+                if target in self.scenes.layouts:
+                    self.select_manual(target)
+                    message = target
+                else:
+                    message = "No scene"
+            if source == "ir":
+                self.sounds.ir_click()
             self.feedback = message
             self.feedback_until = time.monotonic() + FEEDBACK_SECONDS
             self.serial += 1
@@ -778,7 +841,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     weather = WeatherCache()
     forecast = WeatherCache(daily=True)
     layer_states = {}
-    with Receiver(directory, port, bind, initial_path, initial_directory, hardware) as server, \
+    with Receiver(directory, port, bind, initial_path, initial_directory, hardware, input_options) as server, \
             watch_inputs(input_options or {}, server.press, server.set_lux), server.system_monitor.watch():
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)

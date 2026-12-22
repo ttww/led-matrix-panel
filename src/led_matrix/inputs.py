@@ -9,9 +9,20 @@ from time import monotonic
 from PIL import ImageDraw
 
 from .layout import SIZE
+from .layout_sets import valid_name
 from .typography import font
 
 BUTTONS = {"previous": "Previous scene", "next": "Next scene", "power": "Power"}
+KEYES = {
+    "0x46": "up", "0x44": "left", "0x40": "ok", "0x43": "right", "0x15": "down",
+    "0x16": "1", "0x19": "2", "0x0D": "3", "0x0C": "4", "0x18": "5", "0x5E": "6",
+    "0x08": "7", "0x1C": "8", "0x5A": "9", "0x42": "*", "0x52": "0", "0x4A": "#",
+}
+DEFAULT_IR = {
+    "left": "previous", "right": "next", "ok": "power",
+    "up": "brighter", "down": "dimmer", "0": "auto_brightness",
+    "*": "random", "#": "cycle", **{str(i): f"slot:{i}" for i in range(1, 10)},
+}
 FEEDBACK_SECONDS = 1.2
 LOGGER = logging.getLogger(__name__)
 
@@ -29,8 +40,19 @@ def load_inputs(path, *, missing_ok=False):
     if options.keys() & legacy:
         LOGGER.warning("Ignoring retired Pi inputs in %s. Configure esp32_port for USB inputs.", path)
         options = {key: value for key, value in options.items() if key not in legacy}
-    if options.keys() - {"esp32_port"}:
-        raise ValueError("Unknown input option. Expected esp32_port")
+    if options.keys() - {"esp32_port", "ir_keys", "brightness_step", "cycle_seconds"}:
+        raise ValueError("Unknown input option")
+    for key, limit in (("brightness_step", 100), ("cycle_seconds", 86400)):
+        if key in options and (type(options[key]) is not int or not 1 <= options[key] <= limit):
+            raise ValueError(f"{key} must be an integer from 1 to {limit}")
+    mapping = options.get("ir_keys", {})
+    if not isinstance(mapping, dict) or mapping.keys() - DEFAULT_IR.keys():
+        raise ValueError("Expected ir_keys with KEYES button names")
+    for key, action in mapping.items():
+        if action is None or action in DEFAULT_IR.values():
+            continue
+        if not isinstance(action, str) or not action.startswith("scene:") or not valid_name(action[6:]):
+            raise ValueError(f"Invalid IR action for {key}")
     if "esp32_port" in options:
         port = options["esp32_port"]
         if port == "auto":
@@ -50,7 +72,8 @@ def detect_esp32():
     return matches[0] if matches else None
 
 
-def watch_esp32(port, press, lux, stop):
+def watch_esp32(port, press, lux, stop, ir_keys=None):
+    mapping = {**DEFAULT_IR, **(ir_keys or {})}
     try:
         import serial
     except ImportError as exc:
@@ -87,6 +110,11 @@ def watch_esp32(port, press, lux, stop):
                                 value = event.get("lux")
                                 if isinstance(action, str) and action in BUTTONS:
                                     press(action, "esp32")
+                                elif (event.get("ir") == "NEC" and event.get("address") == "0x00"
+                                      and event.get("repeat") is False and isinstance(event.get("command"), str)):
+                                    action = mapping.get(KEYES.get(event["command"]))
+                                    if action:
+                                        press(action, "ir")
                                 elif "lux" in event and (
                                     value is None or type(value) in (int, float) and 0 <= value <= 1_000_000
                                 ):
@@ -111,7 +139,8 @@ def watch_inputs(options, press, lux):
         yield
         return
     stop = Event()
-    worker = Thread(target=watch_esp32, args=(options["esp32_port"], press, lux, stop), daemon=True)
+    worker = Thread(target=watch_esp32, args=(options["esp32_port"], press, lux, stop,
+                                               options.get("ir_keys")), daemon=True)
     worker.start()
     try:
         yield

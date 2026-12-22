@@ -24,6 +24,7 @@ from .layout_sets import valid_name
 RATE = 44100
 MAX_WAV = RATE * 2 * 30 + 44
 TONES = {
+    "click": ("Click", [(1350, .024)]),
     "chime": ("Door chime", [(784, .34), (659, .65)]),
     "ding": ("Notification", [(1047, .33)]),
     "confirm": ("Confirmation", [(523, .14), (784, .27)]),
@@ -118,9 +119,10 @@ def tone(key):
     samples = array("h")
     for frequency, duration in TONES[key][1]:
         n = round(duration * RATE)
+        attack = 12 if key == "click" else 220
         for i in range(n):
             angle = math.tau * frequency * i / RATE
-            envelope = min(1, i / 220, (n-i) / 440) * math.exp(-3.5 * i / n)
+            envelope = min(1, i / attack, (n-i) / 440) * math.exp(-3.5 * i / n)
             samples.append(round(21000 * envelope * (math.sin(angle) + .21 * math.sin(angle * 2.01))))
     return samples.tobytes()
 
@@ -283,6 +285,14 @@ class Sounds:
                 self.stop(owner, continuous=True)
             self.active = next_active
             self.cooldowns = {k: v for k, v in self.cooldowns.items() if v > tick}
+
+    def ir_click(self):
+        # Skip stale feedback rather than interrupting alerts or queuing clicks behind them.
+        with self.cv:
+            now = time.monotonic()
+            if self.current or any(job.due <= now for job in self.pending):
+                return
+            self.enqueue(("ir",), {"sound": "click", "volume": 22, "priority": 0}, now)
 
     def preview(self, action):
         validate_sound(action)

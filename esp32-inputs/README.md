@@ -14,7 +14,7 @@ The Joy-IT RB-MatrixCtrl uses the Pi's I²C pins for RGB data on its third HUB75
 output. With all three outputs enabled, it uses BCM GPIO 2–27. The ESP32 reads
 the VEML7700 and debounces the buttons locally. One USB data cable powers the
 ESP32 and carries all input events to the Pi. The serial monitor can also
-show the raw IR receiver level.
+show the IR receiver level and decoded remote commands.
 
 ## Check the board before mounting
 
@@ -69,6 +69,12 @@ an unused input low, so an unplugged PIR also reads as idle. Both C3
 profiles enable this input. Remove the `-DINPUT_PIR_PIN` line to disable it.
 
 ### Waveshare ESP32-C3-Zero perfboard
+
+![Waveshare ESP32-C3-Zero pinout showing RX on GP20 and the onboard WS2812 on GP10](images/ESP32-C3-Zero-Pinout.png)
+
+Connect the KY-022 signal to **GP20 (RX, pad 17)**, the second pin from
+the top on the right in this view. The onboard WS2812 RGB LED uses GP10.
+The C3-Zero firmware turns it off at startup and disables IR feedback flashes.
 
 With USB-C at the top and the components facing you, count down the left
 header. **SDA is the second pin from the bottom (GPIO 4, pad 8)** and
@@ -146,7 +152,7 @@ The firmware stays the same. Press `s` in the serial monitor to
 Edit [platformio.ini](platformio.ini) and rebuild and flash after a change.
 Edit only the matching `[env:...]` section. Each `-DINPUT_*_PIN` flag selects an ESP32 GPIO number.
 `INPUT_IR_PIN` selects the IR input. Startup and `s` sample its raw level
-with an internal pull-up. The firmware does not decode remote control commands.
+with an internal pull-up. The decoder runs continuously.
 
 To remap I²C, change `INPUT_SDA_PIN` and `INPUT_SCL_PIN` to two unused,
 output-capable GPIOs and move the wires to match. The firmware passes both
@@ -322,7 +328,7 @@ The ESP32 sends one JSON object per line at 115200 baud, 8N1. A line is at most
 
 `null` reports an unavailable sensor. The receiver clears stale lux readings
 and retries a disconnected serial device. It ignores unrecognized messages.
-Future IR support can send the same button actions over this port.
+The Pi maps recognized KEYES frames to actions as described below.
 
 The C3 firmware also reports the PIR level at startup, on each debounced
 change and once per second, even when the light sensor is missing.
@@ -345,3 +351,113 @@ For example, the C3-Zero with only Next pressed reports
 {"input":"pir","pin":7,"active":false}
 {"input":"ir","pin":20,"level":"HIGH"}
 ```
+
+### Test an IR remote
+
+Use the serial monitor at 115200 baud with the matrix receiver stopped.
+Press OK three times, pausing between presses, then hold it for two seconds.
+Record the protocol, address and command for each key. The following lines
+illustrate a first press and a repeat. Actual codes depend on the remote.
+
+```json
+{"ir":"NEC","address":"0x00","command":"0x40","repeat":false}
+{"ir":"NEC","address":"0x00","command":"0x40","repeat":true}
+```
+
+For unknown or generic pulse protocols, the first line gives the number of
+intervals. Concatenate the following `ir_us` arrays in ascending `offset`
+order to reconstruct alternating marks and spaces in microseconds, starting
+with a mark. An `overflow` report means the frame exceeded the capture buffer.
+If no frames appear, check the board profile and signal pin. A HIGH reading
+from `s` is also possible with a disconnected receiver because of the pull-up.
+
+Close the monitor before restarting the matrix receiver.
+
+### KEYES 17-key remote
+
+<img src="images/KEYES-17-Key-Remote.png" alt="KEYES infrared remote with 17 keys" width="220" align="right">
+
+Measured with the KY-022 on the C3-Zero (GP20). All keys use **NEC**
+with address `0x00`. These are the decoded Arduino-IRremote command
+values. The Pi maps each key to an action.
+
+| Key | Command |
+| --- | --- |
+| `Up` | `0x46` |
+| `Left` | `0x44` |
+| `OK` | `0x40` |
+| `Right` | `0x43` |
+| `Down` | `0x15` |
+| `1` | `0x16` |
+| `2` | `0x19` |
+| `3` | `0x0D` |
+| `4` | `0x0C` |
+| `5` | `0x18` |
+| `6` | `0x5E` |
+| `7` | `0x08` |
+| `8` | `0x1C` |
+| `9` | `0x5A` |
+| `*` | `0x42` |
+| `0` | `0x52` |
+| `#` | `0x4A` |
+
+Even a short press can produce several repeat frames. The receiver accepts
+only `repeat: false` for one action per press. Holding OK produced a single
+initial `0x40` command followed by repeat frames for the same key.
+
+#### Configure the remote on the Pi
+
+Edit `/home/pi/led-matrix-panel/.hardware-inputs.json` next to the startup
+layout. Keep any existing port override. Restart with
+`sudo systemctl restart led-matrix.service` after editing. Deployment
+preserves this file. No ESP32 upload is needed to change assignments.
+
+The defaults are shown below. Omitted keys inherit their defaults. Set an
+individual action to JSON `null` to disable that key. To pin a scene by its
+exact name, use a value such as `"scene:Art"` instead of `"slot:1"`.
+
+```json
+{
+  "esp32_port": "auto",
+  "brightness_step": 5,
+  "cycle_seconds": 60,
+  "ir_keys": {
+    "left": "previous",
+    "right": "next",
+    "ok": "power",
+    "up": "brighter",
+    "down": "dimmer",
+    "0": "auto_brightness",
+    "*": "random",
+    "#": "cycle",
+    "1": "slot:1",
+    "2": "slot:2",
+    "3": "slot:3",
+    "4": "slot:4",
+    "5": "slot:5",
+    "6": "slot:6",
+    "7": "slot:7",
+    "8": "slot:8",
+    "9": "slot:9"
+  }
+}
+```
+
+- Left and right step through scenes alphabetically, ignoring case. Keys
+  1–9 select positions in that order. Unavailable slots show “No scene”.
+  Star selects another random scene. Manual selection lasts five minutes.
+- Hash toggles automatic cycling in the same order. The interval is
+  1–86400 seconds. Manual selection restarts the interval. Disabling cycling
+  keeps the current scene for five minutes before normal automation resumes.
+- OK toggles display power. Cycling pauses while the display is off.
+- Up and down switch to manual brightness (1–100%) in steps of
+  `brightness_step` percentage points (1–100). Zero restores automatic
+  lux control using the current scene's display settings.
+
+Each mapped IR press plays a 24 ms click on the configured Pi audio output.
+Repeats are silent. The click respects mute, volume and quiet hours, and
+is skipped while another sound plays.
+
+Brightness overrides and cycling apply across scenes until restart and
+leave saved layouts unchanged. Check `GET /inputs` for `cycling`, brightness,
+and recent events with source `ir`.

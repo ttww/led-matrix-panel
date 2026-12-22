@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
+#define NO_LED_FEEDBACK_CODE
+#include <IRremote.hpp>
 #include <driver/gpio.h>
 
 namespace {
@@ -139,20 +141,47 @@ bool readSensor(uint16_t& counts) {
     return true;
 }
 
+void pollInfrared() {
+    if (!IrReceiver.decode()) return;
+    const auto& data = IrReceiver.decodedIRData;
+    if (data.flags & IRDATA_FLAGS_WAS_OVERFLOW) {
+        Serial.println("{\"ir\":\"overflow\"}");
+    } else if (data.protocol == UNKNOWN || data.protocol == PULSE_WIDTH || data.protocol == PULSE_DISTANCE) {
+        Serial.printf("{\"ir\":\"%s\",\"intervals\":%u}\n", IrReceiver.getProtocolString(),
+                      data.rawlen > 0 ? data.rawlen - 1 : 0);
+        // Keep every JSON line below 128 bytes. Index zero is reserved for the gap.
+        for (unsigned i = 1; i < data.rawlen; i += 12) {
+            Serial.printf("{\"offset\":%u,\"ir_us\":[", i - 1);
+            for (unsigned j = i; j < data.rawlen && j < i + 12; ++j) {
+                Serial.printf("%s%u", j == i ? "" : ",", IrReceiver.irparams.rawbuf[j] * MICROS_PER_TICK);
+            }
+            Serial.println("]}");
+        }
+    } else {
+        Serial.printf("{\"ir\":\"%s\",\"address\":\"0x%02X\",\"command\":\"0x%02X\",\"repeat\":%s}\n",
+                      IrReceiver.getProtocolString(), data.address, data.command,
+                      data.flags & IRDATA_FLAGS_IS_REPEAT ? "true" : "false");
+    }
+    IrReceiver.resume();
+}
+
 void reportInputs() {
     for (const auto& button : buttons) button.report();
 #ifdef INPUT_PIR_PIN
     pir.report();
 #endif
-    // Sample the IR receiver output for wiring checks without decoding pulses.
     Serial.printf("{\"input\":\"ir\",\"pin\":%d,\"level\":\"%s\"}\n",
                   INPUT_IR_PIN, digitalRead(INPUT_IR_PIN) ? "HIGH" : "LOW");
 }
 }
 
 void setup() {
+#ifdef INPUT_RGB_PIN
+    rgbLedWrite(INPUT_RGB_PIN, 0, 0, 0);
+#endif
     Serial.begin(115200);
     for (auto& button : buttons) button.begin();
+    IrReceiver.begin(INPUT_IR_PIN, DISABLE_LED_FEEDBACK);
     pinMode(INPUT_IR_PIN, INPUT_PULLUP);
 #ifdef INPUT_PIR_PIN
     pir.begin();
@@ -164,6 +193,7 @@ void setup() {
 }
 
 void loop() {
+    pollInfrared();
     if (Serial.available() && Serial.read() == 's') {
         reportInputs();
         sensorReady = configureSensor(true);

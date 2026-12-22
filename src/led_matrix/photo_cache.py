@@ -1,6 +1,7 @@
 """Receiver-local fitted images and a single prioritized slide preparation worker."""
 
 import hashlib
+import os
 from collections import Counter, OrderedDict, deque
 from concurrent.futures import Future
 from functools import lru_cache
@@ -27,7 +28,7 @@ def key_for(path, size, mode, zoom, resample):
     fingerprint = None
     if path:
         stat = path.stat()
-        fingerprint = stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+        fingerprint = stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
     return path, fingerprint, size, mode, zoom, resample
 
 
@@ -83,11 +84,44 @@ class PhotoCache:
         finally:
             path.unlink(missing_ok=True)
 
+    def _source_hash(self, path, stamp, generation):
+        # Keep one record per source path, shared across all fitted variants.
+        name = hashlib.sha256(os.fsencode(path.absolute())).hexdigest()
+        record = self.directory / (name + ".sha256")
+        try:
+            saved = record.read_bytes()
+            digest = saved[:32]
+            if saved[32:] == hashlib.sha256(repr(stamp).encode() + digest).digest():
+                return digest.hex()
+        except OSError:
+            pass
+
+        value = content_hash(path, stamp)
+        digest = bytes.fromhex(value)
+        checksum = hashlib.sha256(repr(stamp).encode() + digest).digest()
+        pending = None
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=self.directory, delete=False) as temp:
+                pending = Path(temp.name)
+                temp.write(digest + checksum)
+            with self.lock:
+                if generation == self.generation and not self.closed:
+                    pending.replace(record)
+        except OSError as exc:
+            with self.lock:
+                self.error = str(exc)
+        finally:
+            if pending is not None:
+                pending.unlink(missing_ok=True)
+        return value
+
     def _load(self, key, generation):
         path, stamp, size, mode, zoom, resample = key
         target = None
         if self.directory and path:
-            token = f"v1:{content_hash(path, stamp)}:{size}:{mode}:{zoom}:{int(resample)}"
+            source = self._source_hash(path, stamp, generation)
+            token = f"v1:{source}:{size}:{mode}:{zoom}:{int(resample)}"
             target = self.directory / (hashlib.sha256(token.encode()).hexdigest() + ".png")
             try:
                 with Image.open(target, formats=["PNG"]) as saved:
@@ -222,6 +256,9 @@ class PhotoCache:
             self.counts.clear()
             self.error = None
             self.total = self.done = self.failed = 0
+            if self.directory:
+                for record in self.directory.glob("[0-9a-f]" * 64 + ".sha256"):
+                    record.unlink(missing_ok=True)
             for path in list(self.disk):
                 path.unlink(missing_ok=True)
                 self.used -= self.disk.pop(path)

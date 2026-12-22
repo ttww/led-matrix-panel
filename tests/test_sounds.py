@@ -42,6 +42,22 @@ class AudioTests(unittest.TestCase):
         self.assertIsNone(output(DEFAULTS, {"vc4hdmi:0": "HDMI"}))
         self.assertEqual(output(DEFAULTS, {"Device:0": "USB"}), "Device:0")
 
+    def test_ir_click_is_short_and_skips_busy_or_muted_output(self):
+        self.assertEqual(len(tone("click")), 2 * round(.024 * RATE))
+        played = Event()
+        with patch.object(self.audio, "play", side_effect=lambda job: played.set()) as play:
+            self.audio.config["mute"] = True
+            self.audio.ir_click()
+            self.assertIsNone(self.audio.worker)
+            self.audio.config["mute"] = False
+            with self.audio.cv:
+                self.audio.ir_click()
+                self.audio.ir_click()
+                self.assertEqual(len(self.audio.pending), 1)
+                self.assertEqual(self.audio.pending[0].action["sound"], "click")
+            self.assertTrue(played.wait(1))
+            play.assert_called_once()
+
     def test_quiet_hours_and_mute(self):
         cfg = dict(DEFAULTS, quiet=True, quiet_volume=10)
         evening = datetime(2026, 12, 21, 22)

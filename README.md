@@ -20,10 +20,10 @@ the Pi use the same renderer.
 **Thanks to Henner Zeller, Marc Merlin and the
 [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix) contributors.**
 Their library drives the four 64 × 64 HUB75 panels shown here. Its Python
-bindings let our [frame driver](src/rgb_frame_driver/README.md) swap frames
+bindings let the [frame driver](src/rgb_frame_driver/README.md) swap frames
 between refresh cycles while the library keeps scanning the LEDs.
-For intermittent flicker on the physical panel, see the
-[optimized Raspberry Pi kernel](#reducing-panel-flicker).
+The [panel timing reference](#reducing-panel-flicker) covers hardware PWM,
+audio compatibility and diagnostic checks.
 
 ## Wise sayings
 
@@ -291,6 +291,7 @@ command and open
   under **Connections** to monitor values, trigger rules and feed a ticker.
 - Open [**Sounds**](docs/automations.md#event-sounds) to choose the ALSA
   output, set quiet hours and import WAV or MP3 clips for **Play sound**.
+  On the Raspberry Pi 3 B+, [analog audio conflicts with hardware PWM](#reducing-panel-flicker).
 - Open [**Automations**](docs/automations.md) to create and simulate
   calendar, sun and sensor rules. Choose **Live overlay** or **Text overlay**,
   then [**Design overlay…**](docs/automations.md#design-overlays) to position
@@ -364,7 +365,10 @@ copy referenced photos alongside the layout when moving it to another device.
   one is drawn, including randomized playback. The receiver keeps resized
   images in a 32 MiB RAM cache and up to 512 MiB of PNGs in
   `<receiver-dir>/cache/images/`. Source content, window size, mode, zoom
-  and filter distinguish cached variants. Disk copies survive restarts.
+  and filter distinguish cached variants. Disk copies and source hashes survive restarts.
+  A small `.sha256` file per source lets the receiver reuse fitted images
+  without rereading unchanged originals. Changes to the device, inode, size,
+  mtime or ctime invalidate the hash. Clearing the cache removes hashes too.
   **Gallery → Image cache** shows usage, foreground hits and misses, and
   prefetch counts. **Prepare all** fills the disk cache for 128 × 128, fit,
   100% zoom and Lanczos. Upcoming slides take priority over that batch.
@@ -522,8 +526,8 @@ for other USB adapters or multiple boards.
 With three HUB75 outputs
 active, the Joy-IT RB-MatrixCtrl uses all regular Raspberry Pi GPIOs, including
 GPIO 2 and 3 for the third output. Moving the inputs to the ESP32 keeps the
-matrix wiring available for all three outputs and leaves room for a future
-IR receiver on the ESP32.
+matrix wiring available for all three outputs. The ESP32 also reports
+[IR remote diagnostics](esp32-inputs/README.md#test-an-ir-remote) over USB.
 
 The [HTTP API reference](docs/http-api.md) lists all preview, asset, layout and
 hardware endpoints, with request formats, examples and status codes.
@@ -547,13 +551,9 @@ A cap just below the rates the driver can sustain keeps scan intervals more
 consistent. Shorter PWM pulses can raise the achievable rate at the cost of
 brightness. See the [driver's refresh calibration guide](https://github.com/hzeller/rpi-rgb-led-matrix/blob/faa35bb36e7bccee78dd8b433216f172d4a1a2d2/README.md#misc-options).
 
-If the panel still flickers intermittently at a stable scan rate, see
-[Reducing panel flicker](#reducing-panel-flicker).
-
-If moving streaks or noise remain, tune the driver timing (all optional, library
-defaults otherwise): `--gpio-slowdown 2` (up to 4), `--pwm-bits 8`,
-`--pwm-lsb-ns 200`, `--refresh-limit 120` and `--no-hardware-pulse`. Change one
-option at a time, for example:
+For intermittent flicker, verify the [PWM configuration](#reducing-panel-flicker).
+For moving streaks or noise, adjust one timing parameter at a time.
+The following example reduces the GPIO clock speed.
 
 ```sh
 sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdown 3
@@ -643,21 +643,51 @@ supply before starting hardware output.
 
 ### Reducing panel flicker
 
-If the panel flickers even on a still image, check the power supply and
-[panel scan rate](#panel-scan-rate) first. For intermittent flicker under load,
-the [rpi-rgb-led-matrix optimized kernel guide](https://github.com/hzeller/rpi-rgb-led-matrix/blob/master/optimized-kernel/README.md)
-explains how to reduce interruptions on the CPU core that refreshes the
-display. Follow the instructions for your Pi model and OS version.
+#### Hardware PWM and audio compatibility
 
-The reference panel runs a Raspberry Pi 3 Model B+ with a custom 64-bit
-kernel, `6.18.67-v8-ledi1` (`kernel8-ledi1.img`), and CPU 3 isolated for
-refresh. This build is specific to the reference panel. The application
-installer leaves the kernel unchanged. To check a running Pi, use
+On the Raspberry Pi 3 Model B+, the analog headphone output and the LED
+driver share the PWM peripheral. **Hardware PWM requires the analog audio
+module `snd_bcm2835` to be unloaded.** Selecting USB audio alone leaves the
+kernel module loaded if it was active at startup. The
+[audio configuration procedure](docs/operation.md#audio-output) covers
+module loading and service configuration.
 
-```sh
-uname -r
-cat /sys/devices/system/cpu/isolated
-```
+#### Reference configuration
+
+These values apply to the 128 × 128 reference display with four 64 × 64
+panels. Other panel types and adapters may require different timings.
+
+| Parameter | Reference value |
+| --- | --- |
+| GPIO mapping and output enable | `regular`, GPIO 18 (PWM0) |
+| Panel scan limit | 120 Hz |
+| PWM bits | 8 |
+| PWM LSB | 80 ns |
+| Disable hardware pulsing | Unchecked (`disable_hardware_pulsing: false`). Omit `--no-hardware-pulse`. |
+| Audio output | USB Audio (`Device:0` on the reference system) |
+| Kernel and CPU isolation | `6.18.67-v8-ledi1` (`kernel8-ledi1.img`), CPU 3 isolated for refresh |
+
+The [scan limit](#panel-scan-rate) sets an upper bound on the physical
+refresh rate. A one-second average can conceal individual delays in the
+scan cycle. The application installer leaves the kernel unchanged.
+
+#### Diagnostic checks
+
+Run the following checks on the Raspberry Pi while the panel is active.
+
+| Command | Expected result | Action on deviation |
+| --- | --- | --- |
+| `lsmod \| grep '^snd_bcm2835 '` | No output | Disable analog audio using the [audio configuration procedure](docs/operation.md#audio-output) before enabling hardware PWM. |
+| `curl -fsS http://localhost:8765/hardware` | `profile` matches the panel settings above | Check the saved **Hardware** profile and command-line options. |
+| `pinctrl get 18` | `GPIO18 = PWM0` | Verify the GPIO mapping and hardware pulsing setting. |
+| `vcgencmd get_throttled` | `throttled=0x0` | Check the Pi for undervoltage or thermal throttling. |
+| `uname -r` and `cat /sys/devices/system/cpu/isolated` | Reference kernel and CPU `3` | For load-related flicker, review [kernel and CPU isolation settings](https://github.com/hzeller/rpi-rgb-led-matrix/blob/master/optimized-kernel/README.md). |
+
+For flicker on a static image, also inspect the panel power supply and
+wiring. For pauses limited to slide changes, check **Gallery → Image cache**
+for misses and errors. Cached images and source hashes reduce reads of
+2048 × 2048 originals during slide changes. The driver controls LED pulse
+timing independently of the image cache.
 
 ## Adding a display module
 

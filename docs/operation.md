@@ -72,15 +72,26 @@ PCM device numbers. Automatic selection prefers Headphones, then the first
 non-HDMI device. A pinned output stays selected across card renumbering.
 Device discovery runs again when playing and when opening the sound panel.
 
-On LEDi's Pi 3 B+, the analog jack shares a hardware resource with
-hardware-timed matrix pulses. The active hardware profile uses
-`disable_hardware_pulsing: true`. The systemd drop-in
-`/etc/systemd/system/led-matrix.service.d/ledi-analog.conf` loads
-`snd_bcm2835` with `enable_headphones=1 enable_hdmi=0` before the service
-starts. The original boot settings and module blacklist remain in place.
-The application requires software-timed pulses while that module is loaded.
+### USB audio with hardware PWM
 
-To migrate to USB, select the USB output in **Sounds**, save and test it.
-To recover hardware pulse timing on this installation, remove the analog
-drop-in, reload systemd and reboot. Verify that `snd_bcm2835` is absent
-before clearing **Disable hardware pulsing** in the hardware editor.
+The Raspberry Pi 3 B+ reference configuration uses USB Audio (`Device:0`)
+and [hardware PWM for the panel](../README.md#reducing-panel-flicker).
+The analog audio driver `snd_bcm2835` conflicts with hardware PWM.
+
+On the reference system, the systemd drop-in
+`/etc/systemd/system/led-matrix.service.d/ledi-analog.conf` explicitly
+loads the analog driver at service startup, even with `dtparam=audio=off`
+and a module blacklist. The disabled copy ends in `.conf.disabled`
+and has no effect on startup.
+
+#### Configuration procedure
+
+1. Select the USB output in **Sounds**, save the selection and test playback.
+2. Check `systemctl cat led-matrix.service` for an `ExecStartPre` command
+   that loads `snd_bcm2835`. If present, disable the corresponding analog
+   audio drop-in, run `sudo systemctl daemon-reload` and reboot the Pi.
+3. Run `lsmod | grep '^snd_bcm2835 '`. Proceed only if the command produces
+   no output. The application requires software timing while the module is loaded.
+4. In **Hardware**, clear **Disable hardware pulsing** and apply the profile.
+5. With the display running and the `regular` GPIO mapping selected, verify
+   that `pinctrl get 18` reports `GPIO18 = PWM0`.

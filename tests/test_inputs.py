@@ -74,3 +74,72 @@ class InputTests(unittest.TestCase):
             path.write_text('{"esp32_port":42}')
             with self.assertRaisesRegex(ValueError, "esp32_port"):
                 load_inputs(path)
+
+    def test_ir_keys_and_repeats(self):
+        import json
+        from led_matrix.inputs import DEFAULT_IR, KEYES
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "inputs.json"
+            path.write_text('{"esp32_port":"auto","ir_keys":{"1":"scene:Art","*":null}}')
+            overrides = load_inputs(path)["ir_keys"]
+            for invalid in ('{"ir_keys":{"1":"launch"}}', '{"cycle_seconds":0}', '{"brightness_step":true}'):
+                path.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    load_inputs(path)
+        stop, serial, press = Event(), MagicMock(), Mock()
+        frames = [b'{"ir":"NEC","address":"0x01","command":"0x40","repeat":false}\n',
+                  b'{"ir":"NEC","address":"0x00","command":[],"repeat":false}\n']
+        for command in KEYES:
+            for repeat in (False, True):
+                frame = dict(ir="NEC", address="0x00", command=command, repeat=repeat)
+                frames.append(json.dumps(frame).encode() + b"\n")
+        serial.Serial.return_value.__enter__.return_value.read_until.side_effect = frames + [b'{"lux":2}\n']
+        with patch.dict(sys.modules, {"serial": serial}):
+            watch_esp32("auto-test", press, lambda _: stop.set(), stop, overrides)
+        expected = {**DEFAULT_IR, **overrides}
+        self.assertEqual(len(KEYES), 17)
+        self.assertEqual(press.call_args_list, [call(expected[k], "ir") for k in KEYES.values() if expected[k]])
+
+    def test_remote_controls(self):
+        from led_matrix.receiver import Receiver
+        from led_matrix.render import active_display
+
+        with tempfile.TemporaryDirectory() as tmp, Receiver(Path(tmp), 0, input_options={
+                "brightness_step": 7, "cycle_seconds": 10}) as server:
+            server.accept_layout('{"windows":[],"active_set":"B","sets":{"A":{"windows":[]}}}')
+            saved = server.snapshot()
+            server.sounds.ir_click = Mock()
+            server.press("slot:1", "ir")
+            server.sounds.ir_click.assert_called_once_with()
+            self.assertEqual(server.scene, "A")
+            server.press("slot:9", "ir")
+            self.assertEqual(server.scene, "A")
+            server.press("random", "ir")
+            self.assertEqual(server.scene, "B")
+            server.press("scene:A", "ir")
+            server.press("dimmer", "ir")
+            self.assertEqual(active_display(server.layout).settings["brightness"], 93)
+            server.press("brighter", "ir")
+            self.assertEqual(active_display(server.layout).settings["brightness"], 100)
+            server.press("auto_brightness", "ir")
+            self.assertEqual(active_display(server.layout).settings["mode"], "lux")
+            with patch("led_matrix.receiver.time.monotonic", return_value=100) as tick:
+                server.press("cycle", "ir")
+                tick.return_value = 110
+                self.assertEqual(server.scene, "B")
+                server.press("power", "ir")
+                tick.return_value = 150
+                self.assertEqual(server.scene, "B")
+                server.press("power", "ir")
+                tick.return_value = 160
+                self.assertEqual(server.scene, "A")
+                server.press("cycle", "ir")
+                tick.return_value = 171
+                self.assertEqual(server.scene, "A")
+                self.assertFalse(server.input_status()["cycling"])
+            self.assertEqual(server.snapshot(), saved)
+            server.sounds.ir_click.reset_mock()
+            server.press("next", "esp32")
+            server.press("previous", "editor")
+            server.sounds.ir_click.assert_not_called()

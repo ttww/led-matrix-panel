@@ -206,7 +206,8 @@ when no slide is available, during test patterns or while power is off.
 
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
 `manual_seconds` counts down from 300 after each manual selection or scene
-button press. At zero, the receiver displays the current automatic set.
+button press. At zero, the receiver displays the current automatic set unless
+`cycling` is true. Cycling advances through scenes while the panel is on.
 The `automations` field includes the same status as `GET /automations/status`.
 `GET /layout` always returns the underlying layout without temporary effects.
 The `system` object contains receiver readings sampled about every two seconds.
@@ -222,7 +223,7 @@ Each field is numeric or `null` when unavailable.
 | `throttle_flags` | Integer bitmask from [`vcgencmd get_throttled`](https://www.raspberrypi.com/documentation/computers/os.html#get-throttled) |
 The legacy `motion` field is always `null`. The `events` array
 holds the 32 most recent presses, oldest first. Each event contains an increasing
-`id`, the `button` name, its `source` (`esp32` or `editor`) and the short
+`id`, the `button` name, its `source` (`esp32`, `ir` or `editor`) and the short
 `message` shown on the display. The outer `session` identifier changes after
 a receiver restart.
 
@@ -241,7 +242,7 @@ The hardware routes return a JSON object with these maps.
 | `cli` | Explicit matrix command-line options |
 | `defaults` | The application's built-in matrix defaults |
 | `overrides` | Options from the saved hardware profile |
-| `inputs` | The configured ESP32 serial port (`auto` or a device path), or an empty map when disabled. |
+| `inputs` | ESP32 port, optional IR assignments, brightness step and cycle interval. An empty map disables inputs. |
 
 Configure the port locally as described in the [ESP32 guide](../esp32-inputs/README.md).
 
