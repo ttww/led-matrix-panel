@@ -156,14 +156,15 @@ def gallery(tile, window, settings, context):
     if current is None and not (settings["playback"] == SINGLE and settings["collections"] == [PHOTOS]):
         return
     fit = "fit" if mode == "auto" else mode
-    drawn = draw_photo(tile, resolve(current), fit, zoom, context.resample)
+    options = {"cache": context.photo_cache} if getattr(context, "photo_cache", None) else {}
+    drawn = draw_photo(tile, resolve(current), fit, zoom, context.resample, **options)
     if drawn and current is not None and context.frame_info is not None:
         # Identify the original slide, even if a wide or portrait variant was drawn.
         context.frame_info["gallery"] = slide_info(current)
     if settings["playback"] != SINGLE:
         following = gallery_slide(settings, slot + 1)
         if following != current:
-            prefetch(resolve(following), tile.size, fit, context.resample, zoom)
+            prefetch(resolve(following), tile.size, fit, context.resample, zoom, **options)
 
 
 GALLERY = Module(

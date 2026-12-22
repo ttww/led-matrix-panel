@@ -13,6 +13,10 @@ routes on the same port as layout sync.
 | `GET /editor` | None | `200` browser layout editor |
 | `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
+| `GET /image-cache` | None | `200` Gallery cache statistics and preparation progress |
+| `POST /image-cache/warm` | None | `200` Start preparing the full artwork collection at 128 × 128, fit, 100%, Lanczos |
+| `POST /image-cache/cancel` | None | `200` Stop the batch after the current image |
+| `POST /image-cache/clear` | None | `200` Cancel preparation and remove derived images |
 | `GET /thumbnail/<index>` | Zero-based index in `modules.gallery.catalog["All Artwork"]` | `200` PNG up to 112 × 112 |
 | `GET /thumbnail/assets/<sha256>` | An uploaded image digest | `200` PNG up to 112 × 112 |
 | `POST /assets/photo`, `POST /assets/font` | Raw file, up to 32 MiB | `200` JSON with a `path` such as `assets/<sha256>` |
@@ -185,6 +189,13 @@ The `brightness` object in `GET /inputs` reports the last frame's `source`
 (`lux`, `file`, `solar`, `manual`, `unscaled` or `off`), its input `lux` or
 `null`, and the `target` and `current` percentages before driver brightness.
 The top-level `lux` remains the latest live sensor reading.
+
+All image cache operations return the same JSON structure. `ram` and `disk`
+each report `entries`, `bytes` and a byte `limit`. Foreground request counters
+are `ram_hits`, `disk_hits` and `misses`. `prefetched` counts background slides.
+`warming`, `done`, `failed`, `total` and `error` describe batch progress and
+the last cache error. Counters reset on receiver restart or cache clear.
+Cache operations leave source files and layout settings intact.
 
 The `gallery` field identifies the frontmost enabled Gallery layer's current
 slide in the last rendered frame, for example

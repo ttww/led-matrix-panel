@@ -54,6 +54,16 @@ class WebEditorTests(unittest.TestCase):
             content = json.loads(content)
         return response.getheader("ETag"), content
 
+    def test_image_cache_controls(self):
+        self.assertEqual(self.request("GET", "/image-cache")[1]["ram"]["entries"], 0)
+        self.request("GET", "/image-cache", headers={"Sec-Fetch-Site": "cross-site"}, status=403)
+        self.request("POST", "/image-cache/clear", headers={"Origin": "http://other"}, status=403)
+        self.request("POST", "/image-cache/unknown", status=404)
+        with patch("led_matrix.receiver.BUNDLED", {"All Artwork": []}):
+            self.assertFalse(self.request("POST", "/image-cache/warm")[1]["warming"])
+        self.assertFalse(self.request("POST", "/image-cache/cancel")[1]["warming"])
+        self.assertEqual(self.request("POST", "/image-cache/clear")[1]["disk"]["entries"], 0)
+
     def test_pages_and_modules(self):
         self.assertIn(b"frame.png", self.request("GET", "/")[1])
         self.assertIn(b"editor.js", self.request("GET", "/editor")[1])

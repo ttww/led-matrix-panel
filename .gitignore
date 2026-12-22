@@ -12,3 +12,8 @@ dist/
 .live-sync.json
 .hardware-ui.json
 .hardware-inputs.json
+
+.DS_Store
+
+# Optional local inputs for the offline artwork upscaler.
+/archive/artwork-512/**/*.png

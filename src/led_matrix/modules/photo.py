@@ -1,13 +1,10 @@
 """Photo layer with fit and fill modes."""
 
-from concurrent.futures import ThreadPoolExecutor
-from threading import Lock
-
 from PIL import Image, ImageDraw, ImageOps
 
-from ..image_cache import ImageCache
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import Window
+from ..photo_cache import PhotoCache
 from ..typography import font
 
 
@@ -21,48 +18,20 @@ def landscape():
 
 
 IMAGE_MODE = Field("Image mode", "fit", ("fit", "fill", "stretch"))
-pictures = ImageCache(32 * 1024 * 1024)
-_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="art")
-_busy = Lock()
-
-
-def fitted_photo(path, modified, size, mode, zoom, resample):
-    key = path, modified, size, mode, zoom, resample
-    picture = pictures.get(key)
-    if picture is None:
-        picture = resize_photo(path, size, mode, zoom, resample)
-        pictures.put(key, picture)
-    return picture
-
-
-def prefetch(path, size, mode, resample, zoom=100):
-    # Drop speculative requests while busy instead of queuing stale slides.
-    try:
-        modified = path.stat().st_mtime_ns
-    except OSError:
-        return
-    if pictures.get((path, modified, size, mode, zoom, resample)) is not None:
-        return
-    if not _busy.acquire(blocking=False):
-        return
-
-    def prepare():
-        try:
-            fitted_photo(path, modified, size, mode, zoom, resample)
-        except (OSError, ValueError):
-            pass  # The foreground renderer handles missing images.
-        finally:
-            _busy.release()
-
-    _worker.submit(prepare)
 
 
 def resize_photo(path, size, mode, zoom, resample):
     if path:
         with Image.open(path) as source:
-            image = ImageOps.exif_transpose(source).convert("RGBA")
-    else:
-        image = landscape()
+            # Keep opaque masters in RGB until after resizing. This avoids
+            # multiple full-size copies and alpha conversions on the Pi.
+            ImageOps.exif_transpose(source, in_place=True)
+            image = source if source.mode == "RGB" and "transparency" not in source.info else source.convert("RGBA")
+            return fit_image(image, size, mode, zoom, resample).convert("RGBA")
+    return fit_image(landscape(), size, mode, zoom, resample)
+
+
+def fit_image(image, size, mode, zoom, resample):
     w, h = (max(1, round(n * zoom / 100)) for n in size)
     if mode == "stretch":
         return image.resize((w, h), resample)
@@ -74,20 +43,28 @@ def resize_photo(path, size, mode, zoom, resample):
                         resample if ratio < 1 else Image.Resampling.LANCZOS)
 
 
-def draw_photo(tile, path, mode, zoom, resample):
+pictures = PhotoCache(resize_photo)
+
+
+def prefetch(path, size, mode, resample, zoom=100, *, cache=None):
+    (cache or pictures).prefetch(path, size, mode, zoom, resample)
+
+
+def draw_photo(tile, path, mode, zoom, resample, *, cache=None):
     try:
-        picture = fitted_photo(path, path.stat().st_mtime_ns if path else None, tile.size, mode, zoom, resample)
+        picture = (cache or pictures).get(path, tile.size, mode, zoom, resample)
         tile.paste(picture, ((tile.width - picture.width) // 2,
                              (tile.height - picture.height) // 2), picture.getchannel("A"))
         return True
-    except (OSError, ValueError):
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         ImageDraw.Draw(tile).text((1, 1), "Photo unavailable", fill="orange", font=font(10))
         return False
 
 
 def photo(tile, window, settings, context):
     path = context.directory / window.content if window.content else None
-    draw_photo(tile, path, settings["mode"], settings["zoom"], context.resample)
+    draw_photo(tile, path, settings["mode"], settings["zoom"], context.resample,
+               cache=getattr(context, "photo_cache", None))
 
 
 PHOTO = Module(

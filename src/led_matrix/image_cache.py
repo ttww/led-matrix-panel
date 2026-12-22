@@ -29,3 +29,12 @@ class ImageCache:
                 self.used -= self.entries.popitem(last=False)[1][1]
             self.entries[key] = image, cost
             self.used += cost
+
+    def clear(self):
+        with self.lock:
+            self.entries.clear()
+            self.used = 0
+
+    def stats(self):
+        with self.lock:
+            return {"entries": len(self.entries), "bytes": self.used, "limit": self.limit}

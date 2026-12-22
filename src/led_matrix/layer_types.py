@@ -13,6 +13,7 @@ FRAME_RATE = 25
 
 if TYPE_CHECKING:
     from .layout import Window
+    from .photo_cache import PhotoCache
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class RenderContext:
     system_stats: Optional[Mapping[str, object]] = None
     panel_samples: int = 1
     frame_info: Optional[Dict[str, object]] = None
+    photo_cache: Optional["PhotoCache"] = None
 
 
 # Returning False skips the entire layer, including its background, for this frame.

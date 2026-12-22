@@ -2,11 +2,11 @@
 
 from functools import lru_cache
 from math import cos, sin, tau
-from pathlib import Path
 from random import Random
 
 from PIL import Image, ImageColor, ImageDraw
 
+from ..art_catalog import IMAGES
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import SIZE, Window
 from .retro_runner import RUNNER_STYLE, retro_runner, runner_sky
@@ -331,7 +331,7 @@ IMAGE_SCENES = {
 
 
 def image_art(style):
-    path = Path(__file__).resolve().parents[1] / "artwork" / IMAGE_SCENES[style]
+    path = IMAGES / "seasonal" / IMAGE_SCENES[style]
     with Image.open(path) as image:
         return image.convert("RGB").resize((SIZE, SIZE), Image.Resampling.BOX)
 

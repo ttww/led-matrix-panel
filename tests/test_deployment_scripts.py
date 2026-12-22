@@ -7,6 +7,10 @@ import unittest
 from pathlib import Path
 
 
+from PIL import Image
+
+from led_matrix.art_catalog import metadata
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -84,9 +88,19 @@ class DeploymentScriptsTest(unittest.TestCase):
         shutil.copytree(ROOT / "src/led_matrix/sayings", source / "sayings")
         (source / "modules").mkdir()
         shutil.copyfile(ROOT / "src/led_matrix/modules/sayings.py", source / "modules/sayings.py")
-        artwork = source / "artwork"
-        artwork.mkdir()
-        (artwork / "santa-sleigh.png").write_bytes(b"bundled scene image")
+        shutil.copyfile(ROOT / "src/led_matrix/art_catalog.py", source / "art_catalog.py")
+        artwork = self.local / "images"
+        (artwork / "seasonal").mkdir(parents=True)
+        (artwork / "seasonal/santa-sleigh.png").write_bytes(b"bundled scene image")
+        (artwork / "fantasy").mkdir()
+        master = artwork / "fantasy/sample.png"
+        Image.new("RGB", (2048, 2048), "blue").save(master)
+        item = dict(id="fantasy/sample", file="fantasy/sample.png", title="Sample",
+                    category="Fantasy", description="Blue sky", **metadata(master))
+        (artwork / "catalog.json").write_text(json.dumps(dict(version=1, images=[item])))
+        (artwork / "unfinished.part").touch()
+        (self.local / "archive").mkdir()
+        (self.local / "archive/original.png").touch()
         cache = source / "__pycache__"
         cache.mkdir()
         (cache / "cached.py").write_text("not source", encoding="utf-8")
@@ -136,10 +150,23 @@ class DeploymentScriptsTest(unittest.TestCase):
         self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
         self.assertTrue((self.remote / "esp32-inputs/src/main.cpp").exists())
         self.assertFalse((self.remote / "esp32-inputs/.pio").exists())
-        self.assertEqual((self.remote / "src/led_matrix/artwork/santa-sleigh.png").read_bytes(),
+        self.assertEqual((self.remote / "images/seasonal/santa-sleigh.png").read_bytes(),
                          b"bundled scene image")
         self.assertFalse((self.remote / "src/led_matrix/ignored.txt").exists())
         self.assertFalse((self.remote / "src/led_matrix/__pycache__").exists())
+
+        for name in ("images/catalog.json", "images/fantasy/sample.png"):
+            self.assertEqual((self.remote / name).read_bytes(), (self.local / name).read_bytes())
+        self.assertFalse((self.remote / "archive").exists())
+        self.assertFalse((self.remote / "images/unfinished.part").exists())
+
+    def test_copy_rejects_unknown_master_before_transfer(self):
+        self.prepare_copy()
+        (self.local / "images/fantasy/orphan.png").touch()
+        result = self.run_script("copy_to_ledi.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("orphan.png", result.stderr)
+        self.assertFalse((self.remote / "images").exists())
 
     def test_copy_rejects_bad_sayings_before_transferring(self):
         self.prepare_copy()

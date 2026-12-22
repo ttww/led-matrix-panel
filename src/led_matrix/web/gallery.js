@@ -171,9 +171,62 @@ function galleryFields(parent, w, {fields, catalog, groups}) {
       details.append(rows);
       rows.scrollTop = scroll.shift() || 0;
     }
+    panel.append(button("Image cache…", openImageCache));
     if (!list.length) panel.append(element("small", {textContent: "Choose a collection or add photos."}));
     else if (s.playback === "Single Image") thumbnails(panel, list, false);
     else panel.append(element("small", {textContent: list.length === 1 ? "1 image selected" : list.length + " images selected"}));
   }
   renderGallery();
+}
+
+function openImageCache() {
+  const dialog = $("cacheDialog");
+  const controls = [$("cacheWarm"), $("cacheCancel"), $("cacheClear")];
+  const mib = bytes => (bytes / 1048576).toFixed(1);
+  let timer, sequence = 0;
+  function usage(label, stats) {
+    const row = element("label");
+    row.append(label + " · " + stats.entries + " images · " + mib(stats.bytes) + " / " + mib(stats.limit) + " MiB",
+      element("progress", {max: stats.limit, value: stats.bytes}));
+    return row;
+  }
+
+  async function refresh(action = "") {
+    clearTimeout(timer);
+    const id = ++sequence;
+    if (action) controls.forEach(button => button.disabled = true);
+    try {
+      const result = await request("/image-cache" + action, action ? {method: "POST"} : {});
+      const data = await result.json();
+      if (id !== sequence) return;
+      $("cacheUsage").replaceChildren(usage("RAM", data.ram), usage("Disk", data.disk));
+      const hits = data.ram_hits + data.disk_hits;
+      const rate = hits + data.misses ? (100 * hits / (hits + data.misses)).toFixed(1) + "% hits" : "No requests yet";
+      $("cacheHits").textContent = rate + " · " + data.ram_hits + " RAM · " + data.disk_hits +
+        " disk · " + data.misses + " misses · " + data.prefetched + " prefetched";
+      $("cacheWarm").hidden = data.warming;
+      $("cacheCancel").hidden = !data.warming;
+      const state = data.warming ? "Preparing" : data.done < data.total ? "Stopped" : "Finished";
+      $("cacheBatch").textContent = data.total ? state + " · " + data.done + " / " + data.total +
+        (data.failed ? " · " + data.failed + " failed" : "") : "";
+      $("cacheError").hidden = !data.error;
+      $("cacheError").textContent = data.error || "";
+    } catch (error) {
+      $("cacheError").hidden = false;
+      $("cacheError").textContent = error.message;
+    } finally {
+      if (dialog.open && id === sequence) {
+        controls.forEach(button => button.disabled = false);
+        timer = setTimeout(refresh, 1500);
+      }
+    }
+  }
+
+  dialog.onclose = () => { sequence++; clearTimeout(timer); };
+  $("cacheClose").onclick = () => dialog.close();
+  $("cacheWarm").onclick = () => refresh("/warm");
+  $("cacheCancel").onclick = () => refresh("/cancel");
+  $("cacheClear").onclick = () => refresh("/clear");
+  dialog.showModal();
+  refresh();
 }

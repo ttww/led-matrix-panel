@@ -26,6 +26,8 @@ from .layer_types import FRAME_RATE
 from .layout import SIZE, Layout, write_layout
 from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
+from .modules.photo import resize_photo
+from .photo_cache import PhotoCache
 from .registry import MODULES
 from .render import active_display, blank_frame, render
 from .sounds import MAX_WAV, Sounds
@@ -81,9 +83,9 @@ class PreviewCache:
 
 
 def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                   system_stats=None):
+                   system_stats=None, photo_cache=None):
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
-                    layer_states=states, ambient_lux=lux, system_stats=system_stats)
+                    layer_states=states, ambient_lux=lux, system_stats=system_stats, photo_cache=photo_cache)
              if power else blank_frame(layout))
     if feedback:
         draw_feedback(frame, feedback)
@@ -91,10 +93,10 @@ def render_preview(layout, now, elapsed, directory, weather, forecast, states, l
 
 
 def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                system_stats=None):
+                system_stats=None, photo_cache=None):
     """Return a native frame and an optional deferred high-resolution render."""
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
-                    layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats)
+                    layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats, photo_cache=photo_cache)
              if power else Image.new("RGB", (SIZE, SIZE)))
     if feedback:
         draw_feedback(frame, feedback)
@@ -108,7 +110,7 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
     current = weather.snapshot() if weather else {}
     daily = forecast.snapshot() if forecast else {}
     return frame, partial(render_preview, layout, now, elapsed, directory, current,
-                          daily, snapshot, lux, power, feedback, system_stats)
+                          daily, snapshot, lux, power, feedback, system_stats, photo_cache)
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -168,6 +170,8 @@ class Handler(PreviewHandler):
         elif path in PAGES:
             filename, mime = PAGES[path]
             self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
+        elif path == "/image-cache":
+            self.image_cache_request("status")
         elif path == "/sounds":
             if not self.control_allowed():
                 self.reply(403)
@@ -254,9 +258,31 @@ class Handler(PreviewHandler):
         except OSError as exc:
             self.reply(500, str(exc).encode(errors="replace"))
 
+    def image_cache_request(self, action):
+        if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+            self.reply(403)
+            return
+        cache = self.server.photo_cache
+        try:
+            if action == "warm":
+                cache.warm(BUNDLED[ALL], (SIZE, SIZE), Image.Resampling.LANCZOS)
+            elif action == "cancel":
+                cache.cancel()
+            elif action == "clear":
+                cache.clear()
+                thumbnail.cache_clear()
+            elif action != "status":
+                self.reply(404)
+                return
+            self.reply(200, json.dumps(cache.status()).encode(), "application/json")
+        except OSError as exc:
+            self.reply(500, str(exc).encode(errors="replace"))
+
     def do_POST(self):
         prefix, _, action = self.path.rpartition("/")
-        if prefix == "/sounds":
+        if prefix == "/image-cache" and action != "status":
+            self.image_cache_request(action)
+        elif prefix == "/sounds":
             self.sound_request(action)
         elif self.path == "/automations/overlay.png":
             if not self.control_allowed():
@@ -536,14 +562,18 @@ class Receiver(ThreadingHTTPServer):
         self.engine.update("lux", self.lux, time.monotonic())
         self.weather_cache = self.forecast_cache = None
         self.preview_cache = PreviewCache()
+        self.photo_cache = PhotoCache(resize_photo, directory / "cache/images")
         self.frame, self.preview = render_tick(self.layout, datetime.now().astimezone(), 0,
-                                               frame_directory, {}, {}, {}, None, True, None)
+                                               frame_directory, {}, {}, {}, None, True, None,
+                                               photo_cache=self.photo_cache)
         super().__init__((bind, port), Handler)
         self.local_only = self.server_address[0].startswith("127.")
         self.connections = Connections(self)
         self.connections.refresh()
 
     def server_close(self):
+        if hasattr(self, "photo_cache"):
+            self.photo_cache.close()
         if hasattr(self, "sounds"):
             self.sounds.close()
         if hasattr(self, "connections"):
@@ -726,7 +756,7 @@ class Receiver(ThreadingHTTPServer):
             now = datetime.now().astimezone()
             for name, layout in candidate.layouts.items():
                 if self.frame_directory != self.directory or self.scenes.layouts.get(name) != layout:
-                    render(layout, now, 0, self.directory, native=True)
+                    render(layout, now, 0, self.directory, native=True, photo_cache=self.photo_cache)
         if save:
             candidate.save(self.path)
             self.saved = (candidate, self.directory)
@@ -784,7 +814,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     previous_scene = scene
                 frame, preview = render_tick(layout, datetime.now().astimezone(), now-start,
                                              current[1], weather, forecast, layer_states, lux, power, feedback,
-                                             server.system_monitor.snapshot)
+                                             server.system_monitor.snapshot, server.photo_cache)
                 server.frame, server.preview = frame, preview
                 if frame_output is not None:
                     frame_output(frame, layout)

@@ -73,7 +73,8 @@ def blank_frame(layout):
 
 
 def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *,
-           layer_states=None, life_states=None, ambient_lux=None, native=False, system_stats=None, backdrop=None):
+           layer_states=None, life_states=None, ambient_lux=None, native=False, system_stats=None, backdrop=None,
+           photo_cache=None):
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
     display_window = active_display(layout)
@@ -108,7 +109,7 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
             context = RenderContext(now, elapsed, directory, samples, resample,
                                     weather_at, forecast_at, layer_states, scale, system_stats,
                                     resolution // SIZE if settings.get("antialias") == "Smooth" else 1,
-                                    frame_info=frame_info)
+                                    frame_info=frame_info, photo_cache=photo_cache)
             x, y = window.x * scale, window.y * scale
             size = (window.width * scale, window.height * scale)
             background = "transparent" if MODULES[window.module].draws_background else settings["background"]

@@ -22,6 +22,7 @@ printf 'Source: %s\nDestination: pi@%s:~/led-matrix-panel\n' "$root" "$DEST_HOST
 printf '%s\n' '[1/5] Preparing layout and referenced images and fonts...'
 # Validate user-edited catalogs before sending any files to the receiver.
 python3 "$root/src/led_matrix/modules/sayings.py"
+python3 "$root/src/led_matrix/art_catalog.py"
 time -p python3 - "$root" "$stage" <<'PY'
 import hashlib
 import json
@@ -74,8 +75,8 @@ time -p rsync -acv -e "$transport" \
     --exclude='__pycache__/' --exclude='.DS_Store' --exclude='.pio/' --exclude='.vscode/' \
     --include='/src/rgb_frame_driver/***' --include='/src/led_matrix/' --exclude='/src/*' \
     --include='*/' --include='*.py' --include='/src/led_matrix/web/***' --include='/src/led_matrix/fonts/***' \
-    --include='/src/led_matrix/artwork/***' --include='/src/led_matrix/sayings/*.txt' --exclude='/src/**' \
-    "$root/start.sh" "$root/setup.sh" "$root/src" "$root/pyproject.toml" "$root/.gitignore" \
+    --include='/images/catalog.json' --include='/images/**/*.png' --exclude='/images/**' --include='/src/led_matrix/sayings/*.txt' --exclude='/src/**' \
+    "$root/start.sh" "$root/setup.sh" "$root/src" "$root/images" "$root/pyproject.toml" "$root/.gitignore" \
     "$root/LICENSE" "$root/README.md" "$root/deploy" "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
 
 printf '%s\n' '[4/5] Checking the receiver dependencies...'

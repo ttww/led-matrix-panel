@@ -1,5 +1,8 @@
 # Art widget catalog
 
+Generated from [images/catalog.json](../images/catalog.json). Edit the JSON and
+run `python3 src/led_matrix/art_catalog.py --refresh` to update this list.
+
 Create new masters at **2048 × 2048 pixels (1:1)** in PNG format.
 Keep wider monitor versions separate from the square originals.
 

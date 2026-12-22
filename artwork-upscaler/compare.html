@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artwork lab · 4× comparison</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#393937;--accent:#fcca66;--dim:#b3b4b1}
+body{margin:0 auto;padding:24px 3.2vw 36px;max-width:2100px;background:#151617;color:#f6f5f0;font:15px/1.5 system-ui,sans-serif}
+header,.tools,nav,figcaption,.zoom{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:17px}
+header b,small,output{font:12px/1.4 ui-monospace,monospace;letter-spacing:.06em}
+header b{color:var(--accent);letter-spacing:.14em}
+header span,.tools .zoom,figcaption a{margin-left:auto}
+header span,small,p{color:var(--dim)}
+nav{margin:24px 0}
+button,a{color:inherit;font:inherit;cursor:pointer}
+button{border:1px solid var(--line);border-radius:8px;padding:8px 13px;background:#202123}
+button:hover,a:hover{color:var(--accent)}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#322b1f}
+nav button{display:flex;align-items:center;gap:10px;padding:5px 13px 5px 5px;font-size:13px;font-weight:550}
+nav img{width:44px;height:44px;border-radius:4px}
+h1{font:normal clamp(27px,3vw,44px)/1.2 Georgia,serif;margin:0}
+.tools{margin:22px 0 16px}
+.zoom{gap:5px;font-size:13px}
+.zoom output{padding-right:10px}
+main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+figure{margin:0;min-width:0}
+figcaption{padding:10px 0;font-weight:600;gap:4px}
+figcaption a{font:13px system-ui;color:var(--dim);text-decoration:none}
+.frame{aspect-ratio:1;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:#212225;border-radius:5px}
+.frame:active{cursor:grabbing}
+.frame img{position:absolute;pointer-events:none;user-select:none;max-width:none}
+small{display:block;margin:10px 0}
+p{font-size:14px}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:10px}
+@media(max-width:980px){main{grid-template-columns:repeat(2,minmax(0,1fr))}nav{gap:5px}nav button{font-size:0;padding:3px;gap:0}.tools .zoom{margin-left:0}figcaption{font-size:13px}header span{font-size:12px}}
+</style>
+<header><b>ARTWORK LAB / 01</b><span>512 × 512 → 2048 × 2048 &nbsp; · &nbsp; Local 4× study</span></header>
+<nav aria-label="Select artwork"></nav>
+<div class="tools"><h1></h1><div class="zoom"><output></output>
+<button data-zoom="0">Fit</button><button data-zoom=".5">50%</button><button data-zoom="1">100%</button><button data-zoom="2">200%</button><button id="reset">Reset</button></div></div>
+<main></main>
+<footer><p>Drag any panel to move all four views together. Click a detail in Fit view to inspect it at 100%. Use ← and → to switch artworks.</p>
+<p>The original uses a pixel grid at detail zoom. At 100%, each output pixel occupies one CSS pixel. Round-trip error is the average channel difference after shrinking to 512 px. Lower values indicate closer color reproduction, not necessarily better detail.</p>
+<a href="metrics.json">View measurements ↗</a></footer>
+<script>
+const report = /*REPORT*/null;
+const paths=Object.keys(report.images);
+const methods=[["original","Original"],["lanczos","Lanczos"],["x4plus","Real-ESRGAN x4plus"],["anime","Anime 6B"]];
+const titles=paths.map(s=>s.split("/").pop().slice(0,-4).replaceAll("-"," ").replace(/\b\w/g,c=>c.toUpperCase()));
+const focus=[[.755,.27],[.63,.72],[.75,.28],[.38,.40],[.70,.34]];
+let i=0,zoom=1,x,y,drag;
+const nav=document.querySelector("nav"),main=document.querySelector("main");
+const buttons=paths.map((path,j)=>{
+  const b=document.createElement("button"),im=new Image();
+  im.src="original/"+path;im.alt="";b.title=titles[j];b.append(im,titles[j]);
+  b.onclick=()=>choose(j);nav.append(b);return b;
+});
+const panels=methods.map(([key,title])=>{
+  const figure=document.createElement("figure");
+  figure.innerHTML='<figcaption>'+title+'<a target="_blank" rel="noopener">PNG ↗</a></figcaption><div class="frame"><img draggable="false"></div><small></small>';
+  main.append(figure);
+  const frame=figure.querySelector(".frame"),image=frame.firstChild;
+  frame.onpointerdown=e=>{
+    frame.setPointerCapture(e.pointerId);
+    if(!zoom){
+      const r=frame.getBoundingClientRect();
+      x=(e.clientX-r.left)/r.width;y=(e.clientY-r.top)/r.height;zoom=1;position();
+    }
+    drag=[e.clientX,e.clientY,x,y];
+  };
+  frame.onpointermove=e=>{
+    if(!drag||!frame.hasPointerCapture(e.pointerId))return;
+    x=drag[2]+(drag[0]-e.clientX)/(2048*zoom);y=drag[3]+(drag[1]-e.clientY)/(2048*zoom);position();
+  };
+  frame.onlostpointercapture=()=>drag=null;
+  return {frame,image,key,link:figure.querySelector("a"),info:figure.querySelector("small")};
+});
+function position(){
+  const width=panels[0].frame.clientWidth,side=Math.max(width,2048*zoom),margin=width/side/2;
+  const bound=v=>Math.min(1-margin,Math.max(margin,v));
+  if(zoom){x=bound(x);y=bound(y)}
+  for(const {image,key} of panels){
+    Object.assign(image.style,{width:side+"px",height:side+"px",left:Math.round(width/2-bound(x)*side)+"px",top:Math.round(width/2-bound(y)*side)+"px",imageRendering:zoom&&(key==="original"||zoom>1)?"pixelated":"auto"});
+  }
+  document.querySelectorAll("[data-zoom]").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.zoom)===zoom));
+  document.querySelector("output").textContent=zoom?Math.round(x*2048)+" × "+Math.round(y*2048):"Full frame";
+}
+function choose(index){
+  i=(index+paths.length)%paths.length;[x,y]=focus[i];
+  document.querySelector("h1").textContent=titles[i];
+  buttons.forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+  for(const {image,key,link,info} of panels){
+    image.src=link.href=key+"/"+paths[i];image.alt=titles[i]+" · "+key;
+    const r=report.images[paths[i]][key];
+    info.textContent=r? (r.seconds?r.seconds.toFixed(2)+" s · ":"")+"Error "+r.mae.toFixed(2)+" / 255":"512 px source";
+  }
+  position();
+}
+for(const b of document.querySelectorAll("[data-zoom]"))b.onclick=()=>{zoom=Number(b.dataset.zoom);position()};
+document.querySelector("#reset").onclick=()=>{zoom=1;choose(i)};
+window.onresize=position;
+window.onkeydown=e=>{if(e.key==="ArrowLeft")choose(i-1);if(e.key==="ArrowRight")choose(i+1)};
+choose(Math.max(0,Math.min(paths.length-1,Number(location.hash.slice(1))||0)));
+</script>
+</html>

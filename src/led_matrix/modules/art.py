@@ -1,84 +1,43 @@
 """Show a slideshow or a single piece of bundled artwork."""
 
 from functools import lru_cache
-from pathlib import Path
 
+from ..art_catalog import IMAGES, load_catalog
 from ..layer_types import BACKGROUND, Field, Module
 from ..layout import SIZE, Window
 from ..shuffle import DRAW_BLOCK_SIZE, shuffle_schedule, shuffled_item
 from .photo import IMAGE_MODE, draw_photo, prefetch
 
 
-ARTWORK_DIR = Path(__file__).resolve().parents[1] / "artwork"
-ORIGINAL_ARTWORK = tuple(sorted((ARTWORK_DIR / "matrix-art").glob("[0-9][0-9]-*.png")))
-ORIGINAL_STYLES = {
-    "Waterhouse": ("01", "02", "03", "04"),
-    "Japan": ("05", "06", "07", "08"),
-    "Art Deco": ("09",),
-    "Bauhaus": ("10",),
-    "Fauvism": ("11",),
-    "Cubism": ("12",),
-    "Impressionism": ("13",),
-    "Dutch Still Life": ("14",),
-    "Art Nouveau": ("15",),
-    "Romanticism": ("16",),
-    "M.C. Escher": (),
-    "Dali": (),
-    "Van Gogh": (),
-    "Klimt": (),
-    "Hundertwasser": (),
-    "Magritte": (),
-    "Hokusai": (),
-    "Pop Art": (),
-    "Op Art": (),
-    "Expressionism": (),
-    "Pointillism": (),
-}
+ARTWORK_DIR = IMAGES
+ART_STYLES = {}
+THEMES = {}
+ARTWORK_INFO = {}
+IMAGES_BY_TITLE = {}
+FINE_ART = []
+# Catalog order preserves both the published slide sequence and random seeds.
+for item in load_catalog()["images"]:
+    path = ARTWORK_DIR / item["file"]
+    style = item.get("style")
+    theme = None if style else item["category"]
+    if style:
+        ART_STYLES.setdefault(style, []).append(path)
+        FINE_ART.append(path)
+    else:
+        THEMES.setdefault(theme, []).append(path)
+    ARTWORK_INFO[path] = {"title": item["title"], "style": style, "theme": theme}
+    IMAGES_BY_TITLE[item["title"]] = path
 
-
-def collection(directory):
-    return tuple(sorted((ARTWORK_DIR / directory).glob("*.png")))
-
-
-NEW_ARTWORK = {
-    style: collection("styles/" + style.lower().replace(".", "").replace(" ", "-"))
-    for style in ORIGINAL_STYLES
-}
-ART_STYLES = {
-    style: tuple(image for image in ORIGINAL_ARTWORK if image.name[:2] in numbers)
-    + NEW_ARTWORK[style]
-    for style, numbers in ORIGINAL_STYLES.items()
-}
-FINE_ART = ORIGINAL_ARTWORK + tuple(image for images in NEW_ARTWORK.values() for image in images)
-THEMES = {
-    name: collection(name.lower().replace(" & ", "-and-").replace(" ", "-"))
-    for name in (
-        "Fantasy", "Space", "Wildlife", "Ocean", "Travel", "Neon City", "Stained Glass", "Science",
-        "Bioluminescence", "Fire & Ice", "Blacklight", "Fractal Art", "Kaleidoscope",
-        "Silhouettes", "Macro", "Weather Extremes", "Retro Pixel Art", "Paper Cut", "National Landmarks",
-    )
-}
-COLLECTIONS = {
-    "All": FINE_ART + tuple(image for images in THEMES.values() for image in images),
-    "Art": FINE_ART,
-    **THEMES,
-    **ART_STYLES,
-}
+ART_STYLES = {key: tuple(paths) for key, paths in ART_STYLES.items()}
+THEMES = {key: tuple(paths) for key, paths in THEMES.items()}
+FINE_ART = tuple(FINE_ART)
+COLLECTIONS = {"All": tuple(ARTWORK_INFO), "Art": FINE_ART, **THEMES, **ART_STYLES}
 SLIDESHOW = "Slideshow"
 RANDOM = "Random"
 
 
 def image_title(path):
-    prefix, _, title = path.stem.partition("-")
-    return (title if prefix.isdecimal() else path.stem).replace("-", " ").title()
-
-
-IMAGES_BY_TITLE = {image_title(path): path for path in COLLECTIONS["All"]}
-ARTWORK_INFO = {
-    path: {"title": image_title(path), "style": name if name in ART_STYLES else None,
-           "theme": name if name in THEMES else None}
-    for name, paths in {**ART_STYLES, **THEMES}.items() for path in paths
-}
+    return ARTWORK_INFO[path]["title"]
 
 
 @lru_cache(maxsize=8)
@@ -127,10 +86,11 @@ def art(tile, window, settings, context):
         if upcoming:
             upcoming = matching_variant(upcoming, tile.size)
         mode = "fit"
-    if draw_photo(tile, image, mode, 100, context.resample) and getattr(context, "frame_info", None) is not None:
+    options = {"cache": context.photo_cache} if getattr(context, "photo_cache", None) else {}
+    if draw_photo(tile, image, mode, 100, context.resample, **options) and getattr(context, "frame_info", None) is not None:
         context.frame_info["gallery"] = ARTWORK_INFO[original].copy()
     if upcoming and tile is not None:
-        prefetch(upcoming, tile.size, mode, context.resample)
+        prefetch(upcoming, tile.size, mode, context.resample, **options)
 
 
 ART = Module(

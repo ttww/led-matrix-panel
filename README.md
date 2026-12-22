@@ -153,10 +153,24 @@ phenomena and scientific instruments. **National Landmarks** includes the
 Eiffel Tower, Sydney Opera House and Hamburg’s Elbphilharmonie. Try
 **Blacklight** or **Silhouettes** for strong contrast on the matrix.
 
-New ART masters use **2048 × 2048 px** square PNGs. Run
-`./scripts/export_artwork.sh` with ImageMagick 7 to export the complete
-collection to `build/Art-2048x2048/`. Older 512 px assets are enlarged with
-Lanczos, preserving their framing. The export stays off the Pi.
+The square **2048 × 2048 PNG** masters live in [images/](images/). Keep
+filenames stable, without resolution suffixes. The [JSON catalog](images/catalog.json)
+defines titles, order, collections, subjects, pixel dimensions and SHA-256 hashes.
+For a new motif, add the PNG and a catalog entry with its relative `file`,
+`id` (the path without `.png`), unique `title`, `category`, optional `style`
+(required for `Art`) and `description`. Append new entries to preserve slide indices.
+Run `python3 src/led_matrix/art_catalog.py --refresh` to update dimensions,
+checksums and the searchable Markdown catalog. Run the same command without
+`--refresh` to verify them. Seasonal scene sprites live in `images/seasonal/`
+and are separate from Gallery.
+
+The [offline upscaler](artwork-upscaler/README.md) used Real-ESRGAN x4plus
+on the 512 px originals. These optional local inputs are ignored by Git.
+[Restore them from Git history](artwork-upscaler/README.md#restore-the-originals)
+only when repairing artwork, benchmarking or rebuilding masters.
+Deployment verifies and transfers full masters. It excludes the archive,
+models and caches. `./scripts/export_artwork.sh` copies the verified masters
+unchanged to `build/Art-2048x2048/` for external use.
 
 The **Gallery** layer combines **My Photos** with the built-in artwork.
 Use **+ Add** to upload several images at once. **Manage** lets you remove photos from
@@ -346,8 +360,16 @@ copy referenced photos alongside the layout when moving it to another device.
   Bicubic, Lanczos (default) or Nearest for the final reduction of overrendered layers.
   **Gallery** also uses this filter when shrinking images to fit
   or fill a window, independently of the overrender resolution.
-  Gallery keeps a 32 MiB LRU cache of resized images and preloads the
-  next slide in the background. Clocks, dates and weather reuse rendered tiles
+  Gallery prepares the next slide in the background as soon as the current
+  one is drawn, including randomized playback. The receiver keeps resized
+  images in a 32 MiB RAM cache and up to 512 MiB of PNGs in
+  `<receiver-dir>/cache/images/`. Source content, window size, mode, zoom
+  and filter distinguish cached variants. Disk copies survive restarts.
+  **Gallery → Image cache** shows usage, foreground hits and misses, and
+  prefetch counts. **Prepare all** fills the disk cache for 128 × 128, fit,
+  100% zoom and Lanczos. Upcoming slides take priority over that batch.
+  **Clear cache** removes derived images and resets counters. Visible layers
+  immediately start repopulating it. Clocks, dates and weather reuse rendered tiles
   until their inputs or visible backgrounds change. Frames are composited in full.
   The visible Display layer controls the resolution.
 - Enable **weather** and set latitude and longitude in its properties (default:

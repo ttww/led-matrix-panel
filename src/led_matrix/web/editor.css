@@ -333,3 +333,13 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 #soundList button { padding: 4px 8px }
 #soundList small { width: 58px }
 #soundBody output { color: var(--accent) }
+
+.gallery > button { margin-top: 10px }
+#cacheDialog { width: min(460px, 96vw) }
+#cacheUsage { margin: 16px 18px; display: grid; gap: 12px }
+#cacheUsage label { display: grid; gap: 4px; font-size: 13px }
+#cacheUsage progress { width: 100%; accent-color: var(--accent) }
+#cacheBatch { color: var(--accent) }
+#cacheError { color: #ffab91; overflow-wrap: anywhere }
+#cacheDialog .bar:last-child { border-top: 1px solid var(--line); border-bottom: none; flex-wrap: wrap }
+#cacheClear { margin-left: auto }
