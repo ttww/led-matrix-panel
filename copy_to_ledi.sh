@@ -75,7 +75,7 @@ time -p rsync -acv -e "$transport" \
     --exclude='__pycache__/' --exclude='.DS_Store' --exclude='.pio/' --exclude='.vscode/' \
     --include='/src/rgb_frame_driver/***' --include='/src/led_matrix/' --exclude='/src/*' \
     --include='*/' --include='*.py' --include='/src/led_matrix/web/***' --include='/src/led_matrix/fonts/***' \
-    --include='/images/catalog.json' --include='/images/**/*.png' --exclude='/images/**' --include='/src/led_matrix/sayings/*.txt' --exclude='/src/**' \
+    --include='/images/catalog.json' --include='/images/**/*.png' --exclude='/images/**' --include='/src/led_matrix/audio/*.wav' --include='/src/led_matrix/sayings/*.txt' --exclude='/src/**' \
     "$root/start.sh" "$root/setup.sh" "$root/src" "$root/images" "$root/pyproject.toml" "$root/.gitignore" \
     "$root/LICENSE" "$root/README.md" "$root/deploy" "$root/esp32-inputs" "$stage/.ledi-assets" "$remote:led-matrix-panel/"
 

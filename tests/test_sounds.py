@@ -58,6 +58,11 @@ class AudioTests(unittest.TestCase):
             self.assertTrue(played.wait(1))
             play.assert_called_once()
 
+    def test_santa_clip_is_available_without_upload(self):
+        validate_sound({"sound": "hohohoho"})
+        self.assertIn("hohohoho", self.audio.library())
+        self.assertGreater(len(tone("hohohoho")), 2 * RATE)
+
     def test_quiet_hours_and_mute(self):
         cfg = dict(DEFAULTS, quiet=True, quiet_volume=10)
         evening = datetime(2026, 12, 21, 22)

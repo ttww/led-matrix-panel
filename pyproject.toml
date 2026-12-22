@@ -17,7 +17,7 @@ package-dir = {"" = "src", "led_matrix.images" = "images"}
 [tool.setuptools.package-data]
 rgb_frame_driver = ["COPYING", "README.md"]
 led_matrix = [
-    "sayings/*.txt",
+    "sayings/*.txt", "audio/*.wav",
     "web/*.html", "web/*.css", "web/*.js",
     "fonts/*/*.ttf", "fonts/*/OFL.txt",
 ]

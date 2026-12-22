@@ -30,6 +30,7 @@ TONES = {
     "confirm": ("Confirmation", [(523, .14), (784, .27)]),
     "gong": ("Gong", [(392, 1.4)]),
     "alert": ("Warning", [(880, .17), (0, .08), (880, .17), (0, .08), (880, .27)]),
+    "hohohoho": ("Santa – Ho Ho Ho Ho", Path(__file__).with_name("audio") / "hohohoho.wav"),
     "test": ("Test tone", [(440, .45)]),
 }
 DEFAULTS = {"device": "auto", "volume": 30, "mute": False, "quiet": False,
@@ -116,8 +117,11 @@ def gain(config, action, now):
 
 @lru_cache(maxsize=len(TONES))
 def tone(key):
+    source = TONES[key][1]
+    if isinstance(source, Path):
+        return pcm(source.read_bytes())
     samples = array("h")
-    for frequency, duration in TONES[key][1]:
+    for frequency, duration in source:
         n = round(duration * RATE)
         attack = 12 if key == "click" else 220
         for i in range(n):

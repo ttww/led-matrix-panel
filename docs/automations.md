@@ -402,7 +402,12 @@ to the receiver play the sound. **Play** and **Test sound** use the saved
 device and master volume. **Stop all** also clears pending playback.
 
 The library includes a door chime, notification, confirmation, gong,
-warning and test tone. Import WAV or MP3 clips up to 30 seconds and 16 MiB.
+warning, **Santa – Ho Ho Ho Ho** (`hohohoho`) and test tone.
+The Santa clip combines a pitch-adjusted excerpt of
+[canucklovingbrit’s recording](https://freesound.org/people/canucklovingbrit/sounds/110641/)
+(CC0) with synthesized bells.
+
+Import WAV or MP3 clips up to 30 seconds and 16 MiB.
 The browser decodes and mixes the clip to mono. LEDi stores up to 64 uploads
 as 44.1 kHz PCM WAV in the receiver's `sounds/` folder. Names and audio
 settings live in `sounds.json`. Renaming a clip preserves rule references.
