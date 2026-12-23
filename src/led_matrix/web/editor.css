@@ -364,3 +364,20 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
   .alarmRow { grid-template-columns:repeat(2, minmax(0, 1fr)) }
   .alarmDays, .alarmRow label:has(input[type=date]), .alarmRow label:last-child { grid-column:1 / -1 }
 }
+
+#displayDialog { width: min(840px, 96vw) }
+#displayBody { display: grid; grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr); max-height: 70vh; overflow: auto }
+#displayBody aside { padding: 18px; background: var(--bg); position: sticky; top: 0; align-self: start }
+#displayStatus { margin: 14px 0; line-height: 1.8; overflow-wrap: anywhere }
+#displayStatus strong { color: var(--accent) }
+#displayPreview { width: 100%; max-height: 30vh; object-fit: contain; background: black; border-radius: 6px }
+#displayDialog #hardware { display: block; width: 100%; margin-top: 16px }
+#displayMessage { margin-right: auto; font-size: 13px }
+.outputFields { padding: 18px; display: grid; gap: 14px; align-content: start }
+.outputFields .toggle { display: flex; gap: 9px; align-items: center }
+.outputFields h2:not(:first-child) { padding-top: 16px; border-top: 1px solid var(--line) }
+@media (max-width: 620px) {
+  #displayBody { display: block }
+  #displayBody aside { position: static }
+  #toolbar { flex-wrap: wrap }
+}

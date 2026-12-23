@@ -118,6 +118,12 @@ def draw_touch_result(image, result):
         draw_feedback(image, reply["error"])
 
 
+def logical_point(point, size, rotation):
+    x, y = point
+    w, h = size
+    return {0: (x, y), 90: (y, w-1-x), 180: (w-1-x, h-1-y), 270: (h-1-y, x)}[rotation]
+
+
 def present(pg, screen, image, regions):
     """Upload only changed strips when SDL and the client use the same resolution."""
     if regions and screen.get_size() == image.size:
@@ -146,7 +152,8 @@ def run(url, name, size, fps, root):
     # Keep alarms and cached data separate for each server and display identity.
     directory = root / hashlib.sha256((url + "\n" + name).encode()).hexdigest()[:16]
     directory.mkdir(parents=True, exist_ok=True)
-    link = Link(url, name, size, directory)
+    identity = hashlib.sha256(name.encode()).hexdigest()[:16]
+    link = Link(url, name, size, directory, root / f"display-{identity}.json")
     scene = Scene(directory, size)
     pg.display.init()
     screen = pg.display.set_mode(size, pg.FULLSCREEN)
@@ -205,6 +212,7 @@ def run(url, name, size, fps, root):
                     down = event.type == pg.MOUSEBUTTONDOWN
                 else:
                     continue
+                point = logical_point(point, size, scene.rotation)
                 if down:
                     command = gestures.down(point, tick, double_target(scene, point))
                 else:
@@ -232,7 +240,10 @@ def run(url, name, size, fps, root):
             if image is not None:
                 if result:
                     draw_touch_result(image, result)
-                present(pg, screen, image, scene.regions)
+                link.telemetry = scene.telemetry
+                if scene.rotation:
+                    image = image.rotate(-scene.rotation, expand=True)
+                present(pg, screen, image, None if scene.rotation else scene.regions)
     finally:
         link.closed.set()
         scene.audio.close()

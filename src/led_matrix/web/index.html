@@ -12,6 +12,7 @@
   <script defer src="/lux.js"></script>
   <script defer src="/connections.js"></script>
   <script defer src="/editor.js"></script>
+  <script defer src="/displays.js"></script>
   <script defer src="/controls.js"></script>
   <script defer src="/topics.js"></script>
   <script defer src="/overlays.js"></script>
@@ -30,9 +31,9 @@
   <button id="reload">Reload</button>
   <button id="alarms">Alarms</button>
   <button id="sounds">Sounds</button>
+  <button id="displays" disabled>Displays</button>
   <button id="connections">Connections</button>
   <button id="automations" disabled>Automations</button>
-  <button id="hardware" hidden>Hardware</button>
 </header>
 <div id="notice" role="alert" hidden></div>
 <main hidden>
@@ -41,6 +42,7 @@
     <select id="sets"></select>
     <button id="copy">+ Copy</button>
     <button id="rename">Rename</button>
+    <button id="sceneOutput">Scene output</button>
   </div>
   <section class="preview">
     <div class="bar">
@@ -94,6 +96,24 @@
     <div id="fields"></div>
   </section>
 </main>
+<dialog id="outputDialog" aria-labelledby="outputTitle">
+  <div class="bar"><h2 id="outputTitle">Scene output</h2><button id="outputClose">Done</button></div>
+  <div class="outputFields" id="sceneFields"></div>
+</dialog>
+<dialog id="displayDialog" aria-labelledby="displayTitle">
+  <div class="bar"><h2 id="displayTitle">Displays</h2><button id="displayClose">Close</button></div>
+  <div id="displayBody">
+    <aside>
+      <label>Device<select id="displayList"></select></label>
+      <div id="displayStatus"></div>
+      <img id="displayPreview" hidden alt="Live output preview">
+      <small id="displayNote"></small>
+      <button id="hardware" hidden>Hardware</button>
+    </aside>
+    <div class="outputFields" id="deviceFields"></div>
+  </div>
+  <div class="bar"><span id="displayMessage" role="status"></span><button id="displayRevert" disabled>Revert</button></div>
+</dialog>
 <dialog id="settings">
   <form id="profile">
     <div class="bar"><h2>Hardware</h2><button type="button" id="close">Close</button></div>

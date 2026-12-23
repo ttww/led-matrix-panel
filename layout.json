@@ -169,27 +169,6 @@
       }
     },
     {
-      "id": "display",
-      "module": "display",
-      "x": 0,
-      "y": 0,
-      "width": 128,
-      "height": 128,
-      "visible": true,
-      "content": "",
-      "settings": {
-        "pattern": "layout",
-        "mode": "lux",
-        "brightness": 88,
-        "minimum": 2,
-        "rotation": "270",
-        "downscale_filter": "BOX",
-        "contrast": 137,
-        "saturation": 135,
-        "render_resolution": "512"
-      }
-    },
-    {
       "id": "weather",
       "module": "weather",
       "x": 23,
@@ -232,22 +211,6 @@
           "visible": true,
           "content": "",
           "settings": {}
-        },
-        {
-          "id": "display",
-          "module": "display",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "mode": "lux",
-            "brightness": 88,
-            "minimum": 2,
-            "rotation": "270"
-          }
         }
       ]
     },
@@ -407,24 +370,6 @@
           }
         },
         {
-          "id": "display",
-          "module": "display",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "pattern": "layout",
-            "mode": "solar",
-            "brightness": 66,
-            "minimum": 46,
-            "rotation": "270",
-            "downscale_filter": "NEAREST"
-          }
-        },
-        {
           "id": "saisonmotive",
           "module": "seasonal",
           "x": 0,
@@ -438,7 +383,10 @@
             "speed": 110
           }
         }
-      ]
+      ],
+      "output": {
+        "downscale_filter": "NEAREST"
+      }
     },
     "Default": {
       "windows": [
@@ -598,24 +546,6 @@
           }
         },
         {
-          "id": "display",
-          "module": "display",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "pattern": "layout",
-            "mode": "solar",
-            "brightness": 66,
-            "minimum": 46,
-            "rotation": "270",
-            "downscale_filter": "NEAREST"
-          }
-        },
-        {
           "id": "saisonmotive",
           "module": "seasonal",
           "x": 0,
@@ -640,7 +570,10 @@
           "content": "",
           "settings": {}
         }
-      ]
+      ],
+      "output": {
+        "downscale_filter": "NEAREST"
+      }
     },
     "Wetter": {
       "windows": [
@@ -800,24 +733,6 @@
           }
         },
         {
-          "id": "display",
-          "module": "display",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "pattern": "layout",
-            "mode": "solar",
-            "brightness": 66,
-            "minimum": 46,
-            "rotation": "270",
-            "downscale_filter": "NEAREST"
-          }
-        },
-        {
           "id": "saisonmotive",
           "module": "seasonal",
           "x": 0,
@@ -831,7 +746,10 @@
             "speed": 110
           }
         }
-      ]
+      ],
+      "output": {
+        "downscale_filter": "NEAREST"
+      }
     },
     "Art": {
       "windows": [
@@ -1017,28 +935,13 @@
             "blink_separators": "on",
             "font_preset": "Press Start 2P"
           }
-        },
-        {
-          "id": "display",
-          "module": "display",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "pattern": "layout",
-            "mode": "solar",
-            "brightness": 76,
-            "minimum": 47,
-            "rotation": "270",
-            "downscale_filter": "NEAREST",
-            "contrast": 137,
-            "saturation": 98
-          }
         }
-      ]
+      ],
+      "output": {
+        "downscale_filter": "NEAREST",
+        "contrast": 137,
+        "saturation": 98
+      }
     },
     "Art All Digital": {
       "windows": [
@@ -1210,26 +1113,6 @@
           }
         },
         {
-          "id": "display",
-          "module": "display",
-          "x": 0,
-          "y": 0,
-          "width": 128,
-          "height": 128,
-          "visible": true,
-          "content": "",
-          "settings": {
-            "pattern": "layout",
-            "mode": "solar",
-            "brightness": 76,
-            "minimum": 47,
-            "rotation": "270",
-            "downscale_filter": "NEAREST",
-            "contrast": 137,
-            "saturation": 135
-          }
-        },
-        {
           "id": "weather",
           "module": "weather",
           "x": 23,
@@ -1246,7 +1129,18 @@
             "divider_color": "#ff2600"
           }
         }
-      ]
+      ],
+      "output": {
+        "downscale_filter": "NEAREST",
+        "contrast": 137,
+        "saturation": 135
+      }
     }
+  },
+  "output": {
+    "downscale_filter": "BOX",
+    "contrast": 137,
+    "saturation": 135,
+    "render_resolution": "512"
   }
 }

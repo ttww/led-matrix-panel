@@ -110,12 +110,12 @@ Replace example set names and layer IDs with those in your layout.
 | Example | Effect |
 | --- | --- |
 | `{"select_set":"Art"}` | Select a named set while the rule is active. |
-| `{"brightness":5}` | Apply an absolute manual percentage, including on sets without an active Display layer. |
+| `{"brightness":5}` | Apply an absolute manual percentage to the receiver output. Independent mirrors keep their own brightness. |
 | `{"set":"Default","layer":"clock","settings":{"format":"%H:%M"}}` | Patch scalar settings when this set is displayed. Asset paths, lists, font selection and Gallery image/playback selection are excluded. |
 | `{"set":"Default","layer":"weather","visible":false}` | Hide one layer. |
 | `{"set":"Default","layer":"ticker","content":"Welcome"}` | Replace custom ticker text. |
 | `{"set":"Default","layer":"ticker","content_source":"mqtt.home/solar::watts"}` | Bind live text to a ticker. Missing values restore the underlying text. |
-| `{"overlay":"Snow"}` | Draw the visible non-Display layers of an existing set above the scene. Use transparent backgrounds to reveal underlying layers. |
+| `{"overlay":"Snow"}` | Draw the visible layers of an existing set above the scene. Use transparent backgrounds to reveal underlying layers. |
 
 The receiver chooses the set first, applies its layer changes, then stacks
 overlays in priority order. Repeated references to one overlay draw it once.

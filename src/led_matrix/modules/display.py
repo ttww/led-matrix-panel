@@ -137,6 +137,14 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
             draw.rectangle((x, y, x+half-1, y+rows-1), outline=color)
             draw.rectangle((x+3, y+3, x+10, y+10), fill=color)
             draw.text((x+half//2, y+rows//2), str(index+1), anchor="mm", fill=color)
+    level, info = brightness_level(settings, now, directory, ambient_lux, elapsed=elapsed, state=state)
+    if level != 100:
+        frame = ImageEnhance.Brightness(frame).enhance(level / 100)
+    frame.info["brightness"] = info
+    return frame
+
+
+def brightness_level(settings, now, directory, ambient_lux=None, *, elapsed=0, state=None):
     level = target = settings["brightness"]
     mode = source = settings["mode"]
     lux = None
@@ -147,12 +155,9 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
                 lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
                 source = "file" if lux is not None else "solar"
         target, level = auto_brightness(settings, lux, now, elapsed=elapsed, state=state)
-    if level != 100:
-        frame = ImageEnhance.Brightness(frame).enhance(level / 100)
-    # Keep the measurement and both percentages tied to the same rendered frame.
-    frame.info["brightness"] = {"source": source, "lux": lux,
-                                "target": round(target, 1), "current": round(level, 1)}
-    return frame
+    factor = settings.get("factor", 100) / 100 if settings["pattern"] == "layout" else 1
+    return level * factor, {"source": source, "lux": lux, "target": round(target * factor, 1),
+                            "current": round(level * factor, 1)}
 
 
 RESOLUTIONS = tuple(str(SIZE * factor) for factor in range(1, 9)) + ("2048",)
@@ -173,6 +178,7 @@ DISPLAY = Module(
         "downscale_filter": Field("Downscale filter", "LANCZOS", tuple(DOWNSCALE_FILTERS)),
         "pattern": Field("Output", "layout", ("layout", "test", *SOLID_TEST_COLORS)),
         "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
+        "factor": Field("Scene brightness", 100, bounds=(0, 100), unit="%"),
         "contrast": Field("Contrast", 100, bounds=(0, 200), unit="%"),
         "saturation": Field("Color saturation", 100, bounds=(0, 200), unit="%"),
     },

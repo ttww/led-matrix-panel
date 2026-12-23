@@ -161,10 +161,13 @@ class MatrixReceiverTests(unittest.TestCase):
                     self.fail("Panel frame did not match the live HTTP preview")
 
                 wait_for_frame(Image.Transpose.ROTATE_270)
-                window.settings["rotation"] = "270"
-                status, _ = request("PUT", "/layout", json.dumps({
-                    "windows": [vars(window)]
-                }).encode())
+                def set_display(**settings):
+                    profile = json.loads(request("GET", "/displays")[1])["devices"]["@matrix"]
+                    profile["settings"].update(settings)
+                    data = json.dumps(dict(profile, id="@matrix")).encode()
+                    return request("PUT", "/displays", data)
+
+                status, _ = set_display(rotation="270")
                 self.assertEqual(status, 204)
                 wait_for_frame(Image.Transpose.ROTATE_90)
 
@@ -226,7 +229,7 @@ class MatrixReceiverTests(unittest.TestCase):
                 self.assertEqual((directory / "driver-ready").read_text(encoding="utf-8"), driver_ready)
                 self.assertEqual(json.loads(request("GET", "/inputs")[1])["session"], session)
 
-                window.settings["pattern"] = "test red"
+                self.assertEqual(set_display(pattern="test red")[0], 204)
                 other = Window("display", "display", 0, 0, 128, 128, settings={"pattern": "test green"})
                 scenes = LayoutSets("A", {"A": Layout([window]), "B": Layout([other])})
                 snapshot = json.dumps(scenes.to_dict()).encode()

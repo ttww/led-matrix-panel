@@ -6,7 +6,7 @@ default. The receiver rejects unknown keys and out-of-range values.
 
 Colors accept Pillow color strings. Fields marked **RGBA** also accept
 `#RRGGBBAA` and `transparent`. A font path used by a custom font must refer
-to an uploaded asset. Display's `lux_file` is receiver-local.
+to an uploaded asset. The display profile's `lux_file` is receiver-local.
 Location strings use decimal latitude (−90 to 90) and longitude (−180 to 180).
 
 ## gallery
@@ -235,13 +235,31 @@ The power row distinguishes current and past undervoltage or performance limits.
 | `color` | `"#f0f8ff"` | RGB color for values |
 | `accent` | `"#77d9cf"` | RGB color for labels and divider |
 
-## display
+## Scene output and display profiles
+
+Store scene settings under `output` alongside `windows` in each layout set.
+The old `display` layer is accepted for migration. New layouts cannot change
+physical calibration. Scene contrast and saturation are percentages of the
+corresponding device values, capped at 200% after multiplication.
+Test patterns bypass the three scene multipliers.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
+| `factor` | `100` | Integer 0–100 %, multiplier on device brightness |
+| `contrast`, `saturation` | `100` | Integer 0–200 % |
 | `preview_resolution` | `"128"` | Square browser and PNG size, strings from `"128"` to `"1024"` in steps of 128, plus `"2048"` |
 | `render_resolution` | `"256"` | Smoothing target, same choices. Uses whole multiples of preview size, minimum 1× |
 | `downscale_filter` | `"LANCZOS"` | `"BOX"`, `"BILINEAR"`, `"HAMMING"`, `"BICUBIC"`, `"LANCZOS"`, `"NEAREST"` |
+
+`GET /displays` returns the local ID and a `devices` map. The matrix uses
+`@matrix`. A native client registers its ID and physical dimensions on connect.
+To change one device, send `PUT /displays` with its `id`, current `revision`,
+`settings` and `follow` flag. A stale revision returns HTTP 412.
+The following table describes device settings. A custom `lux_file` is stored
+at the record root on the receiver and is never part of the HTTP API.
+
+| Key | Default | Accepted values |
+| --- | --- | --- |
 | `pattern` | `"layout"` | `"layout"`, `"test"`, `"test white"`, `"test red"`, `"test green"`, `"test blue"` |
 | `rotation` | `"0"` | `"0"`, `"90"`, `"180"`, `"270"` |
 | `mode` | `"manual"` | `"manual"`, `"solar"`, `"lux"` |

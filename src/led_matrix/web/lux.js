@@ -13,9 +13,8 @@ function luxTarget(lux, points, minimum, maximum, full) {
   return start + (end - start) * ((lux - a) / (b - a));
 }
 
-function luxCurve(parent, display, fields) {
+function luxCurve(parent, settings, fields, reading, changed) {
   const maxLux = 1000000;
-  const settings = display.settings;
   const panel = element("div", {className: "lux-curve"});
   const label = element("label", {htmlFor: "luxBrightness"});
   const level = element("output");
@@ -152,8 +151,7 @@ function luxCurve(parent, display, fields) {
     slider.disabled = lx == null;
     showLevel(lx);
     const count = points.length;
-    if (!display.visible) hint.textContent = "Enable the Display layer to apply your changes.";
-    else if (lx == null) hint.textContent = "Check the sensor or enter values in the lux curve.";
+    if (lx == null) hint.textContent = "Check the sensor or enter values in the lux curve.";
     else if (!count) hint.textContent = "Adjust now, then repeat in different light.";
     else if (count === 1) hint.textContent = "Only " + points[0][0] + " lx is set. Adjust at a second light level for automatic dimming.";
     else hint.textContent = "Move the slider to set brightness for this light.";
@@ -231,7 +229,7 @@ function luxCurve(parent, display, fields) {
   function commit(next, before = gesture?.before ?? snapshot()) {
     previous = before;
     points = settings.lux_curve = next;
-    change();
+    changed();
     undo.disabled = !previous;
   }
 
@@ -300,7 +298,7 @@ function luxCurve(parent, display, fields) {
     if (id != null && svg.hasPointerCapture(id)) svg.releasePointerCapture(id);
     svg.classList.remove("dragging");
     refresh();
-    if (before.points !== points) flushChanges();
+
   }
 
   // The native range thumb manages its own pointer capture, especially in WebKit.
@@ -359,6 +357,6 @@ function luxCurve(parent, display, fields) {
     live = next;
     if (!gesture) refresh();
   }
-  read(ambientLux);
+  read(reading);
   return {read, refresh, options, get dragging() { return gesture != null; }};
 }

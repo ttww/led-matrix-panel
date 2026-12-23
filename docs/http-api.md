@@ -18,6 +18,9 @@ routes on the same port as layout sync.
 | `GET /layers` | Optional `If-None-Match` and `X-Layer-Cache` | `200` scene manifest and changed PNGs, or `304` for an unchanged scene |
 | `GET /frame.png` | Optional `If-None-Match` with the last PNG tag | `200` PNG with an `ETag`, or `304` for unchanged pixels |
 | `GET /editor` | None | `200` browser layout editor |
+| `GET /displays` | None | `200` device profiles, registered sizes and live readings |
+| `PUT /displays` | Device ID, current revision and [profile settings](layer-settings.md#scene-output-and-display-profiles) | `204` with the new revision in `ETag` or `412` if stale |
+| `GET /display.png?id=wecki` | Device ID on its active receiver | `200` scaled preview of the saved output including rotation |
 | `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
 | `GET /image-cache` | None | `200` Gallery cache statistics and preparation progress |
@@ -58,7 +61,7 @@ routes on the same port as layout sync.
 Append `?width=800&height=480` to `/`, `/editor`, `/kiosk`, `/layers` or `/frame.png` to
 override the saved preview resolution for one request. Supply both dimensions
 exactly once as integers from 128 to 2048 pixels. Invalid sizes return `400`.
-Omit both parameters to use the Display layer setting.
+Omit both parameters to use the preview resolution in **Scene output**.
 
 The server sends `Cache-Control: no-store`. The built-in pages keep one layer
 stream open and cache decoded images in browser memory. The receiver checks for

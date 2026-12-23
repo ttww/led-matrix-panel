@@ -61,7 +61,7 @@ and both receivers running. Each source has separate local storage. A room
 alarm plays on wecki only while its room profile is running. Switch into
 room mode before relying on a wake-up alarm.
 
-**Mirror** follows scene selection, power, brightness, clock, weather,
+**Mirror** follows scene selection, power, clock, weather,
 buttons and automation overlays. Touch actions address the matrix receiver.
 The layout is rasterized again at the actual touchscreen resolution.
 Independent random simulations such as Game of Life can differ in detail.
@@ -73,6 +73,33 @@ Configure alarms in the room editor. Set the alarm volume and check the master
 mute setting. The alarm audio device is selected locally, preferring the analog
 headphone jack. LEDI handles any configured wake-up light. Ordinary sound
 previews and automation audio still belong to the receiver.
+
+## One device profile across both modes
+
+Open **Displays** in either editor. Select `wecki`. Changes apply live and save automatically.
+The two services share `/var/lib/led-matrix-pi/receiver/displays.json` through
+`LEDI_DISPLAYS_FILE` on the room receiver. Both processes must run as the
+same user and have write access to the parent directory. Use a unique
+`CLIENT_ID` for each screen and keep it unchanged when switching sources.
+The profile is cached by ID under `/var/lib/ledi-client`. Only the scene,
+assets and alarms use separate caches per endpoint.
+
+Rotation applies clockwise after drawing. Quarter turns swap the logical
+dimensions, including artwork selection. Touches are transformed back
+before gesture detection. Lux mode reads a local numeric value from
+`/var/lib/ledi-client/ambient-lux.txt` once per second and falls back to solar.
+Adjust brightness manually or choose **Follow matrix brightness in Mirror only**
+to use the already scaled matrix level. Room mode always uses the device
+settings. The Night scene applies 25% of that level. Brightness gestures
+on the touchscreen adjust its own profile and turn off following.
+
+For existing installations, update the server service definition as described
+below. Then refresh the client without changing its mode or configuration.
+
+```sh
+./python-client/copy.sh wecki
+ssh -t wecki 'sudo ./ledi-client-stage/python-client/update.sh'
+```
 
 ## Architecture
 
@@ -170,9 +197,10 @@ while the main thread continues to draw the last complete scene.
 
 | Message | Direction | Contents |
 | --- | --- | --- |
-| `HELLO` | Client → LEDI | Protocol version, display ID, width and height |
-| `CONFIG` | LEDI → client | Active scene, layout revision, visible widgets, double-tap hit boxes, asset hashes and optional room schedule |
+| `HELLO` | Client → LEDI | Protocol version, display ID, physical width and height, device profile support |
+| `CONFIG` | LEDI → client | Active scene, output multipliers, device profile, layout revision, visible widgets, double-tap hit boxes, asset hashes and optional room schedule |
 | `STATE` | LEDI → client | Weather, power, brightness, controls, overlay effects and optional live editor geometry (`drag`) |
+| `DISPLAY` | Client → LEDI | Applied brightness and local lux for the device editor |
 | `HEARTBEAT` | LEDI → client | Receiver timestamp and animation phase, every ten seconds |
 | `EVENT` | Client → LEDI | Touch coordinates and gesture with scene and revision, or alarm commands |
 | `RESULT` | LEDI → client | A dot at the gesture's starting point turns green for an accepted action or red for a miss or rejection |

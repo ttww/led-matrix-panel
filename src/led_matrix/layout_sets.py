@@ -40,9 +40,15 @@ class LayoutSets:
         return cls(active, layouts)
 
     def to_dict(self):
-        data = asdict(self.layouts[self.active])
+        def export(layout):
+            data = asdict(layout)
+            if not layout.output:
+                del data["output"]
+            return data
+
+        data = export(self.layouts[self.active])
         data["active_set"] = self.active
-        data["sets"] = {name: asdict(layout) for name, layout in self.layouts.items()
+        data["sets"] = {name: export(layout) for name, layout in self.layouts.items()
                         if name != self.active}
         return data
 

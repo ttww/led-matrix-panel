@@ -10,7 +10,9 @@ from dataclasses import asdict
 from functools import lru_cache
 from threading import Lock, Thread
 
-from .layout import DragLayout
+from .displays import LOCAL, combined
+from .layout import DragLayout, Window, SIZE
+from .modules.display import brightness_level
 from .layout_sets import valid_name
 from .modules.art import artwork_source
 from .modules.gallery import PHOTOS, SINGLE, gallery_slide
@@ -88,14 +90,31 @@ class NativeServer:
         self.assets = AssetStore()
         self.frame = None
 
-    def messages(self, size):
+    def messages(self, size, record=None, modern=False):
         layout, scene, revision, directory, now, elapsed, weather, forecast, power, brightness, stats, feedback = self.frame
         drag = None
         if isinstance(layout, DragLayout):
             drag, layout = layout.geometry, layout.base
         windows, effects, locations, values = [], {}, set(), {}
+        if record:
+            device = record["settings"]
+            follow = record["follow"] and not self.room
+            if int(device.get("rotation", 0)) % 180 and modern:
+                size = size[::-1]
+            if not follow:
+                brightness = 100
+                if not modern:
+                    # Older clients understand only server-computed RGB levels.
+                    settings = settings_for("display", combined(layout.output, device))
+                    brightness, _ = brightness_level(settings, now, directory)
+                    brightness = round(brightness, 1)
+            if not modern:
+                settings = combined(layout.output, device)
+                settings.pop("factor", None)
+                window = Window("@device", "display", 0, 0, SIZE, SIZE, settings=settings)
+                windows.append(export_window(window, directory, self.assets, size, now))
         for w in layout.windows:
-            if not w.visible:
+            if not w.visible or (record and w.module == "display"):
                 continue
             item = export_window(w, directory, self.assets, size, now)
             if hasattr(w, "effects"):
@@ -110,6 +129,8 @@ class NativeServer:
                       http=self.receiver.server_port, room=bool(self.room))
         state = dict(type="STATE", power=power, brightness=brightness, feedback=feedback, values=values,
                      effects=effects, weather=[[p, weather.get(p), forecast.get(p)] for p in sorted(locations)])
+        if record and modern:
+            config.update(device=device, output=layout.output, follow=record["follow"])
         if drag and any(w["id"] == drag["id"] for w in windows):
             state["drag"] = drag
         if any(w["module"] == "system" for w in windows):
@@ -131,17 +152,29 @@ class NativeServer:
         try:
             hello = json.loads(ws.recv(timeout=5))
             if (not isinstance(hello, dict) or hello.get("type") != "HELLO" or hello.get("version") != 1
-                    or not valid_name(hello.get("id")) or self.room and hello["id"] != self.room
+                    or not valid_name(hello.get("id")) or hello["id"] == LOCAL or self.room and hello["id"] != self.room
                     or any(type(hello.get(k)) is not int or not 128 <= hello[k] <= 2048 for k in ("width", "height"))):
                 ws.close(1008, "Invalid client or dimensions")
                 return
             size = hello["width"], hello["height"]
+            name = hello["id"]
+            modern = hello.get("device") is True
+            displays = self.receiver.displays
+            displays.update(name, size=size)
+            telemetry = {}
+            next_report = 0
             previous = last_state = None
             heartbeat = 0
             print(f"Native display connected: {hello['id']} {size}", flush=True)
             while not self.receiver.closing.is_set():
                 if self.frame:
-                    config, state, clock = self.messages(size)
+                    record = displays.read()[name]
+                    config, state, clock = self.messages(size, record, modern)
+                    if time.monotonic() >= next_report:
+                        displays.report(name, "Room" if self.room else "Mirror", config["scene"],
+                                        telemetry.get("brightness", state["brightness"]) if state["power"] else 0,
+                                        telemetry.get("lux"), self.receiver.server_port, modern)
+                        next_report = time.monotonic() + 1
                     if config != previous:
                         ws.send(json.dumps(config))
                         previous, last_state, heartbeat = config, None, 0
@@ -164,13 +197,20 @@ class NativeServer:
                     continue
                 try:
                     event = json.loads(event)
+                    if isinstance(event, dict) and event.get("type") == "DISPLAY":
+                        level, lux = event.get("brightness"), event.get("lux")
+                        if type(level) in (float, int) and 0 <= level <= 100 and (
+                                lux is None or type(lux) in (float, int) and 0 <= lux <= 1_000_000):
+                            telemetry = dict(brightness=level, lux=lux)
+                        continue
                     if not isinstance(event, dict) or event.get("type") != "EVENT":
                         raise ValueError("Expected an event")
                     action = event.get("action")
                     if action not in ("touch", "snooze", "stop") or not isinstance(event.get("data"), dict):
                         raise ValueError("Invalid event")
                     with self.receiver.layout_lock:
-                        accepted = self.receiver.interact(action, event["data"])
+                        accepted = self.receiver.interact(action, event["data"], device=name,
+                                                         level=telemetry.get("brightness"))
                     ws.send(json.dumps(dict(type="RESULT", accepted=accepted)))
                 except (ValueError, KeyError) as exc:
                     ws.send(json.dumps(dict(type="RESULT", accepted=False, error=str(exc))))

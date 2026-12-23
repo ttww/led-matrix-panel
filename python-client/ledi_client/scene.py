@@ -6,9 +6,10 @@ from dataclasses import replace
 from PIL import Image, ImageDraw
 
 from led_matrix.alarms import Alarms
+from led_matrix.displays import combined
 from led_matrix.inputs import draw_feedback
 from led_matrix.layout import DragLayout, Layout
-from led_matrix.modules.display import output_frame
+from led_matrix.modules.display import brightness_level, output_frame
 from led_matrix.render import active_display, prepare_layers
 from led_matrix.settings import settings_for
 from led_matrix.sounds import Sounds
@@ -22,6 +23,10 @@ _slides = ThreadPoolExecutor(max_workers=1, thread_name_prefix="native-slide")
 class Scene:
     def __init__(self, directory, size):
         self.directory, self.size = directory, size
+        self.physical_size = size
+        self.rotation = 0
+        self.light_state = {}
+        self.telemetry = None
         self.states, self.tiles = {}, {}
         self.composite = Composite(size)
         self.scrolling = False
@@ -40,7 +45,11 @@ class Scene:
             for _, future in self.slides.values():
                 future.cancel()
             self.slides.clear()
-            if not self.config or self.config["scene"] != config["scene"]:
+            rotation = int(config.get("device", {}).get("rotation", 0))
+            resized = rotation != self.rotation
+            self.rotation = rotation
+            self.size = self.physical_size[::-1] if rotation % 180 else self.physical_size
+            if resized or not self.config or self.config["scene"] != config["scene"]:
                 self.states.clear()
                 self.tiles.clear()
                 self.composite = Composite(self.size)
@@ -107,9 +116,19 @@ class Scene:
                     return None
                 self.previous = self.ring
                 return self.alarm_frame()
-        display = active_display(self.layout)
-        settings = settings_for("display", display.settings if display else {})
-        settings.update(mode="manual", brightness=self.state["brightness"])
+        if "device" in self.config:
+            settings = settings_for("display", combined(self.config.get("output", {}), self.config["device"]))
+            if self.config.get("follow") and not self.config["room"]:
+                level, info = self.state["brightness"], {"lux": None}
+            else:
+                level, info = brightness_level(settings, now, self.directory.parent,
+                                                elapsed=elapsed, state=self.light_state)
+            self.telemetry = dict(brightness=round(level, 1), lux=info["lux"])
+            settings.update(mode="manual", brightness=round(level, 1), factor=100)
+        else:
+            display = active_display(self.layout)
+            settings = settings_for("display", display.settings if display else {})
+            settings.update(mode="manual", brightness=self.state["brightness"])
         feedback = self.state["feedback"]
         sunrise = self.alarms.sunrise if self.config["room"] else 0
         tiles = {}
@@ -149,11 +168,11 @@ class Scene:
                 tiles[w.id] = Tile(layer.key, image, box, w.opacity)
                 if w.module == "ticker" and layer.key is None and image is not None and w.opacity:
                     self.scrolling = True
-        if not changed and not force and self.previous == (sunrise, feedback):
+        if not changed and not force and self.previous == (sunrise, feedback, settings["brightness"]):
             return None
         self.tiles = tiles
-        overlays = force or self.previous != (sunrise, feedback) or sunrise or feedback
-        self.previous = sunrise, feedback
+        overlays = force or self.previous != (sunrise, feedback, settings["brightness"]) or sunrise or feedback
+        self.previous = sunrise, feedback, settings["brightness"]
         if layout_mode:
             frame = self.composite.render(tiles, changed, settings)
             if not overlays:

@@ -37,12 +37,13 @@ class Window:
 @dataclass
 class Layout:
     windows: List[Window]
+    output: dict = field(default_factory=dict)
 
     @classmethod
     def demo(cls):
         from .registry import MODULES
 
-        return cls([deepcopy(module.window) for module in MODULES.values()])
+        return cls([deepcopy(module.window) for key, module in MODULES.items() if key != "display"])
 
     @classmethod
     def load(cls, path, modules):
@@ -85,7 +86,12 @@ class Layout:
             windows.append(w)
             ids.add(w.id)
         migrate_gallery(windows)
-        return cls(windows)
+        from .displays import SCENE_FIELDS
+        output = data.get("output", {})
+        if not isinstance(output, dict) or output.keys() - SCENE_FIELDS:
+            raise ValueError("Invalid scene output")
+        settings_for("display", output)
+        return cls(windows, output)
 
     def save(self, path: Path):
         write_layout(path, asdict(self))
@@ -101,7 +107,7 @@ class DragLayout(Layout):
         if (any(type(n) is not int for n in (x, y, width, height))
                 or min(x, y) < 0 or min(width, height) < 1 or x+width > SIZE or y+height > SIZE):
             raise ValueError("Widget outside the display")
-        super().__init__(base.windows.copy())
+        super().__init__(base.windows.copy(), base.output)
         self.base = base
         self.geometry = geometry
         for i, w in enumerate(self.windows):

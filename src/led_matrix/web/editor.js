@@ -5,7 +5,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
 let baseSet, manualPending = false;
 let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
-let ambientLux = null, luxEditor;
+let ambientLux = null, displayLocation;
 let uploads = 0, savePending = false, flushPending = false, saved = false;
 const windows = () => sets.get(active).windows;
 const stackedLayers = () => windows().filter(w => w.module !== "display");
@@ -74,7 +74,7 @@ function change() {
   saved = false;
   if (conflict) return;
   status(savePending ? "Saving…" : "Sending…");
-  if (!timer && !writing) timer = setTimeout(send, drag || luxEditor?.dragging ? 50 : 100);
+  if (!timer && !writing) timer = setTimeout(send, drag ? 50 : 100);
 }
 
 function flushChanges() {
@@ -102,7 +102,7 @@ async function send() {
   } else if (manual) {
     headers["X-Manual-Set"] = encodeURIComponent(active);
   }
-  const snapshot = {active_set: baseSet, windows: sets.get(baseSet).windows,
+  const snapshot = {active_set: baseSet, ...sets.get(baseSet),
     sets: Object.fromEntries([...sets].filter(([name]) => name !== baseSet))};
   try {
     const response = await request("/layout", {
@@ -143,7 +143,7 @@ $("save").onclick = () => {
   flushChanges();
 };
 window.addEventListener("keydown", e => {
-  if ($("alarmDialog").open || $("rulesDialog").open || $("linksDialog").open || $("topicsDialog").open) return;
+  if ($("displayDialog").open || $("outputDialog").open || $("alarmDialog").open || $("rulesDialog").open || $("linksDialog").open || $("topicsDialog").open) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     $("save").click();
@@ -163,7 +163,7 @@ function showSet(name) {
   options($("sets"), [...sets.keys()].sort((a, b) => a.localeCompare(b)), active);
   const list = windows();
   for (const m of Object.values(schema.modules)) {
-    if (list.some(w => w.module === m.window.module)) continue;
+    if (m.window.module === "display" || list.some(w => w.module === m.window.module)) continue;
     const w = clone(m.window);
     while (list.some(other => other.id === w.id)) w.id += "-new";
     w.visible = false;
@@ -223,11 +223,10 @@ function select(w) {
 
 function layers() {
   const stack = stackedLayers();
-  const displays = windows().filter(w => w.module === "display").reverse();
   $("up").disabled = selected.module === "display" || selected === stack.at(-1);
   $("down").disabled = selected.module === "display" || selected === stack[0];
   $("layers").replaceChildren();
-  for (const w of [...displays, ...stack.reverse()]) {
+  for (const w of stack.reverse()) {
     const row = element("div", {className: "layer" + (w === selected ? " active" : "")});
     const check = element("input", {type: "checkbox", checked: w.visible});
     check.setAttribute("aria-label", "Show " + label(w));
@@ -515,8 +514,6 @@ function properties() {
     });
     fields.append(group);
   }
-  luxEditor = null;
-  const luxMode = w.module === "display" && w.settings.mode === "lux";
   const style = w.settings.style ?? m.fields.style?.default;
   const conditional = Object.values(m.styles).flat();
   let preset = w.settings.font_preset ?? m.fields.font_preset?.default;
@@ -526,13 +523,6 @@ function properties() {
     entries.splice(1, 0, ["content", {label: "Message"}]);
   }
   for (const [key, field] of entries) {
-    if (w.module === "display") {
-      if (key === "lux_curve") {
-        if (luxMode) luxEditor = luxCurve(fields, w, m.fields);
-        continue;
-      }
-      if (!luxMode && ["lux_smoothing", "full_lux"].includes(key)) continue;
-    }
     if (w.module === "gallery") {
       const playback = w.settings.playback ?? m.fields.playback.default;
       if (key === "collections") galleryFields(fields, w, m);
@@ -547,17 +537,12 @@ function properties() {
     const update = next => {
       owner[key] = next;
       change();
-      if (key === "style" || key === "font_preset" || key === "playback" ||
-          (w.module === "display" && key === "mode")) properties();
-      else if (luxMode) luxEditor.refresh();
+      if (key === "style" || key === "font_preset" || key === "playback") properties();
     };
     const group = element("div", {className: "field"});
     const title = element("label", {textContent: field.label});
     group.append(title);
-    if (luxMode && ["minimum", "brightness", "full_lux", "location", "lux_smoothing"].includes(key)) {
-      group.dataset.setting = key;
-      luxEditor.options.append(group);
-    } else fields.append(group);
+    fields.append(group);
     if (w.module === "ticker" && key === "languages") {
       languageChoices(group, m.languages, value, update);
     } else if (field.is_color) {
@@ -567,19 +552,10 @@ function properties() {
     } else if (field.choices?.length) {
       const select = element("select");
       options(select, field.choices.filter(x => x !== "Built-in / custom"), value);
-      if (key === "preview_resolution" || key === "render_resolution") {
-        for (const option of select.options) {
-          option.textContent = option.value + " × " + option.value;
-        }
-      }
       select.onchange = () => update(select.value);
       title.append(select);
-      if (key === "preview_resolution") {
-        group.append(element("small", {textContent: "Browser and PNG size. Layout coordinates stay at 128 × 128."}));
-      } else if (key === "antialias" && m.fields.font_preset) {
+      if (key === "antialias" && m.fields.font_preset) {
         group.append(element("small", {textContent: "Above 128 × 128, Smooth replaces pixel fonts. Choose Pixel to keep them."}));
-      } else if (key === "render_resolution") {
-        group.append(element("small", {textContent: "Smooth layers use whole multiples of the preview size up to this limit."}));
       }
     } else if (field.bounds?.length) {
       slider(group, field.label, value, field.bounds, field.unit, update);
@@ -622,8 +598,8 @@ $("hardware").onclick = async () => {
       $("options").append(label);
     }
     $("hardwareError").textContent = "";
-    $("settings").showModal();
-  } catch (e) { notice(e.message); }
+    if ($("displayDialog").open && !button.hidden) $("settings").showModal();
+  } catch (e) { $("displayMessage").textContent = e.message; }
   finally { button.disabled = false; }
 };
 $("reset").onclick = () => $("profile").reset();
@@ -683,10 +659,10 @@ function readings(state) {
     $("galleryKind").textContent = slide.style ? "Style" : slide.theme ? "Theme" : "Collection";
     $("galleryCategory").textContent = slide.style ?? slide.theme ?? "My Photos";
   }
+  displayLocation = state.display_location;
   const b = state.brightness;
   ambientLux = state.lux ?? (b.source === "file" ? b.lux : null);
   $("lux").textContent = ambientLux == null ? "—" : ambientLux + " lx";
-  luxEditor?.read(ambientLux);
   $("brightness").textContent = b.current + "%";
   $("target").textContent = b.target + "%";
   $("source").textContent = b.source;
@@ -701,7 +677,7 @@ async function poll() {
   try {
     const state = await (await request("/inputs")).json();
     readings(state);
-    if (!writing && !dirty && !error && !drag && !luxEditor?.dragging && !uploads && before === etag && !conflict) {
+    if (!$("outputDialog").open && !writing && !dirty && !error && !drag && !uploads && before === etag && !conflict) {
       if (state.etag !== etag) pause();
       else {
         if (state.scene !== active) {
@@ -714,7 +690,6 @@ async function poll() {
   } catch (e) {
     $("galleryCaption").hidden = true;
     ambientLux = null;
-    luxEditor?.read(null);
     if (!conflict) status("Receiver offline", true);
   }
   setTimeout(poll, document.hidden ? 4000 : 800);
@@ -735,16 +710,15 @@ async function start() {
   schema = await meta.json();
   size = schema.size;
   $("resolution").title = "Layout grid: " + size + " × " + size;
-  $("hardware").hidden = !schema.hardware.length;
   etag = layout.headers.get("ETag");
   const snapshot = await layout.json();
   const state = await inputs.json();
   baseSet = snapshot.active_set;
   sets = new Map(Object.entries(snapshot.sets));
-  sets.set(snapshot.active_set, {windows: snapshot.windows});
+  sets.set(snapshot.active_set, {windows: snapshot.windows, output: snapshot.output});
   showSet(sets.has(state.scene) ? state.scene : snapshot.active_set);
   readings(state);
-  $("automations").disabled = false;
+  $("automations").disabled = $("displays").disabled = false;
   $("save").disabled = false;
   document.querySelector("main").hidden = false;
   const frame = $("frame"), toggle = $("previewEnabled");

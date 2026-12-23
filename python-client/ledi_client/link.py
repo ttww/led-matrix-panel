@@ -18,6 +18,7 @@ from websockets.exceptions import WebSocketException
 from websockets.sync.client import connect
 
 from led_matrix.alarms import validate_alarms
+from led_matrix.displays import validate_device
 from led_matrix.layout import Layout, write_layout
 from led_matrix.registry import MODULES
 from led_matrix.sounds import CUSTOM, TONES, validate_config
@@ -49,6 +50,8 @@ def fetch_asset(base, token, target):
 
 
 def prepare(config, directory, host):
+    if "device" in config:
+        validate_device(config["device"])
     layout = Layout.from_dict(config, MODULES)
     base = f"http://{host}:{int(config['http'])}"
     for item in config["windows"]:
@@ -79,7 +82,7 @@ def weather_maps(state):
 
 
 class Link:
-    def __init__(self, url, name, size, directory):
+    def __init__(self, url, name, size, directory, device_path=None):
         parsed = urlsplit(url)
         if parsed.scheme != "ws" or not parsed.hostname or parsed.username:
             raise ValueError("Expected ws://host:port on a trusted LAN")
@@ -87,7 +90,10 @@ class Link:
         self.host = parsed.hostname
         self.directory = directory
         self.path = directory / "last.json"
-        self.hello = dict(type="HELLO", version=1, id=name, width=size[0], height=size[1])
+        self.device_path = device_path or directory / "device.json"
+        self.device = self.read_device()
+        self.telemetry = None
+        self.hello = dict(type="HELLO", version=1, device=True, id=name, width=size[0], height=size[1])
         self.closed = Event()
         self.connected = False
         self.outgoing = Queue(8)
@@ -95,7 +101,20 @@ class Link:
         self.origin = time.monotonic()
         self.saved = None
 
+    def read_device(self):
+        try:
+            profile = json.loads(self.device_path.read_text())
+            validate_device(profile["device"])
+            return profile
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def publish(self, config, layout, state):
+        if "device" in config:
+            device = {"device": config["device"], "follow": config.get("follow", False)}
+            if device != self.device:
+                write_layout(self.device_path, device)
+                self.device = device
         current, daily = weather_maps(state)
         self.scene = config, layout, state, current, daily
         # Do not log every status update, brightness sample or animation frame to SD.
@@ -108,6 +127,8 @@ class Link:
             try:
                 snapshot = json.loads(self.path.read_text())
                 config = snapshot["config"]
+                if self.device:
+                    config.update(self.device)
                 self.saved = config
                 self.publish(config, Layout.from_dict(config, MODULES), snapshot["state"])
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -129,7 +150,11 @@ class Link:
         pending = deque()
         config = None
         last = time.monotonic()
+        report = 0
         while not self.closed.is_set():
+            if config and "device" in config and self.telemetry and time.monotonic() >= report:
+                ws.send(json.dumps(dict(type="DISPLAY", **self.telemetry)))
+                report = time.monotonic() + 1
             if time.monotonic() - last > 25:
                 raise TimeoutError("Heartbeat missing")
             try:

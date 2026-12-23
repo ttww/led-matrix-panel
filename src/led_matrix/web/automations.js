@@ -120,8 +120,7 @@
     const source = prefix === "mqtt." ? "MQTT" : prefix === "ha." ? "Home Assistant" :
       spec.state !== undefined ? "State" : spec.sun ? "Sun" : "Calendar";
     field(group, "Source", source, v => {
-      const location = windows().find(w => w.module === "display")?.settings?.location ||
-        schema.modules.display.fields.location.default;
+      const location = displayLocation || schema.modules.display.fields.location.default;
       const replacement = v === "Sun" ? {sun: {phase: event ? "sunset" : "night", location, offset: 0}} :
         v === "MQTT" ? {state: "mqtt.", value: "ON"} :
         v === "Home Assistant" ? {state: "ha.", value: "on"} :

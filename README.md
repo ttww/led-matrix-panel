@@ -334,7 +334,7 @@ command and open
   layout. It saves to its own directory after two seconds of inactivity.
   A saved receiver layout takes precedence over the startup file. The editor
   leaves the original `layout.json` intact.
-- Use **Hardware** in matrix mode to change driver settings. Anyone who can
+- Use **Displays → LED matrix → Hardware** in matrix mode to change driver settings. Anyone who can
   reach the port can control the display. Keep the port on a trusted network.
 - Configure [MQTT and Home Assistant](docs/automations.md#mqtt-and-home-assistant)
   under **Connections** to monitor values, trigger rules and feed a ticker.
@@ -390,7 +390,7 @@ copy referenced photos alongside the layout when moving it to another device.
   at panel resolution, or to **Smooth** to enable smoothing. For pixel fonts,
   start with an explicit size such as 8 or 16 px. The Text clock uses native
   font proportions in Pixel mode.
-- Enable **Display** and choose **Preview resolution** for the browser and
+- Open **Scene output** and choose **Preview resolution** for the browser and
   PNG exports. Sizes range from 128 × 128 (default) to 1024 × 1024 in steps
   of 128, with an additional 2048 × 2048 option. Layout coordinates stay on the original 128 × 128 grid. Higher
   resolutions cost more CPU and network bandwidth. The panel driver still
@@ -406,7 +406,7 @@ copy referenced photos alongside the layout when moving it to another device.
   substitutes Barlow Condensed for Silkscreen and Press Start 2P (IBM Plex Mono
   for digital clocks). Choose **Pixel** to preserve the original pixel designs.
   Custom fonts and saved font settings are unchanged.
-  **Display → Downscale filter** selects BOX, Bilinear, Hamming,
+  **Scene output → Downscale filter** selects BOX, Bilinear, Hamming,
   Bicubic, Lanczos (default) or Nearest for the final reduction of overrendered layers.
   **Gallery** also uses this filter when shrinking images to fit
   or fill a window, independently of the overrender resolution.
@@ -424,7 +424,6 @@ copy referenced photos alongside the layout when moving it to another device.
   **Clear cache** removes derived images and resets counters. Visible layers
   immediately start repopulating it. Clocks, dates and weather reuse rendered tiles
   until their inputs or visible backgrounds change. Frames are composited in full.
-  The visible Display layer controls the resolution.
 - Enable **weather** and set latitude and longitude in its properties (default:
   Tübingen). **Compact** displays the current temperature in Celsius and a weather
   icon. **Dashboard** adds a large weather icon and today's high and low.
@@ -489,8 +488,23 @@ copy referenced photos alongside the layout when moving it to another device.
   numerals and turquoise accents. **Amber** uses twelve numerals with gold
   accents. Each style supports an optional seconds hand. The background setting
   controls the area around the dial for Ocean and Amber.
-- **Display** controls the complete output. Its position and bounds are ignored.
-  Select it in the layer list. Switch Output to **test** for four numbered RGB
+- **Displays** lists the local matrix and registered native clients. Select a
+  device to see its current source, physical size, light level, brightness
+  and a scaled preview of its output. Changes apply live and save automatically.
+  **Revert** restores the profile from when you selected the device.
+  Both receiver editors share the
+  same profile for a given physical client ID.
+- **Scene output** controls rendering and the look of one layout set.
+  Brightness, contrast and saturation multiply the device values. A 25% scene
+  on a 60% display gives 15% brightness. Color adjustments cap at 200%.
+  A normal scene uses 100% for each multiplier.
+- When a receiver first opens a saved layout with Display layers, it saves
+  a copy as `layout.before-displays.json` before migrating the layout.
+  It keeps the startup rotation and test pattern. Set brightness once per
+  device in **Displays**. The old per-set brightness curves are discarded.
+  The bundled layout uses `deploy/displays.json` as its initial
+  matrix profile. Subsequent deployments preserve the receiver's profiles.
+- Under **Displays**, switch Output to **test** for four numbered RGB
   and white quadrants, or select **test white**, **test red**, **test green**,
   or **test blue** for a solid full-screen image. Test patterns bypass layer
   rendering and still use the display brightness settings. Select **manual**
@@ -498,9 +512,9 @@ copy referenced photos alongside the layout when moving it to another device.
   **Contrast** and **Color saturation** adjust the composed layout from 0% to
   200%. Both default to 100%. At 0% saturation the layout is grayscale.
   Test patterns retain their diagnostic colors.
-  **Panel rotation** rotates only the physical output clockwise in 90° steps;
-  the editor and HTTP preview stay upright. Enable the display layer for this
-  setting to take effect. For a panel displaying the image 90° counterclockwise,
+  **Panel rotation** rotates the physical output clockwise in 90° steps.
+  The scene editor stays upright. The device preview shows the rotation.
+  For a panel displaying the image 90° counterclockwise,
   start with 90° clockwise and verify it on the hardware.
   Manual sets a fixed percentage. Solar estimates daylight from the UTC instant
   and coordinates, rising from minimum at −6° solar elevation to maximum at 20°.
@@ -508,7 +522,7 @@ copy referenced photos alongside the layout when moving it to another device.
   once per second), then solar if neither is available. The default logarithmic
   curve runs from the automatic minimum at zero lux to the maximum at the
   full-lux threshold.
-  To calibrate a layout set, enable **Display**, choose **lux** under
+  To calibrate a device, open **Displays**, choose **lux** under
   **Brightness source** and move the **Brightness at … lx** slider.
   Each drag sets one point at the light level shown when you started.
   Adjusting the same reading again updates that point. **Undo** reverses
@@ -522,7 +536,7 @@ copy referenced photos alongside the layout when moving it to another device.
   before their neighbors. In the browser, you can also edit both values in
   the highlighted row or click **Remove** there to delete that point.
   Use **Set point** to add an exact pair. Removing all points restores the
-  default curve. Save the layout to keep your calibration.
+  default curve. Curve edits are applied and saved automatically.
   Under **Sensor settings**, minimum and maximum still apply to the solar
   fallback. **Lux smoothing** sets the time to cover about 95% of a brightness change
   in either direction (default 5 seconds, 0 for immediate changes). It also
@@ -610,7 +624,7 @@ sudo .venv/bin/python -m led_matrix --output matrix --bind 0.0.0.0 --gpio-slowdo
 
 ## Hardware profiles and systemd
 
-Open **Hardware** in the [Pi web editor](http://ledi.local:8765/editor).
+Open **Displays → LED matrix → Hardware** in the [Pi web editor](http://ledi.local:8765/editor).
 The profile belongs to that Pi and stays independent of the selected layout set.
 The hardware API uses the same HTTP port as the preview.
 `GET /hardware` returns the effective profile and its sources. To apply a

@@ -281,7 +281,7 @@ def compose(scenes, scene, actions, owners):
         while key in layers:
             key += "_"
         layers[key] = overlay_window(key, action, action["content"])
-    return Layout(list(layers.values()))
+    return Layout(list(layers.values()), scenes.layouts[scene].output)
 
 
 class Engine:

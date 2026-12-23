@@ -8,6 +8,7 @@ WorkingDirectory=/home/pi/led-matrix-panel
 Environment=PYTHONPATH=/home/pi/led-matrix-panel/src
 Environment=LEDI_WS_PORT=8768
 Environment=LEDI_ROOM_ID=wecki
+Environment=LEDI_DISPLAYS_FILE=/var/lib/led-matrix-pi/receiver/displays.json
 StateDirectory=ledi-room
 ExecStart=/home/pi/led-matrix-panel/.venv/bin/python -Bu -m led_matrix --output receiver --bind 0.0.0.0 --port 8766 --layout deploy/room.json --receiver-dir /var/lib/ledi-room
 Restart=on-failure

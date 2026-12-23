@@ -118,9 +118,9 @@ class WebEditorTests(unittest.TestCase):
         self.assertEqual(self.server.scenes.active, "Bedside")
 
     def test_kiosk_feedback_on_wake_and_test_pattern(self):
-        display = {"id": "display", "module": "display", "x": 0, "y": 0, "width": 128, "height": 128,
-                   "settings": {"pattern": "test"}}
-        self.request("PUT", "/layout", {"windows": [display]}, status=204)
+        display = self.request("GET", "/displays")[1]["devices"]["@matrix"]
+        display["settings"]["pattern"] = "test"
+        self.request("PUT", "/displays", dict(display, id="@matrix"), status=204)
         self.request("POST", "/inputs/power", status=204)
         _, state = self.request("GET", "/kiosk/status")
         self.assertEqual(state["taps"], [[0, 0, 1, 1]])
@@ -169,14 +169,16 @@ class WebEditorTests(unittest.TestCase):
         self.server.hardware.request.assert_called_once_with("apply", {"brightness": 67})
 
     def test_curve_round_trip_and_rejection_of_duplicate_lux(self):
-        display = self.request("GET", "/modules")[1]["modules"]["display"]["window"]
-        display.update(visible=True, settings={"mode": "lux", "lux_curve": [[0, 2], [4.3, 34]]})
-        layout = {"windows": [display]}
-        self.request("PUT", "/layout", layout, {"X-Save-Layout": "1"}, 204)
-        self.assertEqual(self.receiver().snapshot()["windows"], [display])
+        display = self.request("GET", "/displays")[1]["devices"]["@matrix"]
+        display.update(id="@matrix", settings={"mode": "lux", "lux_curve": [[0, 2], [4.3, 34]]})
+        tag, _ = self.request("PUT", "/displays", display, status=204)
+        self.assertEqual(json.loads(tag), self.server.displays.read()["@matrix"]["revision"])
+        self.assertEqual(self.receiver().displays.settings(), display["settings"])
+        self.request("PUT", "/displays", display, status=412)
+        display = self.request("GET", "/displays")[1]["devices"]["@matrix"]
         display["settings"]["lux_curve"].append([4.3, 90])
-        self.request("PUT", "/layout", layout, status=400)
-        self.assertEqual(self.server.layout.windows[0].settings["lux_curve"], [[0, 2], [4.3, 34]])
+        self.request("PUT", "/displays", dict(display, id="@matrix"), status=400)
+        self.assertEqual(self.server.displays.settings()["lux_curve"], [[0, 2], [4.3, 34]])
 
     def test_explicit_save_persists_all_sets_and_checks_revision(self):
         self.assertIn(b'id="save"', self.request("GET", "/editor")[1])
@@ -333,11 +335,11 @@ class WebEditorTests(unittest.TestCase):
                 Window("display", "display", 0, 0, 128, 128, settings={"lux_file": "local.txt"})]).save(start)
         self.server = self.receiver(initial_path=start)
         tag, snapshot = self.request("GET", "/layout")
-        img, clock, display = snapshot["windows"]
+        img, clock = snapshot["windows"]
         self.assertEqual(img["module"], "gallery")
         self.assertEqual(img["settings"]["photos"], [path])
         self.assertEqual(clock["settings"]["font"], font_path)
-        self.assertNotIn("lux_file", display["settings"])
+        self.assertNotIn("lux_file", json.dumps(self.request("GET", "/displays")[1]))
         self.request("PUT", "/layout", snapshot, {"If-Match": tag}, 204)
         self.assertEqual(self.server.frame_directory, self.server.directory)
         self.assertIn("photo.png", start.read_text())

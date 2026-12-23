@@ -227,8 +227,13 @@ def paste_layer(frame, layer):
 
 
 def active_display(layout):
-    return next((window for window in reversed(layout.windows)
-                 if window.visible and window.module == "display"), None)
+    base = layout.base if isinstance(layout, DragLayout) else layout
+    if hasattr(base, "calibration"):
+        return Window("@output", "display", 0, 0, SIZE, SIZE, settings=base.calibration)
+    window = next((w for w in reversed(layout.windows) if w.visible and w.module == "display"), None)
+    if window is None and layout.output:
+        return Window("@output", "display", 0, 0, SIZE, SIZE, settings=layout.output)
+    return window
 
 
 def blank_frame(layout):
@@ -250,8 +255,9 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
     if layer_states is not None:
         ids = {w.id for w in layout.windows if MODULES[w.module].stateful and w.module != "display"}
         if display_window and display["mode"] == "lux":
-            ids.add(display_window.id)
-            display_state = layer_states.setdefault(display_window.id, {})
+            key = ("display", display_window.id)
+            ids.add(key)
+            display_state = layer_states.setdefault(key, {})
         for removed in layer_states.keys() - ids:
             del layer_states[removed]
     if display_window and display["pattern"] != "layout":

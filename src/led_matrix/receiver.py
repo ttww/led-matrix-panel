@@ -23,11 +23,12 @@ from .touch import hit, targets
 from .automations import Engine, scalar, validate
 from .overlays import bind_overlay, overlay_window, validate_overlay
 from .connections import Connections, validate_sources
+from .displays import Displays, LOCAL, migrate, resolved_layout
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
-from .layout import SIZE, DragLayout, Layout, Window, write_layout
+from .layout import SIZE, DragLayout, Layout, write_layout
 from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
@@ -101,7 +102,9 @@ class PreviewCache:
 
 
 def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                   system_stats=None, photo_cache=None, output_size=None):
+                   system_stats=None, photo_cache=None, output_size=None, device=None):
+    if device is not None:
+        layout = resolved_layout(Layout(layout.windows, layout.output), device)
     states = {key: value.copy() if isinstance(value, dict) else value for key, value in states.items()}
     if power:
         frame = render(layout, now, elapsed, directory, weather.get, forecast.get,
@@ -304,6 +307,35 @@ class Handler(PreviewHandler):
                 self.reply(403)
                 return
             self.reply(200, json.dumps(self.server.sounds.status()).encode(), "application/json")
+        elif path == "/display.png":
+            if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403)
+                return
+            name = parse_qs(self.path.partition("?")[2]).get("id", [""])[0]
+            record = self.server.displays.public()["devices"].get(name)
+            if not record or not record["status"] or not record.get("size"):
+                self.reply(404)
+                return
+            width, height = record["size"]
+            scale = min(1, 400 / max(width, height))
+            size = round(width*scale), round(height*scale)
+            rotation = int(record["settings"].get("rotation", 0))
+            device = record["settings"]
+            following = record["follow"] and record["status"]["source"] == "Mirror"
+            if device.get("mode", "manual") != "manual" or following or name == LOCAL:
+                level = record["status"]["brightness"]
+                if name == LOCAL:
+                    level = self.server.frame.info.get("brightness", {}).get("current", level)
+                device = dict(device, mode="manual", brightness=round(level), factor=100)
+            image = self.server.custom_preview(output_size=size[::-1] if rotation % 180 else size, device=device)
+            buffer = io.BytesIO()
+            image.rotate(-rotation, expand=True).save(buffer, format="PNG", compress_level=1)
+            self.reply(200, buffer.getvalue(), "image/png")
+        elif path == "/displays":
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            self.reply(200, json.dumps(self.server.displays.public()).encode(), "application/json")
         elif path == "/hardware":
             self.hardware_request("read")
         elif path in ("/ha/entities", "/automations/history", "/connections", "/connections/status", "/inputs", "/modules", "/layout", "/automations", "/automations/status"):
@@ -620,12 +652,12 @@ class Handler(PreviewHandler):
         if not self.control_allowed():
             self.reply(403)
             return
-        if name not in ("layout", "layout/preview") and not ASSET.fullmatch(name):
+        if name not in ("layout", "layout/preview", "displays") and not ASSET.fullmatch(name):
             self.reply(404)
             return
         try:
             size = int(self.headers.get("Content-Length", "-1"))
-            limit = 4096 if name == "layout/preview" else MAX_LAYOUT if name == "layout" else MAX_ASSET
+            limit = 4096 if name == "layout/preview" else MAX_LAYOUT if name in ("layout", "displays") else MAX_ASSET
             if not 0 < size <= limit:
                 self.reply(413)
                 return
@@ -633,7 +665,20 @@ class Handler(PreviewHandler):
             if len(data) != size:
                 raise ValueError("Incomplete upload")
             etag = None
-            if name == "layout/preview":
+            if name == "displays":
+                change = json.loads(data)
+                if not isinstance(change, dict) or not isinstance(change.get("id"), str):
+                    raise ValueError("Expected a display ID")
+                displays = self.server.displays
+                with self.server.layout_lock:
+                    revision = displays.update(change["id"], change=change)
+                    if not revision:
+                        self.reply(412, b"Display changed elsewhere. Reopen Displays to refresh.")
+                        return
+                    etag = f'"{revision}"'
+                    if change["id"] == displays.local:
+                        self.server.brightness_override = None
+            elif name == "layout/preview":
                 with self.server.layout_lock:
                     if self.headers.get("If-Match") != self.server.etag:
                         self.reply(412, b"Layout changed on the receiver.")
@@ -699,6 +744,16 @@ class Receiver(ThreadingHTTPServer):
             self.startup = True
         else:
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
+        self.displays = Displays(directory)
+        seed = (initial_path.parent / "deploy/displays.json"
+                if self.startup and initial_path.name == "layout.json" else None)
+        migrated = self.displays.initialize(scenes, seed=seed)
+        if migrated != scenes and self.path.exists():
+            backup = directory / "layout.before-displays.json"
+            if not backup.exists():
+                write_layout(backup, json.loads(self.path.read_text(encoding="utf-8")))
+            migrated.save(self.path)
+        scenes = migrated
         self.scenes, self.frame_directory = scenes, frame_directory
         self.saved = (scenes, frame_directory)
         self.manual_scene = None
@@ -827,7 +882,8 @@ class Receiver(ThreadingHTTPServer):
             lux = engine.values(0).get("lux")
             if lux is not None and (type(lux) not in (int, float) or not 0 <= lux <= 1_000_000):
                 raise ValueError("Enter a numeric lux reading between 0 and 1000000")
-            preview = partial(render, result.layout, now, 0, self.frame_directory, weather.get,
+            preview = partial(render, resolved_layout(result.layout, self.displays.settings()),
+                              now, 0, self.frame_directory, weather.get,
                               forecast.get, layer_states={}, ambient_lux=lux,
                               native=True, system_stats=self.system_monitor.snapshot)
         return {**result.status, "scene": result.scene, "time": now.isoformat(timespec="seconds"),
@@ -880,20 +936,7 @@ class Receiver(ThreadingHTTPServer):
                     continue
                 self.history.append({"time": now.isoformat(timespec="seconds"), "name": name, "event": event})
             self.active_rules = active
-        if self.brightness_override is not None:
-            # Leave saved layouts and the automation engine's cached result untouched.
-            windows = list(result.layout.windows)
-            display = active_display(result.layout)
-            if display is None:
-                display = Window("@ir", "display", 0, 0, SIZE, SIZE)
-                windows.append(display)
-            settings = dict(display.settings)
-            if self.brightness_override == "lux":
-                settings["mode"] = "lux"
-            else:
-                settings.update(mode="manual", brightness=self.brightness_override)
-            windows[windows.index(display)] = replace(display, settings=settings)
-            result.layout = Layout(windows)
+        result.layout = resolved_layout(result.layout, self.displays.settings(), self.brightness_override)
         self.alarms.update(now, self.connections.links)
         windows = None
         for index, window in enumerate(result.layout.windows):
@@ -912,7 +955,7 @@ class Receiver(ThreadingHTTPServer):
                 windows = list(result.layout.windows)
             windows[index] = replace(window, content=value if isinstance(value, str) else "")
         if windows is not None:
-            result.layout = Layout(windows)
+            result.layout.windows = windows
         if self.drag:
             until, scene, widget = self.drag
             if tick < until and scene == result.scene:
@@ -921,7 +964,7 @@ class Receiver(ThreadingHTTPServer):
                 self.drag = None
         return result
 
-    def interact(self, action, data):
+    def interact(self, action, data, *, device=None, level=None):
         if not isinstance(data, dict):
             raise ValueError("Invalid kiosk request")
         result = self.effective()
@@ -940,12 +983,24 @@ class Receiver(ThreadingHTTPServer):
         if not self.power:
             self.press("power", "touch")
             return True
-        display = active_display(result.layout)
-        if display and display.settings.get("pattern", "layout") != "layout":
+        settings = self.displays.read()[device]["settings"] if device else active_display(result.layout).settings
+        if settings.get("pattern", "layout") != "layout":
             return False
         if not binding:
             return False
         command = binding["action"]
+        if device and command in ("brighter", "dimmer", "auto_brightness"):
+            record = self.displays.read()[device]
+            settings = record["settings"].copy()
+            if command == "auto_brightness":
+                settings["mode"] = "lux"
+            else:
+                current = settings.get("brightness", 100)
+                if settings.get("mode", "manual") != "manual" and level is not None:
+                    current = round(level)
+                delta = self.brightness_step if command == "brighter" else -self.brightness_step
+                settings.update(mode="manual", brightness=max(1, min(100, current + delta)))
+            return bool(self.displays.update(device, change=dict(record, settings=settings, follow=False)))
         if command == "skip":
             self.alarms.command(command, now, self.connections.links)
         elif command.startswith(("ha.", "mqtt.")):
@@ -989,6 +1044,7 @@ class Receiver(ThreadingHTTPServer):
             return {"clock": [datetime.fromtimestamp(stamp + offset).isoformat(timespec="seconds")
                               for offset in (0, 60)],
                     "connections": self.connections.status(),
+                    "display_location": self.displays.settings().get("location"),
                     "brightness": brightness, "session": self.session, "etag": self.etag,
                     "gallery": info.get("gallery") if self.power else None,
                     "manual_seconds": max(0, self.manual_until - time.monotonic()) if self.manual_scene else 0,
@@ -1062,6 +1118,10 @@ class Receiver(ThreadingHTTPServer):
     def accept_layout(self, data, *, save=False, manual=None):
         snapshot = json.loads(data)
         candidate = LayoutSets.from_dict(snapshot, MODULES)
+        if any(w.module == "display" for l in candidate.layouts.values() for w in l.windows):
+            if any("lux_file" in w.settings for l in candidate.layouts.values() for w in l.windows):
+                raise ValueError("The lux source is local to the receiver")
+            candidate, _ = migrate(candidate)
         validate(self.engine.rules, candidate)
         if manual is not None and manual not in candidate.layouts:
             raise ValueError("Unknown manual set")
@@ -1108,7 +1168,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
         server.weather_cache, server.forecast_cache = weather, forecast
         start = time.monotonic()
         published = (server.scenes, server.frame_directory)
-        deadline = changed = start
+        deadline = changed = next_report = start
         previous_scene = server.scene
         Thread(target=server.serve_forever, daemon=True).start()
         try:
@@ -1139,6 +1199,11 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                                              current[1], weather, forecast, layer_states, lux, power, feedback,
                                              server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision, scene=scene)
                 server.frame, server.preview = frame, preview
+                if now >= next_report and not server.displays.room:
+                    info = frame.info.get("brightness", {})
+                    server.displays.report(LOCAL, "Local", scene, info.get("current", 100) if power else 0,
+                                           lux if lux is not None else info.get("lux"), server.server_port)
+                    next_report = now + 1
                 # Wake idle browser streams only once the first drag frame is available.
                 if isinstance(layout, DragLayout) != server.drag_active.is_set():
                     if isinstance(layout, DragLayout):

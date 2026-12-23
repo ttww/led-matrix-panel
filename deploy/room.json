@@ -31,12 +31,9 @@
         {
           "id": "alarm", "module": "alarm", "x": 29, "y": 95, "width": 70, "height": 15,
           "settings": {"label": "Alarm", "accent": "#000000", "background": "#000000", "color": "#f58d62"}
-        },
-        {
-          "id": "display", "module": "display", "x": 0, "y": 0, "width": 128, "height": 128,
-          "settings": {"brightness": 25}
         }
-      ]
+      ],
+      "output": {"factor": 25}
     }
   }
 }
