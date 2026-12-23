@@ -33,6 +33,7 @@ from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
 from .photo_cache import PhotoCache
 from .registry import MODULES
+from .native import native_service
 from .render import PanelCache, active_display, blank_frame, render
 from .web_layers import SceneTooLarge, StreamCache, WebLayers
 from .sounds import MAX_WAV, Sounds
@@ -114,7 +115,7 @@ def render_preview(layout, now, elapsed, directory, weather, forecast, states, l
 
 
 def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                system_stats=None, photo_cache=None, receiver=None, revision=None):
+                system_stats=None, photo_cache=None, receiver=None, revision=None, scene=None):
     """Return a native frame and an optional deferred high-resolution render."""
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
                     layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats, photo_cache=photo_cache,
@@ -135,6 +136,10 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
     preview = partial(render_preview, layout, now, elapsed, directory, current,
                       daily, snapshot, lux, power, feedback, system_stats, photo_cache)
     if receiver is not None:
+        if getattr(receiver, "native", None):
+            # Publish one snapshot. Disk, network and JSON work stay off the panel thread.
+            receiver.native.frame = (layout, scene, revision, directory, now, elapsed, current, daily, power,
+                                     frame.info.get("brightness", {}).get("current", 100), system_stats, feedback)
         receiver.custom_preview = preview
         receiver.web_source = partial(receiver.web_layers.collect, layout, now, elapsed, directory,
                                       current, daily, snapshot, power, feedback, system_stats, photo_cache,
@@ -249,7 +254,17 @@ class Handler(PreviewHandler):
 
     def do_GET(self):
         path = self.path.partition("?")[0]
-        if path.startswith("/thumbnail/"):
+        if path.startswith("/client/assets/") and self.server.native:
+            if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403)
+                return
+            try:
+                data = self.server.native.assets.read(path[len("/client/assets/"):])
+            except (OSError, ValueError):
+                self.reply(404)
+                return
+            self.reply(200, data, "application/octet-stream")
+        elif path.startswith("/thumbnail/"):
             if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
                 self.reply(403)
                 return
@@ -651,6 +666,7 @@ class Receiver(ThreadingHTTPServer):
         self.hardware = hardware
         self.layout_lock = RLock()
         self.closing = Event()
+        self.native = None
         self.power = True
         self.lux = None
         self.system_monitor = SystemMonitor()
@@ -1058,7 +1074,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     forecast = WeatherCache(daily=True)
     layer_states = {}
     with Receiver(directory, port, bind, initial_path, initial_directory, hardware, input_options) as server, \
-            watch_inputs(input_options or {}, server.press, server.set_lux), server.system_monitor.watch():
+            watch_inputs(input_options or {}, server.press, server.set_lux), server.system_monitor.watch(), native_service(server, bind):
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
         server.weather_cache, server.forecast_cache = weather, forecast
@@ -1093,7 +1109,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     previous_scene = scene
                 frame, preview = render_tick(layout, datetime.now().astimezone(), now-start,
                                              current[1], weather, forecast, layer_states, lux, power, feedback,
-                                             server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision)
+                                             server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision, scene=scene)
                 server.frame, server.preview = frame, preview
                 if frame_output is not None:
                     frame_output(frame, layout)

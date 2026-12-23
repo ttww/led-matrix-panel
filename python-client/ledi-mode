@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in
+    mirror) port=8767 ;;
+    room) port=8768 ;;
+    *) echo "Usage: sudo ledi-mode mirror|room" >&2; exit 2 ;;
+esac
+sed -i -E "s|^(SERVER=ws://[^:]+:)[0-9]+$|\1$port|" /etc/default/ledi-client
+systemctl restart ledi-client.service

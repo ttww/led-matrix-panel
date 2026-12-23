@@ -1,0 +1,192 @@
+"""Optional WebSocket transport for local renderers on a trusted LAN."""
+
+import hashlib
+import json
+import os
+import time
+from collections import OrderedDict
+from contextlib import contextmanager
+from dataclasses import asdict
+from functools import lru_cache
+from threading import Lock, Thread
+
+from .layout_sets import valid_name
+from .modules.art import matching_variant
+from .modules.gallery import PHOTOS, SINGLE, gallery_slide
+from .settings import settings_for
+from .sync import MAX_ASSET, assets
+from .touch import targets
+from .typography import custom_font
+from .weather import coordinates
+
+
+@lru_cache(maxsize=256)
+def file_hash(path, stamp):
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class AssetStore:
+    """Only serve files referenced by exported scenes. Never accept a path from a peer."""
+
+    def __init__(self):
+        self.paths = OrderedDict()
+        self.lock = Lock()
+
+    def register(self, path):
+        stat = path.stat()
+        if stat.st_size > MAX_ASSET:
+            raise ValueError("Asset too large")
+        token = file_hash(path, (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        with self.lock:
+            self.paths[token] = path
+            self.paths.move_to_end(token)
+            if len(self.paths) > 1024:
+                self.paths.popitem(last=False)
+        return token
+
+    def read(self, token):
+        with self.lock:
+            path = self.paths.get(token)
+        if path is None or self.register(path) != token:
+            raise FileNotFoundError
+        return path.read_bytes()
+
+
+def export_window(window, directory, store, size, now):
+    item = asdict(window)
+    # Touch actions, including MQTT payloads, stay on the receiver.
+    item.pop("events")
+    settings = item["settings"]
+    settings.pop("lux_file", None)
+    if not custom_font(settings):
+        settings.pop("font", None)
+    if window.module == "gallery":
+        # Resolve one slide, avoiding a multi-gigabyte catalog install on each client.
+        config = settings_for("gallery", settings)
+        slide = gallery_slide(config, int(now.timestamp() // config["interval"]))
+        if isinstance(slide, int):
+            slide = directory / config["photos"][slide]
+        elif slide and config["mode"] == "auto":
+            slide = matching_variant(slide, (window.width * size[0], window.height * size[1]))
+        settings.update(playback=SINGLE, collections=[PHOTOS], photos=[str(slide)] if slide else [],
+                        image="photo:0" if slide else "")
+    for owner, key in assets(item):
+        owner[key] = "assets/" + store.register(directory / owner[key])
+    return item
+
+
+class NativeServer:
+    def __init__(self, receiver, room):
+        self.receiver = receiver
+        self.room = room
+        self.assets = AssetStore()
+        self.frame = None
+
+    def messages(self, size):
+        layout, scene, revision, directory, now, elapsed, weather, forecast, power, brightness, stats, feedback = self.frame
+        windows, effects, locations, values = [], {}, set(), {}
+        for w in layout.windows:
+            if not w.visible:
+                continue
+            item = export_window(w, directory, self.assets, size, now)
+            if hasattr(w, "effects"):
+                effects[w.id] = w.effects
+            if w.module in ("weather", "forecast"):
+                locations.add(coordinates(settings_for(w.module, w.settings)["location"]))
+            if w.module in ("alarm", "button"):
+                values[w.id] = item.pop("content")
+            windows.append(item)
+        config = dict(type="CONFIG", scene=scene, revision=revision, windows=windows,
+                      double_taps=[box for box, _ in targets(layout, "double")],
+                      http=self.receiver.server_port, room=bool(self.room))
+        state = dict(type="STATE", power=power, brightness=brightness, feedback=feedback, values=values,
+                     effects=effects, weather=[[p, weather.get(p), forecast.get(p)] for p in sorted(locations)])
+        if any(w["module"] == "system" for w in windows):
+            state["stats"] = stats
+        if self.room:
+            with self.receiver.layout_lock:
+                audio = self.receiver.sounds
+                alarms = self.receiver.alarms
+                items = [dict(a, light="") for a in alarms.items]
+                files = {a["sound"]: audio.uploads[a["sound"]] for a in items if a["sound"] in audio.uploads}
+                config.update(alarms=items, audio=dict(audio.config, device="auto"))
+                state["alarm_state"] = {k: v.copy() for k, v in alarms.state.items()}
+            config["sounds"] = {key: [name, self.assets.register(audio.folder / (key + ".wav"))]
+                                for key, name in files.items()}
+        return config, state, dict(type="HEARTBEAT", elapsed=elapsed, timestamp=now.timestamp())
+
+    def handle(self, ws):
+        from websockets.exceptions import ConnectionClosed
+        try:
+            hello = json.loads(ws.recv(timeout=5))
+            if (not isinstance(hello, dict) or hello.get("type") != "HELLO" or hello.get("version") != 1
+                    or not valid_name(hello.get("id")) or self.room and hello["id"] != self.room
+                    or any(type(hello.get(k)) is not int or not 128 <= hello[k] <= 2048 for k in ("width", "height"))):
+                ws.close(1008, "Invalid client or dimensions")
+                return
+            size = hello["width"], hello["height"]
+            previous = last_state = None
+            heartbeat = 0
+            print(f"Native display connected: {hello['id']} {size}", flush=True)
+            while not self.receiver.closing.is_set():
+                if self.frame:
+                    config, state, clock = self.messages(size)
+                    if config != previous:
+                        ws.send(json.dumps(config))
+                        previous, last_state, heartbeat = config, None, 0
+                    if time.monotonic() >= heartbeat:
+                        ws.send(json.dumps(clock))
+                        heartbeat = time.monotonic() + 10
+                    if state != last_state:
+                        ws.send(json.dumps(state, default=str))
+                        last_state = state
+                try:
+                    event = json.loads(ws.recv(timeout=.25))
+                except TimeoutError:
+                    continue
+                try:
+                    if not isinstance(event, dict) or event.get("type") != "EVENT":
+                        raise ValueError("Expected an event")
+                    action = event.get("action")
+                    if action not in ("touch", "snooze", "stop") or not isinstance(event.get("data"), dict):
+                        raise ValueError("Invalid event")
+                    with self.receiver.layout_lock:
+                        accepted = self.receiver.interact(action, event["data"])
+                    ws.send(json.dumps(dict(type="RESULT", accepted=accepted)))
+                except (ValueError, KeyError) as exc:
+                    ws.send(json.dumps(dict(type="RESULT", accepted=False, error=str(exc))))
+        except (ConnectionClosed, TimeoutError):
+            return
+        except (ValueError, OSError) as exc:
+            print(f"Native display: {exc}", flush=True)
+            ws.close(1011, "Cannot synchronize scene")
+
+
+@contextmanager
+def native_service(receiver, bind):
+    port = os.environ.get("LEDI_WS_PORT")
+    if not port:
+        yield
+        return
+    from websockets.sync.server import serve
+    room = os.environ.get("LEDI_ROOM_ID")
+    if room and not valid_name(room):
+        raise ValueError("Invalid LEDI_ROOM_ID")
+    receiver.native = NativeServer(receiver, room)
+    if room:
+        receiver.alarms.local_audio = False
+    with serve(receiver.native.handle, bind, int(port), origins=[None], max_size=8192,
+               compression=None, close_timeout=2) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        print(f"Native displays: ws://{bind}:{port}", flush=True)
+        try:
+            yield
+        finally:
+            receiver.closing.set()
+            server.shutdown()
+            thread.join(timeout=3)

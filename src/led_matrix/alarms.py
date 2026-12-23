@@ -63,6 +63,7 @@ class Alarms:
     def __init__(self, directory, sounds):
         self.path = directory / "alarms.json"
         self.sounds = sounds
+        self.local_audio = True
         self.items, self.state = [], {}
         self.etag = f'"{uuid4().hex}"'
         self.error = ""
@@ -142,7 +143,7 @@ class Alarms:
         if ringing != self.ringing:
             self.ringing = ringing
             self.sounds.stop(OWNER)
-            if ringing:
+            if ringing and self.local_audio:
                 _, a = ringing
                 with self.sounds.cv:
                     self.sounds.enqueue(OWNER, {"sound": a["sound"], "volume": a["volume"],

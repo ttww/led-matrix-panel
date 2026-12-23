@@ -11,6 +11,13 @@ Running `python -m led_matrix` directly defaults to receiver mode with
 `.receiver` as its storage directory. Pass `--layout layout.json` to seed
 it when there is no saved layout. Otherwise a fresh receiver starts empty.
 
+## Native touchscreen
+
+For a smaller memory footprint on 512 MB systems, see the
+[Python client](../python-client/README.md). It can follow the live matrix
+or use an independent room profile. Both profiles also support the browser
+kiosk described below.
+
 ## Touchscreen alarm clock
 
 Start a dedicated receiver with `./start.sh room` for local tests. On a Pi

@@ -5,6 +5,11 @@ in full-screen Chromium at boot. The receiver runs on `ledi`. The client
 on `wecki` needs no project checkout, Python receiver, display manager,
 X server or desktop environment.
 
+The [native Python client](../../python-client/README.md) is an alternative
+for 512 MB systems. If switching back, disable it first with
+`sudo systemctl disable --now ledi-client.service`. Only one display service
+can own the console and DRM device at a time.
+
 ## Install from a development machine
 
 Use Raspberry Pi OS Lite (Debian 13, arm64) with SSH and networking enabled.

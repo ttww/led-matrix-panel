@@ -12,7 +12,7 @@ from .render import render
 def main():
     parser = argparse.ArgumentParser(description="Preview the 128 × 128 house display")
     parser.add_argument("--layout", type=Path)
-    parser.add_argument("--output", choices=["png", "receiver", "matrix"], default="receiver")
+    parser.add_argument("--output", choices=["png", "receiver", "matrix", "client"], default="receiver")
     parser.add_argument("--png", type=Path, default=Path("preview.png"))
     parser.add_argument("--port", type=int, default=8765, help="Receiver HTTP port")
     parser.add_argument("--bind", default="127.0.0.1", help="Receiver listen address")
@@ -38,11 +38,20 @@ def main():
     parser.add_argument("--input-config", type=Path,
                         help="ESP32 serial input JSON (default: .hardware-inputs.json next to the layout)")
     parser.add_argument("--run-as", help="Non-root account for a privileged matrix launch")
+    parser.add_argument("--server", default="ws://ledi.local:8767", help="Native client WebSocket URL")
+    parser.add_argument("--client-id", default="wecki")
+    parser.add_argument("--width", type=int, default=800)
+    parser.add_argument("--height", type=int, default=480)
+    parser.add_argument("--fps", type=int, default=12)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Expected a port between 1 and 65535")
     path = (args.layout or Path("layout.json")).resolve()
     try:
+        if args.output == "client":
+            from ledi_client.display import run
+            run(args.server, args.client_id, (args.width, args.height), args.fps, args.receiver_dir.resolve())
+            return
         if args.output == "receiver":
             from .receiver import serve
             serve(args.receiver_dir.resolve(), args.port, args.bind,

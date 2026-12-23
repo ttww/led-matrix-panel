@@ -78,6 +78,7 @@ class RenderContext:
     panel_samples: int = 1
     frame_info: Optional[Dict[str, object]] = None
     photo_cache: Optional["PhotoCache"] = None
+    scroll_seconds: Optional[float] = None
 
 
 # Returning False skips the entire layer, including its background, for this frame.

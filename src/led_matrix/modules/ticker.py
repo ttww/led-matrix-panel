@@ -62,7 +62,7 @@ def line_at(lines, slot, distance, width, size, path, samples, plays, pause):
             length = sum((span(line) * plays + pause) * (rounds // len(group))
                          for group in lines for line in group)
             cycles, distance = divmod(distance, length)
-            slot += cycles * rounds * len(lines)
+            slot += int(cycles) * rounds * len(lines)
         line = line_for_slot(lines, slot)
         panel_span = span(line)
         duration = panel_span * plays + pause
@@ -111,6 +111,13 @@ def draw_ticker(tile, x, text, size, path, settings, context):
         if not ink or (not settings["background_fade"] and
                        (left + ink[0] >= tile.width or left + ink[2] <= 0)):
             return False
+    if context.scroll_seconds is not None and mask.width > tile.width:
+        # Avoid allocating a full-length RGBA strip for every client frame.
+        start, end = max(0, -left), min(mask.width, tile.width-left)
+        if end <= start:
+            return
+        mask = mask.crop((start, 0, end, mask.height))
+        left += start
     paint_mask(tile, settings["color"], (left, 0), mask)
 
 
@@ -130,7 +137,8 @@ def saying_position(window, settings, context, size, path, tile_width):
     preset = window.settings.get("font_preset")
     if preset and preset != settings["font_preset"]:
         panel_path = font_path({"font_preset": preset}, context.directory)
-    tick = round(context.elapsed * SPEED)
+    # Native displays interpolate between panel ticks and round only the final pixel.
+    tick = round(context.elapsed * SPEED) if context.scroll_seconds is None else context.scroll_seconds * SPEED
     state = None
     lead = min(12, window.width)
     slot, start = 0, -lead
@@ -208,9 +216,14 @@ def ticker_text(tile, window, settings, context):
         if settings.get("motion") == "Center" and width <= tile.width:
             x = (tile.width - width) // 2
         else:
-            x = tile.width - (round(context.elapsed * SPEED) * context.scale + tile.width) % (width + tile.width)
+            distance = (round(context.elapsed * SPEED) * context.scale if context.scroll_seconds is None
+                        else round(context.scroll_seconds * SPEED * context.scale))
+            x = tile.width - (distance + tile.width) % (width + tile.width)
     red, green, blue, alpha = rgba_color(settings["background"])
-    paint_background(tile, (red, green, blue), round(alpha * fade))
+    if context.scroll_seconds is not None and tile.mode == "RGBA" and not hasattr(window, "effects"):
+        tile.paste((red, green, blue, round(alpha * fade)), (0, 0, *tile.size))
+    else:
+        paint_background(tile, (red, green, blue), round(alpha * fade))
     return draw_ticker(tile, x, text, size, path, settings, context)
 
 

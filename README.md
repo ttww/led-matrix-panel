@@ -97,6 +97,31 @@ Move and resize layers locally, then release to update the receiver.
 To open the touchscreen kiosk from `ledi` on a separate Pi running Raspberry Pi OS
 Lite, follow the [desktop-free kiosk setup](deploy/wecki-kiosk/HOWTO.md).
 
+## Native Python touchscreen client
+
+The [Python client](python-client/README.md) is the **smaller memory footprint
+solution for 512 MB systems**, including the Raspberry Pi 3 Model A+.
+It runs on Raspberry Pi OS Lite and draws locally using Pillow and SDL2/KMS.
+On the Pi 3 A+, the client used [about 66% less RAM and swap combined](python-client/README.md#why-use-the-native-client-on-a-512-mb-pi)
+than Chromium and Cage. It can start from the cached scene while LEDI is offline.
+Choose a mirror of the current matrix scene or a room with its own remote
+editor and alarm schedule. The [Chromium kiosk](deploy/wecki-kiosk/HOWTO.md)
+and web editor remain available.
+
+```mermaid
+flowchart TD
+    E[Web editor] --> L[LEDI server]
+    L --> M[LED matrix]
+    L <-->|WebSocket| W1[Bedroom alarm clock]
+    L <-->|WebSocket| W2[Children's room clock]
+    L <-->|WebSocket| W3[Kitchen display]
+    L <--> HA[Home Assistant]
+    L <-->|HTTP| K[Browser kiosk]
+```
+
+Each independent room uses a separate receiver profile on LEDI. Multiple
+mirrors can follow the same profile. The diagram shows an example setup.
+
 ## License
 
 Copyright © 2026 Thomas Welsch. The application and ESP32 firmware are free

@@ -11,8 +11,8 @@ requires-python = ">=3.9"
 dependencies = ["Pillow>=10.1", "pyserial>=3.5", "paho-mqtt>=2.1,<3", "websockets>=15,<16"]
 
 [tool.setuptools]
-packages = ["rgb_frame_driver", "led_matrix", "led_matrix.modules", "led_matrix.images"]
-package-dir = {"" = "src", "led_matrix.images" = "images"}
+packages = ["ledi_client", "rgb_frame_driver", "led_matrix", "led_matrix.modules", "led_matrix.images"]
+package-dir = {"" = "src", "ledi_client" = "python-client/ledi_client", "led_matrix.images" = "images"}
 
 [tool.setuptools.package-data]
 rgb_frame_driver = ["COPYING", "README.md"]
