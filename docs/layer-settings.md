@@ -226,7 +226,9 @@ set.
 The **Pi Status** layer shows CPU temperature in °C, VC4 core voltage in V,
 CPU and RAM usage in percent, available root filesystem space in decimal GB
 with two decimal places, and the Raspberry Pi power/throttle status.
-The receiver samples about every two seconds. Unavailable readings show a dash.
+Each display samples its own Pi about every two seconds, including native
+clients in Mirror mode or running offline. The display preview uses the
+selected device's readings. Unavailable readings show a dash.
 The power row distinguishes current and past undervoltage or performance limits.
 
 | Key | Default | Accepted values |
@@ -257,6 +259,10 @@ To change one device, send `PUT /displays` with its `id`, current `revision`,
 `settings`, `power` and `follow`. Both flags are booleans. Power defaults to
 on and belongs to the device in both modes. Following matrix brightness is
 optional and applies only in Mirror mode. A stale revision returns HTTP 412.
+Clients with a registered room receiver also expose `source` (`"Mirror"` or
+`"Room"`). To switch, send just `id`, `revision` and `source`. The selection
+persists across reconnects. Compare it with `status.source` to see when the
+switch completes. The matrix and clients without a room reject source changes.
 The following table describes device settings. A custom `lux_file` is stored
 at the record root on the receiver and is never part of the HTTP API.
 

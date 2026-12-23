@@ -82,6 +82,58 @@ class WebEditorTests(unittest.TestCase):
         self.request("PUT", path, body, headers, 412)
         self.assertEqual(self.server.layout.windows[0].x, 4)
 
+    def test_display_preview_and_status_use_selected_pi(self):
+        self.server.system_monitor.snapshot["temperature_c"] = 49
+        self.server.displays.update("wecki", size=(128, 128))
+        self.server.displays.report("wecki", "Mirror", "Default", 60, None, 8765,
+                                    system={"temperature_c": 37.5})
+        self.server.custom_preview = Mock(return_value=Image.new("RGB", (128, 128)))
+        self.request("GET", "/display.png?id=wecki")
+        _, displays = self.request("GET", "/displays")
+        stats = displays["devices"]["wecki"]["status"]["system"]
+        self.assertEqual(stats["temperature_c"], 37.5)
+        self.assertEqual(self.server.custom_preview.call_args.kwargs["system_stats"], stats)
+        self.assertEqual(self.request("GET", "/inputs")[1]["system"]["temperature_c"], 49)
+
+    def test_editor_targets_panel_power_and_feedback_but_keeps_the_shared_scene(self):
+        displays = self.server.displays
+        displays.update("@matrix", ws_port=9006, http_port=9001)
+        displays.update("wecki", size=(800, 480), ws_port=9007, http_port=9002, connected="Mirror")
+        _, state = self.request("GET", "/inputs?editor")
+        self.assertNotIn("devices", self.request("GET", "/inputs")[1])
+        self.assertEqual(state["display"], "@matrix")
+        self.assertEqual(state["devices"]["@matrix"]["http_port"], 9001)
+        self.assertEqual(state["devices"]["wecki"]["http_port"], 9002)
+        self.assertEqual(state["devices"]["wecki"]["source"], "Mirror")
+        self.request("POST", "/inputs/power", headers={"X-Display": "unknown"}, status=404)
+        self.request("POST", "/inputs/power", headers={"X-Display": "wecki"}, status=204)
+        _, after = self.request("GET", "/inputs?editor")
+        self.assertTrue(after["power"])
+        self.assertFalse(after["devices"]["wecki"]["power"])
+        self.assertEqual(state["scene"], after["scene"])
+        self.assertIsNone(self.server.feedback_for("@matrix"))
+        self.assertEqual(self.server.feedback_for("wecki"), "Display off")
+
+    def test_mirror_preview_uses_selected_profile_for_layers_and_png(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        displays = self.server.displays
+        displays.update("wecki", size=(800, 480), initial={"brightness": 43, "contrast": 70})
+        query = "?width=800&height=480&display=wecki"
+        _, body = self.request("GET", "/layers" + query)
+        meta = json.loads(body.partition(b"\n")[0])
+        self.assertEqual(meta["filters"], [100, 70, 43])
+        self.assertEqual((meta["width"], meta["height"]), (800, 480))
+        self.assertTrue(meta["layers"])
+        displays.update("wecki", toggle=True)
+        _, body = self.request("GET", "/layers" + query)
+        self.assertFalse(json.loads(body.partition(b"\n")[0])["layers"])
+        self.assertTrue(json.loads(self.request("GET", "/layers")[1].partition(b"\n")[0])["layers"])
+        _, image = self.request("GET", "/frame.png" + query)
+        self.assertIsNone(Image.open(io.BytesIO(image)).getbbox())
+        for path in ("/layers", "/frame.png"):
+            self.request("GET", path + "?display=missing", status=404)
+            self.request("GET", path + query, headers={"Origin": "http://other"}, status=403)
+
     def test_per_request_dimensions(self):
         for path in ("/", "/kiosk", "/editor", "/frame.png"):
             self.request("GET", path + "?width=800&height=480")
@@ -168,6 +220,28 @@ class WebEditorTests(unittest.TestCase):
         self.server.hardware.request.return_value = (200, {"overrides": {"brightness": 67}})
         self.request("PUT", "/hardware", {"brightness": 67})
         self.server.hardware.request.assert_called_once_with("apply", {"brightness": 67})
+
+    def test_source_switch_requires_a_registered_room_and_preserves_settings(self):
+        displays = self.server.displays
+        displays.update("@matrix", ws_port=8767)
+        displays.update("wecki", ws_port=8768, size=(800, 480), initial={"brightness": 43, "rotation": "90"})
+        displays.update("other", size=(400, 400), connected="Mirror")
+        before = self.request("GET", "/displays")[1]["devices"]
+        for name in ("@matrix", "other"):
+            self.assertNotIn("source", before[name])
+            self.request("PUT", "/displays", dict(id=name, revision=before[name]["revision"], source="Room"), status=400)
+        self.assertNotIn("ws_port", before["wecki"])
+        self.assertEqual(before["wecki"]["source"], "Mirror")
+        change = dict(id="wecki", revision=before["wecki"]["revision"], source="Room")
+        for invalid in ("Local", "ws://localhost", 8768, None, []):
+            self.request("PUT", "/displays", dict(change, source=invalid), status=400)
+        tag, _ = self.request("PUT", "/displays", change, status=204)
+        self.request("PUT", "/displays", dict(change, source="Mirror"), status=412)
+        displays.update("wecki", connected="Mirror")
+        after = self.request("GET", "/displays")[1]["devices"]
+        self.assertEqual(after["wecki"], dict(before["wecki"], source="Room", revision=json.loads(tag)))
+        self.assertEqual(after["@matrix"], before["@matrix"])
+        self.assertEqual(after["other"], before["other"])
 
     def test_curve_round_trip_and_rejection_of_duplicate_lux(self):
         display = self.request("GET", "/displays")[1]["devices"]["@matrix"]

@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -20,7 +20,7 @@ from led_matrix.receiver import Receiver
 from led_matrix.registry import MODULES
 from led_matrix.render import render
 from ledi_client.display import logical_point
-from ledi_client.link import Link, prepare
+from ledi_client.link import Link, cache_directory, prepare
 from ledi_client.scene import Scene
 
 
@@ -151,6 +151,7 @@ class DisplayTests(unittest.TestCase):
     def test_room_reads_only_its_client_and_expires_stale_samples(self):
         with Receiver(self.root, 0) as matrix, patch.dict(os.environ, LEDI_ROOM_ID="wecki"):
             matrix.set_lux(800)
+            matrix.system_monitor.snapshot["temperature_c"] = 49
             room_path = self.root / "room"
             room_path.mkdir()
             (room_path / "ambient-lux.txt").write_text("999")
@@ -165,12 +166,16 @@ class DisplayTests(unittest.TestCase):
                 self.assertIsNone(render(room.layout, self.now, 0, room_path).info["brightness"]["lux"])
                 matrix.displays.update("other", size=self.size)
                 native.report("other", "Mirror", "A", dict(brightness=99, lux=700))
-                sample = dict(brightness=22.5, target=30, brightness_source="lux", lux=0)
+                self.assertIsNone(room.system_monitor)
+                sample = dict(brightness=22.5, target=30, brightness_source="lux", lux=0,
+                              system={"temperature_c": 37.5, "disk_free_gb": 22.47})
                 for source in ("Mirror", "Room"):
                     native.report("wecki", source, "A", sample)
                     room.next_sample = 0
                     state = room.input_status()
                     self.assertEqual(state["display"], "wecki")
+                    self.assertEqual(state["system"]["temperature_c"], 37.5)
+                    self.assertEqual(matrix.input_status()["system"]["temperature_c"], 49)
                     self.assertEqual(state["lux"], 0)
                     self.assertEqual(state["brightness"], dict(current=22.5, target=30, source="lux", lux=0))
                     self.assertEqual(room.engine.values(0)["brightness"], 22.5)
@@ -187,6 +192,7 @@ class DisplayTests(unittest.TestCase):
                     state = room.input_status()
                     self.assertIsNone(state["lux"])
                     self.assertEqual(state["brightness"]["source"], "offline")
+                    self.assertTrue(all(v is None for v in state["system"].values()))
                     self.assertIsNone(room.engine.values(0)["brightness"])
                     self.assertIsNone(room.effective().brightness)
                     self.assertIsNone(room.displays.status("wecki"))
@@ -206,7 +212,7 @@ class DisplayTests(unittest.TestCase):
     def test_native_power_is_independent_even_when_following_brightness(self):
         layout = resolved_layout(Layout([]), {"brightness": 80}, override=12)
         server = NativeServer(SimpleNamespace(server_port=8765), None)
-        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, 12, {}
+        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, 12
         for modern in (False, True):
             record = {"settings": {}, "follow": True, "power": False}
             config, state, _ = server.messages(self.size, record, modern, "Display off")
@@ -224,7 +230,7 @@ class DisplayTests(unittest.TestCase):
     def test_native_client_uses_own_lux_and_inverse_touch_on_rectangular_panel(self):
         layout = resolved_layout(Layout([], {"factor": 50}), {"pattern": "test red", "rotation": "270"})
         server = NativeServer(SimpleNamespace(server_port=8765), None)
-        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, 7, {}
+        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, 7
         record = {"settings": {"rotation": "90", "mode": "lux", "lux_curve": [[1, 40]]}, "follow": False, "power": True}
         config, state, _ = server.messages(self.size, record, True)
         self.assertEqual(config["windows"], [])
@@ -236,7 +242,7 @@ class DisplayTests(unittest.TestCase):
         self.addCleanup(scene.audio.close)
         scene.apply((config, prepare(config, directory, "localhost"), state, {}, {}))
         self.assertEqual(scene.draw(self.now, 0).size, (480, 800))
-        self.assertEqual(scene.telemetry, {"brightness": 20, "target": 20, "brightness_source": "lux", "lux": 1})
+        self.assertEqual(scene.telemetry, {"brightness": 20, "target": 20, "brightness_source": "lux", "lux": 1, "system": None})
         record["follow"] = True
         config, state, _ = server.messages(self.size, record, True)
         scene.apply((config, prepare(config, directory, "localhost"), state, {}, {}))
@@ -258,6 +264,64 @@ class DisplayTests(unittest.TestCase):
             image.putpixel(point, 255)
             actual = image.rotate(-degrees, expand=True).getbbox()[:2]
             self.assertEqual(logical_point(actual, self.size, degrees), point)
+
+    def test_source_redirect_and_offline_restart_keep_separate_scene_caches(self):
+        entry = "ws://localhost:8767"
+        directory = cache_directory(self.root, entry, "wecki")
+        directory.mkdir()
+
+        def client():
+            return Link(entry, "wecki", self.size, directory, self.root / "device.json")
+
+        link = client()
+        config = dict(device={"rotation": "90"}, follow=True, windows=[], scene="A", room=False)
+        state = dict(weather=[], power=False)
+        link.publish(config, Layout([]), state)
+        for port in (0, -1, 65536, True, "ws://other:8768"):
+            with self.assertRaises(ValueError):
+                link.select_port(port)
+        ws = Mock()
+        ws.recv.return_value = json.dumps(dict(type="SOURCE", port=8768))
+        link.select_port(link.session(ws))
+        self.assertEqual(link.url, "ws://localhost:8768")
+        self.assertEqual(link.output[0], directory)
+        self.assertFalse(link.scene[0]["room"])
+        link.publish(dict(config, scene="B", room=True), Layout([]), state)
+        self.assertNotEqual(link.output[0], directory)
+        self.assertEqual(json.loads((directory / "last.json").read_text())["config"]["scene"], "A")
+        with patch("ledi_client.link.Thread.start"):
+            offline = client()
+            offline.start()
+        self.assertEqual(offline.url, link.url)
+        self.assertEqual(offline.scene[0]["scene"], "B")
+        self.assertEqual(offline.scene[0]["device"], config["device"])
+        self.assertFalse(offline.scene[2]["power"])
+        offline.select_port(8767)
+        self.assertEqual(offline.directory, directory)
+
+    def test_room_and_mirror_redirect_only_the_matching_client(self):
+        with Receiver(self.root, 0) as matrix, patch.dict(os.environ, LEDI_ROOM_ID="wecki"):
+            with Receiver(self.root / "room", 0) as room:
+                matrix.displays.update(LOCAL, ws_port=18937)
+                room.displays.update("wecki", ws_port=18938, connected="Room")
+                profile = matrix.displays.public()["devices"]["wecki"]
+                self.assertEqual(profile["source"], "Room")
+                for receiver, target in ((matrix, 18938), (room, 18937)):
+                    server = NativeServer(receiver, receiver.displays.room)
+                    server.frame = Mock()
+                    ws = Mock()
+                    ws.recv.return_value = json.dumps(dict(type="HELLO", version=1, id="wecki", switch=True,
+                                                           width=800, height=480))
+                    server.handle(ws)
+                    self.assertEqual(json.loads(ws.send.call_args.args[0]), dict(type="SOURCE", port=target))
+                    if receiver is matrix:
+                        room.displays.update("wecki", change=dict(revision=profile["revision"], source="Mirror"))
+                ws = Mock()
+                ws.recv.return_value = json.dumps(dict(type="HELLO", version=1, id="other", switch=True,
+                                                       width=800, height=480))
+                server.handle(ws)
+                ws.close.assert_called_once()
+                ws.send.assert_not_called()
 
     def test_offline_profile_is_shared_but_layout_is_per_endpoint(self):
         def client(name):

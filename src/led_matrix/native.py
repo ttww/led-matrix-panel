@@ -91,7 +91,7 @@ class NativeServer:
         self.frame = None
 
     def messages(self, size, record, modern, feedback=None):
-        layout, scene, revision, directory, now, elapsed, weather, forecast, brightness, stats = self.frame
+        layout, scene, revision, directory, now, elapsed, weather, forecast, brightness = self.frame
         drag = None
         if isinstance(layout, DragLayout):
             drag, layout = layout.geometry, layout.base
@@ -131,8 +131,6 @@ class NativeServer:
             state["override"] = layout.override
         if drag and any(w["id"] == drag["id"] for w in windows):
             state["drag"] = drag
-        if any(w["module"] == "system" for w in windows):
-            state["stats"] = stats
         if self.room:
             with self.receiver.layout_lock:
                 audio = self.receiver.sounds
@@ -159,7 +157,7 @@ class NativeServer:
             level = target = 0
             mode = "off"
         displays.report(name, source, scene, level, lux, self.receiver.server_port,
-                        target=target, brightness_source=mode)
+                        target=target, brightness_source=mode, system=event.get("system"))
 
     def handle(self, ws):
         from websockets.exceptions import ConnectionClosed
@@ -174,15 +172,22 @@ class NativeServer:
             name = hello["id"]
             modern = hello.get("device") is True
             displays = self.receiver.displays
-            displays.update(name, size=size)
             source = "Room" if self.room else "Mirror"
+            switching = hello.get("switch") is True
+            displays.update(name, size=size, connected=source if switching else None)
             next_report = 0
             previous = last_state = None
             heartbeat = 0
             print(f"Native display connected: {hello['id']} {size}", flush=True)
             while not self.receiver.closing.is_set():
                 if self.frame:
-                    record = displays.read()[name]
+                    records = displays.read()
+                    record = records[name]
+                    if switching and record.get("source") != source:
+                        port = displays.sources(records, name).get(record.get("source"))
+                        if port:
+                            ws.send(json.dumps(dict(type="SOURCE", port=port)))
+                            return
                     config, state, clock = self.messages(size, record, modern, self.receiver.feedback_for(name))
                     if not modern and time.monotonic() >= next_report:
                         level = state["brightness"] if state["power"] else 0
@@ -249,6 +254,8 @@ def native_service(receiver, bind):
         receiver.alarms.local_audio = False
     with serve(receiver.native.handle, bind, int(port), origins=[None], max_size=8192,
                compression=None, close_timeout=2) as server:
+        receiver.displays.update(receiver.displays.local, ws_port=server.socket.getsockname()[1],
+                                 http_port=receiver.server_port)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         print(f"Native displays: ws://{bind}:{port}", flush=True)

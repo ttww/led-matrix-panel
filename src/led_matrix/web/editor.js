@@ -279,12 +279,34 @@ function outline() {
 }
 
 const stage = $("stage");
-if (previewQuery) {
-  stage.style.aspectRatio = previewWidth + "/" + previewHeight;
-  stage.style.width = "min(calc(100% - 32px), max(320px, 100vh - 374px) * " + (previewWidth / previewHeight) + ")";
-  $("fullScreen").href = "/" + previewQuery;
+let previewUrl, stopPreview;
+function updatePreview() {
+  const panel = editorDevices[editorId];
+  const remote = editorId !== "@matrix";
+  // Edit in logical coordinates, before the physical panel rotation.
+  let [width, height] = remote ? panel.size ?? [size, size] : [previewWidth, previewHeight];
+  if (remote && Number(panel.settings.rotation) % 180) [width, height] = [height, width];
+  const query = width && height ? "?width=" + width + "&height=" + height +
+    (remote ? "&display=" + encodeURIComponent(editorId) : "") : "";
+  const enabled = $("previewEnabled").checked;
+  const url = enabled ? "/frame.png" + (query || "?live") : "";
+  if (url === previewUrl) return;
+  previewUrl = url;
+  stopPreview?.();
+  stage.hidden = $("live").hidden = $("resolution").hidden = !enabled;
+  $("live").classList.remove("on");
+  stage.style.aspectRatio = query ? width + "/" + height : "";
+  stage.style.width = query ? "min(calc(100% - 32px), max(320px, 100vh - 374px) * " + (width / height) + ")" : "";
+  $("fullScreen").href = "/" + query;
+  $("openKiosk").href = "/kiosk" + query;
+  if (!enabled) return;
+  const frame = $("frame");
+  stopPreview = watchPreview(frame, url, live => {
+    $("live").classList.toggle("on", live);
+    if (live) $("resolution").textContent = frame.width + " × " + frame.height;
+    if (live) finishPreviewDraft();
+  });
 }
-$("openKiosk").href = "/kiosk" + previewQuery;
 
 stage.onpointerdown = e => {
   if (e.button !== 0 || !e.isPrimary || drag) return;
@@ -617,23 +639,28 @@ $("profile").onsubmit = async e => {
   finally { $("apply").disabled = false; }
 };
 
-function systemReadings(stats = {}) {
-  for (const [id, value, decimals, unit] of [
-    ["temperature", stats.temperature_c, 1, " °C"],
-    ["voltage", stats.core_voltage_v, 3, " V"],
-    ["cpu", stats.cpu_percent, 0, "%"],
-    ["ram", stats.ram_percent, 0, "%"],
-    ["disk", stats.disk_free_gb, 2, " GB"],
-  ]) {
-    $("pi-" + id).textContent = Number.isFinite(value) ? value.toFixed(decimals) + unit : "—";
-  }
+function systemReadings(stats = {}, panel = $("receiverSystem")) {
+  const reading = (value, decimals, unit) => Number.isFinite(value) ? value.toFixed(decimals) + unit : "—";
   const flags = stats.throttle_flags;
   const statuses = [
     [0x1, "Undervoltage"], [0xe, "Limited"],
     [0x10000, "Low V before"], [0xe0000, "Limited before"],
   ];
-  $("pi-power").textContent = flags == null ? "—" :
+  const power = flags == null ? "—" :
     (statuses.find(([mask]) => flags & mask)?.[1] ?? "OK");
+  const values = [
+    ["Temperature", reading(stats.temperature_c, 1, " °C")],
+    ["Core voltage", reading(stats.core_voltage_v, 3, " V")],
+    ["CPU usage", reading(stats.cpu_percent, 0, "%")],
+    ["RAM usage", reading(stats.ram_percent, 0, "%")],
+    ["Root disk free", reading(stats.disk_free_gb, 2, " GB")],
+    ["Power / throttle", power],
+  ];
+  panel.replaceChildren(...values.map(([label, value]) => {
+    const row = element("div", {textContent: label});
+    row.append(element("strong", {textContent: value}));
+    return row;
+  }));
 }
 
 function readings(state) {
@@ -655,22 +682,29 @@ function readings(state) {
     $("galleryCategory").textContent = slide.style ?? slide.theme ?? "My Photos";
   }
   displayLocation = state.display_location;
-  const b = state.brightness;
-  $("lux").textContent = state.lux == null ? "—" : state.lux + " lx";
+  const panel = editorDevices[editorId];
+  const mirror = editorId !== state.display;
+  const live = panel.status;
+  const lux = mirror ? live?.lux : state.lux;
+  const b = mirror ? {current: live?.brightness, target: live?.target, source: live?.brightness_source ?? "offline"}
+    : state.brightness;
+  $("lux").textContent = lux == null ? "—" : lux + " lx";
   $("brightness").textContent = b.current == null ? "—" : b.current + "%";
   $("target").textContent = b.target == null ? "—" : b.target + "%";
-  $("readingDisplay").textContent = state.display === "@matrix" ? "LED matrix" : state.display;
+  $("readingDisplay").textContent = displayTitle(editorId);
   $("source").textContent = b.source;
-  systemReadings(state.system);
-  $("power").setAttribute("aria-pressed", state.power);
-  const event = state.events.at(-1);
+  systemReadings(mirror ? live?.system : state.system);
+  $("power").setAttribute("aria-pressed", panel.power);
+  const event = !mirror && state.events.at(-1);
   $("event").textContent = event ? event.source + " · " + event.message : "";
 }
 
 async function poll() {
   const before = etag;
   try {
-    const state = await (await request("/inputs")).json();
+    const state = await (await request("/inputs?editor")).json();
+    if (!showDisplay(state)) return;
+    updatePreview();
     readings(state);
     if (!$("outputDialog").open && !writing && !dirty && !error && !drag && !uploads && before === etag && !conflict) {
       if (state.etag !== etag) pause();
@@ -685,6 +719,7 @@ async function poll() {
   } catch (e) {
     $("galleryCaption").hidden = true;
     for (const id of ["lux", "brightness", "target", "source"]) $(id).textContent = "—";
+    systemReadings();
     if (!conflict) status("Receiver offline", true);
   }
   setTimeout(poll, document.hidden ? 4000 : 800);
@@ -694,20 +729,22 @@ for (const button of document.querySelectorAll("[data-action]")) {
   button.onclick = async () => {
     button.disabled = true;
     try {
-      await request("/inputs/" + button.dataset.action, {method: "POST"});
+      await request("/inputs/" + button.dataset.action, {method: "POST",
+        headers: {"X-Display": encodeURIComponent(editorId)}});
     } catch (e) { notice(e.message); }
     finally { button.disabled = false; }
   };
 }
 
 async function start() {
-  const [meta, layout, inputs] = await Promise.all(["/modules", "/layout", "/inputs"].map(path => request(path)));
+  const [meta, layout, inputs] = await Promise.all(["/modules", "/layout", "/inputs?editor"].map(path => request(path)));
   schema = await meta.json();
   size = schema.size;
   $("resolution").title = "Layout grid: " + size + " × " + size;
   etag = layout.headers.get("ETag");
   const snapshot = await layout.json();
   const state = await inputs.json();
+  if (!showDisplay(state)) return;
   baseSet = snapshot.active_set;
   sets = new Map(Object.entries(snapshot.sets));
   sets.set(snapshot.active_set, {windows: snapshot.windows, output: snapshot.output});
@@ -716,19 +753,7 @@ async function start() {
   $("automations").disabled = $("displays").disabled = false;
   $("save").disabled = false;
   document.querySelector("main").hidden = false;
-  const frame = $("frame"), toggle = $("previewEnabled");
-  let stopPreview;
-  function updatePreview() {
-    stopPreview?.();
-    stage.hidden = $("live").hidden = $("resolution").hidden = !toggle.checked;
-    $("live").classList.remove("on");
-    if (!toggle.checked) return;
-    stopPreview = watchPreview(frame, "/frame.png" + (previewQuery || "?live"), live => {
-      $("live").classList.toggle("on", live);
-      if (live) $("resolution").textContent = frame.width + " × " + frame.height;
-      if (live) finishPreviewDraft();
-    });
-  }
+  const toggle = $("previewEnabled");
   try { toggle.checked = localStorage.getItem("previewEnabled") !== "false"; } catch {}
   toggle.onchange = () => {
     try { localStorage.setItem("previewEnabled", toggle.checked); } catch {}

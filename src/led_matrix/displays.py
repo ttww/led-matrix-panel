@@ -13,6 +13,7 @@ from uuid import uuid4
 from .layout import Layout, SIZE, write_layout
 from .layout_sets import LayoutSets, valid_name
 from .settings import settings_for
+from .system_stats import client_readings
 
 LOCAL = "@matrix"
 SCENE_FIELDS = {"factor", "contrast", "saturation", "preview_resolution", "render_resolution", "downscale_filter"}
@@ -103,7 +104,17 @@ class Displays:
                     self.stamp = stamp
             return self.records
 
-    def update(self, name, *, size=None, initial=None, change=None, toggle=False):
+    @staticmethod
+    def sources(records, name):
+        """Only a registered room can receive its own scene on this host."""
+        matrix = records.get(LOCAL, {}).get("ws_port")
+        room = records.get(name, {}).get("ws_port")
+        if matrix and room and matrix != room:
+            return {"Mirror": matrix, "Room": room}
+        return {}
+
+    def update(self, name, *, size=None, initial=None, change=None, toggle=False, ws_port=None,
+               http_port=None, connected=None):
         with self.lock, self.path.with_suffix(".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             records = self.read(True).copy()
@@ -113,7 +124,11 @@ class Displays:
             elif change is not None:
                 if not record or record["revision"] != change.get("revision"):
                     return False
-                settings = validate_device(change.get("settings"))
+                if "source" in change:
+                    if not isinstance(change["source"], str) or change["source"] not in self.sources(records, name):
+                        raise ValueError("Invalid source for this display")
+                    record["source"] = change["source"]
+                settings = validate_device(change.get("settings", record["settings"]))
                 follow = change.get("follow", record["follow"])
                 if type(follow) is not bool or (follow and name == LOCAL):
                     raise ValueError("Invalid brightness link")
@@ -125,6 +140,12 @@ class Displays:
                 record.update(settings=validate_device(initial or {}), follow=False, power=True, revision=uuid4().hex)
             if size:
                 record["size"] = list(size)
+            if ws_port:
+                record["ws_port"] = ws_port
+            if http_port:
+                record["http_port"] = http_port
+            if connected:
+                record.setdefault("source", connected)
             if records.get(name) != record:
                 records[name] = record
                 write_layout(self.path, records)
@@ -155,9 +176,11 @@ class Displays:
         token = hashlib.sha256(f"{self.path.resolve()}\n{name}".encode()).hexdigest()
         return self.runtime / ("ledi-" + token)
 
-    def report(self, name, source, scene, level, lux, port, modern=True, *, target=None, brightness_source=None):
+    def report(self, name, source, scene, level, lux, port, modern=True, *,
+               target=None, brightness_source=None, system=None):
         info = dict(source=source, scene=scene, brightness=level, lux=lux, port=port,
-                    updated=time.time(), modern=modern, target=target, brightness_source=brightness_source)
+                    updated=time.time(), modern=modern, target=target, brightness_source=brightness_source,
+                    system=client_readings(system))
         self.live[name] = info
         if self.runtime:
             try:
@@ -180,7 +203,11 @@ class Displays:
 
     def public(self):
         result = {}
-        for name, record in self.read(True).items():
-            result[name] = {k: v for k, v in record.items() if k != "lux_file"}
-            result[name]["status"] = self.status(name)
+        records = self.read(True)
+        for name, record in records.items():
+            status = self.status(name)
+            item = {k: v for k, v in record.items() if k not in ("lux_file", "ws_port", "source")}
+            if self.sources(records, name):
+                item["source"] = record.get("source") or (status and status["source"]) or "Mirror"
+            result[name] = dict(item, status=status)
         return {"local": self.local, "devices": result}

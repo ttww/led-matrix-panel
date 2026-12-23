@@ -81,51 +81,81 @@ def weather_maps(state):
     return current, daily
 
 
+def cache_directory(root, url, name):
+    key = hashlib.sha256((url + "\n" + name).encode()).hexdigest()[:16]
+    return root / key
+
+
 class Link:
     def __init__(self, url, name, size, directory, device_path=None):
         parsed = urlsplit(url)
         if parsed.scheme != "ws" or not parsed.hostname or parsed.username:
             raise ValueError("Expected ws://host:port on a trusted LAN")
-        self.url = url
+        self.entry = self.url = url
         self.host = parsed.hostname
-        self.directory = directory
+        self.initial_directory = self.directory = directory
         self.path = directory / "last.json"
         self.device_path = device_path or directory / "device.json"
         self.device = self.read_device()
         self.telemetry = None
-        self.hello = dict(type="HELLO", version=1, device=True, id=name, width=size[0], height=size[1])
+        self.hello = dict(type="HELLO", version=1, device=True, switch=True, id=name, width=size[0], height=size[1])
         self.closed = Event()
         self.connected = False
         self.outgoing = Queue(8)
-        self.scene = self.result = None
+        self.output = self.result = None
         self.origin = time.monotonic()
         self.saved = None
+
+    @property
+    def scene(self):
+        return self.output[1] if self.output else None
+
+    def select_port(self, port):
+        """Switch receivers on the configured host, retaining the last complete frame."""
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("Invalid source port")
+        entry = urlsplit(self.entry)
+        if port == (entry.port or 80):
+            self.url = self.entry
+            self.directory = self.initial_directory
+        else:
+            host = f"[{self.host}]" if ":" in self.host else self.host
+            self.url = entry._replace(netloc=f"{host}:{port}").geturl()
+            self.directory = cache_directory(self.device_path.parent, self.url, self.hello["id"])
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.path = self.directory / "last.json"
+        self.saved = self.result = self.telemetry = None
 
     def read_device(self):
         try:
             profile = json.loads(self.device_path.read_text())
             validate_device(profile["device"])
+            if "entry" in profile and (type(profile.get("port")) is not int or not 1 <= profile["port"] <= 65535):
+                return None
             return profile
         except (OSError, ValueError, KeyError, TypeError):
             return None
 
     def publish(self, config, layout, state):
-        if "device" in config:
-            device = {"device": config["device"], "follow": config.get("follow", False),
-                      "power": state.get("power", True)}
-            if device != self.device:
-                write_layout(self.device_path, device)
-                self.device = device
         current, daily = weather_maps(state)
-        self.scene = config, layout, state, current, daily
         # Do not log every status update, brightness sample or animation frame to SD.
         if "drag" not in state and self.saved != config:
             offline = dict(state, feedback=None)
             offline.pop("override", None)
             write_layout(self.path, {"config": config, "state": offline})
             self.saved = config
+        if "device" in config:
+            device = {"device": config["device"], "follow": config.get("follow", False),
+                      "power": state.get("power", True), "entry": self.entry, "port": urlsplit(self.url).port or 80}
+            if device != self.device:
+                write_layout(self.device_path, device)
+                self.device = device
+        # Hand off assets and their scene together, after the new source is ready.
+        self.output = self.directory, (config, layout, state, current, daily)
 
     def start(self):
+        if self.device and self.device.get("entry") == self.entry:
+            self.select_port(self.device["port"])
         if self.path.is_file():
             try:
                 snapshot = json.loads(self.path.read_text())
@@ -157,7 +187,7 @@ class Link:
         last = time.monotonic()
         report = 0
         while not self.closed.is_set():
-            if config and "device" in config and self.telemetry and time.monotonic() >= report:
+            if self.connected and config and "device" in config and self.telemetry and time.monotonic() >= report:
                 sample, self.telemetry = self.telemetry, None
                 ws.send(json.dumps(dict(type="DISPLAY", **sample)))
                 report = time.monotonic() + 1
@@ -175,10 +205,14 @@ class Link:
             except TimeoutError:
                 continue
             last = time.monotonic()
+            if msg["type"] == "SOURCE":
+                return msg["port"]
             if msg["type"] == "CONFIG":
                 config = msg
                 layout = prepare(config, self.directory, self.host)
             elif msg["type"] == "STATE" and config:
+                if not self.connected:
+                    self.telemetry = None
                 self.publish(config, layout, msg)
                 self.connected = True
             elif msg["type"] == "HEARTBEAT":
@@ -188,13 +222,23 @@ class Link:
                 self.result = (last, msg, point, sent)
 
     def run(self):
+        fallback = urlsplit(self.entry).port or 80
         while not self.closed.is_set():
             try:
                 with connect(self.url, proxy=None, open_timeout=6, close_timeout=2,
                              compression=None, max_size=2 * 1024**2) as ws:
-                    self.session(ws)
+                    port = self.session(ws)
+                if port is not None:
+                    fallback = urlsplit(self.url).port or 80
+                    self.select_port(port)
+                    continue
             except (OSError, HTTPException, WebSocketException, ValueError, KeyError, TypeError) as exc:
                 print(f"Offline, retrying: {exc}", flush=True)
+                # The other receiver can redirect us again if the selection changes.
+                current = urlsplit(self.url).port or 80
+                if current != fallback:
+                    self.select_port(fallback)
+                    fallback = current
             finally:
                 self.connected = False
                 if self.scene and ("drag" in self.scene[2] or self.scene[2].get("feedback")):
@@ -202,7 +246,7 @@ class Link:
                     state = state.copy()
                     state.pop("drag", None)
                     state["feedback"] = None
-                    self.scene = config, layout, state, current, daily
+                    self.output = self.output[0], (config, layout, state, current, daily)
                 # Never replay a light toggle after reconnecting.
                 while not self.outgoing.empty():
                     self.outgoing.get_nowait()

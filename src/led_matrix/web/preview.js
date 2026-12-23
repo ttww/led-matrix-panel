@@ -3,7 +3,8 @@
 const previewParams = new URLSearchParams(location.search);
 const previewWidth = Number(previewParams.get("width"));
 const previewHeight = Number(previewParams.get("height"));
-const previewQuery = previewWidth && previewHeight ? "?width=" + previewWidth + "&height=" + previewHeight : "";
+const previewQuery = previewWidth && previewHeight ? "?width=" + previewWidth + "&height=" + previewHeight +
+  (previewParams.has("display") ? "&display=" + encodeURIComponent(previewParams.get("display")) : "") : "";
 
 async function decodeTile(blob, image) {
   if (!image && typeof createImageBitmap === "function") return createImageBitmap(blob);

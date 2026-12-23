@@ -46,20 +46,25 @@ with the cache, down from 123 ms. The test used 135% saturation, 167%
 contrast and 13.8% brightness with a loaded image. These timings exclude
 SDL presentation and loading the next slide.
 
-## Select the display on wecki
+## Select the source on wecki
 
-The installer starts in mirror mode. Switch from the development machine
-with one of the following commands. The choice survives a restart.
+Open the [editor](http://ledi.local:8765/editor) and select **wecki** under
+**Display**. The preview and **Scene** menu follow its current source.
+Choose **Switch to Room** for independent scenes, or **Switch to Mirror**
+for the shared matrix scenes. The same setting is available under
+**Displays → Content source**. A direct [Room bookmark](http://ledi.local:8766/editor)
+can also edit Room scenes while the panel is mirroring the matrix.
+The selection saves automatically. The live status shows the connected
+source. An offline client picks up the selection when it reconnects.
 
-| Command | Source | Remote editor |
-| --- | --- | --- |
-| `ssh -t wecki 'sudo ledi-mode mirror'` | Current LED matrix scene | [Matrix](http://ledi.local:8765/editor) |
-| `ssh -t wecki 'sudo ledi-mode room'` | Independent bedside and night sets | [Wecker, 800 × 480](http://ledi.local:8766/editor?width=800&height=480) |
+Switching keeps the client running. The last complete scene stays on screen
+until the other receiver is ready. Both sources have separate local storage.
+After a restart the client can load its last working source offline.
+**Room alarms only play on wecki while Room is active.** Check the live
+status before relying on a wake-up alarm.
 
-Switching restarts the display process on wecki. It leaves the matrix
-and both receivers running. Each source has separate local storage. A room
-alarm plays on wecki only while its room profile is running. Switch into
-room mode before relying on a wake-up alarm.
+On a standard installation, `ledi-mode mirror` and `ledi-mode room` on
+the client change the same setting through the matrix editor API.
 
 **Mirror** follows scene selection, clock, weather, button states and automation
 overlays. Power, wake-up gestures and control feedback belong to each display.
@@ -149,7 +154,9 @@ The installer adds `LEDI_WS_PORT=8767` to the matrix service through a systemd
 drop-in. The separate `ledi-room.service` starts the existing receiver with
 HTTP port 8766, `LEDI_WS_PORT=8768`, `LEDI_ROOM_ID=wecki`, and state under
 `/var/lib/ledi-room`. Its initial layout comes from
-[room.json](../deploy/room.json). Each HTTP port still has a web editor
+[room.json](../deploy/room.json). Each receiver registers its WebSocket
+port in the shared profiles. The source selector appears for devices with a
+dedicated room receiver on the same host. Each HTTP port still has a web editor
 and browser kiosk. With no WebSocket port configured, existing receivers
 keep their original HTTP-only behavior.
 
@@ -205,13 +212,18 @@ while the main thread continues to draw the last complete scene.
 
 | Message | Direction | Contents |
 | --- | --- | --- |
-| `HELLO` | Client → LEDI | Protocol version, display ID, physical width and height, device profile support |
+| `HELLO` | Client → LEDI | Protocol version, display ID, physical width and height, device profile and source switching support |
+| `SOURCE` | LEDI → client | Reconnect to the selected WebSocket port on the configured host |
 | `CONFIG` | LEDI → client | Active scene, output multipliers, device profile, layout revision, visible widgets, double-tap hit boxes, asset hashes and optional room schedule |
 | `STATE` | LEDI → client | Weather, power, brightness, controls, overlay effects and optional live editor geometry (`drag`) |
-| `DISPLAY` | Client → LEDI | Applied brightness, target, brightness source and local lux for the display and Room rules |
+| `DISPLAY` | Client → LEDI | Applied brightness, target, brightness source, local lux and the client's Pi readings (`system`) |
 | `HEARTBEAT` | LEDI → client | Receiver timestamp and animation phase, every ten seconds |
 | `EVENT` | Client → LEDI | Touch coordinates and gesture with scene and revision, or alarm commands |
 | `RESULT` | LEDI → client | A dot at the gesture's starting point turns green for an accepted action or red for a miss or rejection |
+
+The client samples its own Pi every two seconds. **Pi Status** uses these
+readings in Mirror and Room, including when displaying a cached scene
+offline. While connected, the client reports them even when the layer is hidden.
 
 If every tap shows a red dot, check **Touch events → Tap** on the active
 scene's widgets in the corresponding editor. A mirror uses the matrix

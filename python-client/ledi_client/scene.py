@@ -39,6 +39,11 @@ class Scene:
         self.remote_alarm = None
         self.current = self.forecast = {}
 
+    def close(self):
+        for _, future in self.slides.values():
+            future.cancel()
+        self.audio.close()
+
     def apply(self, update):
         config, layout, state, self.current, self.forecast = update
         if self.config != config:
@@ -101,7 +106,7 @@ class Scene:
                       anchor="mm", fill="white")
         return frame
 
-    def draw(self, now, elapsed, force=False, scroll_seconds=None):
+    def draw(self, now, elapsed, force=False, scroll_seconds=None, *, system_stats=None):
         self.scrolling = False
         self.regions = None
         if "device" in self.config:
@@ -121,7 +126,8 @@ class Scene:
             if not self.state["power"]:
                 level = target = 0
                 source = "off"
-            self.telemetry = dict(brightness=round(level, 1), target=target, brightness_source=source, lux=lux)
+            self.telemetry = dict(brightness=round(level, 1), target=target, brightness_source=source, lux=lux,
+                                  system=system_stats)
         else:
             settings = settings_for("display", display_settings(self.layout))
             settings.update(mode="manual", brightness=self.state["brightness"])
@@ -144,7 +150,7 @@ class Scene:
         layout_mode = self.state["power"] and settings["pattern"] == "layout"
         if layout_mode:
             layers = prepare_layers(self.layout, settings, self.size, now, elapsed, self.directory,
-                                    self.current.get, self.forecast.get, self.states, self.state.get("stats"), {}, None)
+                                    self.current.get, self.forecast.get, self.states, system_stats, {}, None)
             for layer in layers:
                 w = layer.window
                 if w.module == "ticker":

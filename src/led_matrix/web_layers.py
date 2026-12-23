@@ -8,6 +8,7 @@ from threading import Lock
 
 from PIL import Image
 
+from .displays import combined
 from .inputs import draw_feedback
 from .modules.display import output_frame
 from .render import display_settings, prepare_layers
@@ -74,9 +75,13 @@ class WebLayers:
             self.used -= len(self.tiles.popitem(last=False)[1][2])
         return token, data
 
-    def collect(self, layout, now, elapsed, directory, weather, forecast, snapshot, power,
-                feedback, system_stats, photo_cache, brightness, revision, size, known, etag, *, stream=None, status=None):
-        display = settings_for("display", display_settings(layout))
+    def collect(self, layout, now, elapsed, directory, weather, forecast, snapshot, photo_cache,
+                revision, size, known, etag, *, power, feedback, system_stats, brightness,
+                device=None, stream=None, status=None):
+        settings = combined(layout.output, device) if device is not None else display_settings(layout)
+        display = settings_for("display", settings)
+        if device is not None:
+            brightness = display["brightness"] * display["factor"] / 100
         size = size or (int(display["preview_resolution"]),) * 2
         layers, images = [], []
         filters = [display["saturation"], display["contrast"], brightness] if power else [100] * 3

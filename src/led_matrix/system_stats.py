@@ -1,4 +1,4 @@
-"""Sample receiver health without blocking the display render loop."""
+"""Sample local system health without blocking the display render loop."""
 
 import re
 import subprocess
@@ -8,8 +8,26 @@ from shutil import disk_usage
 from threading import Event, Thread
 
 
-FIELDS = ("temperature_c", "core_voltage_v", "cpu_percent", "ram_percent",
-          "disk_free_gb", "throttle_flags")
+FIELDS = {
+    "temperature_c": (-273.15, 1000),
+    "core_voltage_v": (0, 100),
+    "cpu_percent": (0, 100),
+    "ram_percent": (0, 100),
+    "disk_free_gb": (0, 1_000_000_000),
+    "throttle_flags": (0, 0xFFFFFFFF),
+}
+
+
+def client_readings(data):
+    """Keep only known numeric readings. Missing or invalid fields render as dashes."""
+    readings = dict.fromkeys(FIELDS)
+    if isinstance(data, dict):
+        for key, (low, high) in FIELDS.items():
+            value = data.get(key)
+            if type(value) in (int, float) and low <= value <= high:
+                if key != "throttle_flags" or type(value) is int:
+                    readings[key] = value
+    return readings
 
 
 def read_temperature():

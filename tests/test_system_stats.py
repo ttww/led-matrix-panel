@@ -2,10 +2,18 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from led_matrix.system_stats import SystemMonitor, throttle_label
+from led_matrix.system_stats import SystemMonitor, client_readings, throttle_label
 
 
 class SystemStatsTests(unittest.TestCase):
+    def test_client_readings_ignore_invalid_and_unknown_fields(self):
+        empty = SystemMonitor().snapshot
+        self.assertEqual(client_readings(None), empty)
+        self.assertEqual(client_readings("offline"), empty)
+        data = dict(cpu_percent=True, ram_percent=101, temperature_c=float("nan"),
+                    disk_free_gb=8.42, throttle_flags=1.5, core_voltage_v="bad", other=42)
+        self.assertEqual(client_readings(data), dict(empty, disk_free_gb=8.42))
+
     @patch("led_matrix.system_stats.read_cpu", side_effect=[(100, 40), (200, 65), (50, 20)])
     def test_cpu_uses_interval_and_recovers_from_counter_reset(self, read_cpu):
         monitor = SystemMonitor()

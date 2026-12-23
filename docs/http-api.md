@@ -17,7 +17,8 @@ routes on the same port as layout sync.
 | `GET /preview.js` | None | `200` browser preview script |
 | `GET /layers` | Optional `If-None-Match` and `X-Layer-Cache` | `200` scene manifest and changed PNGs, or `304` for an unchanged scene |
 | `GET /frame.png` | Optional `If-None-Match` with the last PNG tag | `200` PNG with an `ETag`, or `304` for unchanged pixels |
-| `GET /editor` | None | `200` browser layout editor |
+| `GET /editor` | Optional `display` ID | `200` browser layout editor for the selected display's scene source |
+| `GET /inputs?editor` | None | `200` receiver inputs plus the `devices` map from `GET /displays` |
 | `GET /displays` | None | `200` device profiles, registered sizes and live readings |
 | `PUT /displays` | Device ID, current revision and [profile settings](layer-settings.md#scene-output-and-display-profiles) | `204` with the new revision in `ETag` or `412` if stale |
 | `GET /display.png?id=wecki` | Device ID on its active receiver | `200` scaled preview of the saved output including rotation |
@@ -288,6 +289,10 @@ and missing percentages are `null`. A powered-off display reports 0%.
 `GET /displays` includes the same live values per device in `status.lux`,
 `status.brightness`, `status.target` and `status.brightness_source`. The
 `status.source` field identifies Local, Mirror or Room. Expired status is `null`.
+For a client with both receivers, the top-level `source` in its device
+record is the requested source. Send a revision-guarded `PUT /displays`
+with `{"id":"wecki","revision":"<current revision>","source":"Room"}` or
+use `"Mirror"` to return to the matrix scene.
 
 All image cache operations return the same JSON structure. `ram` and `disk`
 each report `entries`, `bytes` and a byte `limit`. Foreground request counters
@@ -304,7 +309,13 @@ as `Photo 2` and both categories are `null`. The entire field is `null`
 when no slide is available, during test patterns or while power is off.
 
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
-Power and button feedback refer to the receiver's local display. Use
+Each registered receiver publishes its `http_port` on its own device profile.
+The editor uses the matrix port for Mirror and the display's port for Room.
+The optional `display` query on `/layers` and `/frame.png` applies that display's
+calibration, power, feedback and system readings to the receiver's scene.
+The editor sends the URL-encoded device ID in `X-Display` on `POST /inputs/…`
+to target power and button feedback. Scene selection stays with the receiver.
+By default, power and feedback refer to the receiver's local display. Use
 `PUT /displays` to change another device's power. Native touch events
 control the display identified by the WebSocket connection.
 `manual_seconds` counts down from 300 after each manual selection or scene
@@ -314,8 +325,13 @@ selection or, before any selection, the saved default.
 Cycling advances through scenes while the panel is on.
 The `automations` field includes the same status as `GET /automations/status`.
 `GET /layout` always returns the underlying layout without temporary effects.
-The `system` object contains receiver readings sampled about every two seconds.
-Each field is numeric or `null` when unavailable.
+The `system` object contains readings from the receiver's assigned display.
+The matrix reports its own Pi. Room reports its assigned client's Pi even
+while the client mirrors the matrix. Each Pi samples about every two seconds.
+`GET /displays` exposes the same fields under `devices[id].status.system`.
+After six seconds without a report, the device's `status` is `null` and
+the corresponding Room readings are unavailable. Each field is numeric
+or `null` when unavailable.
 
 | Field | Reading |
 | --- | --- |

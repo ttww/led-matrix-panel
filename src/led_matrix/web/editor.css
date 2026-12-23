@@ -46,7 +46,10 @@ input[type=checkbox] { margin: 0; width: 16px; height: 16px; min-height: 0; flex
 input[type=color] { width: 42px; padding: 2px; flex: none }
 main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(215px, .7fr) minmax(310px, 1fr);
   gap: 16px; align-items: start; padding-top: 5px }
-#toolbar { grid-column: 1 / -1; padding-top: 12px }
+#toolbar { grid-column: 1 / -1; padding-top: 12px; flex-wrap: wrap }
+#editorDisplay { max-width: 220px; font-weight: 600; color: var(--accent) }
+#sceneSource { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; flex-basis: 100%; color: var(--muted) }
+#switchSource { color: var(--accent); min-height: 30px; padding: 4px 10px }
 #sets { max-width: 290px; font-weight: 600 }
 #toolbar label { font-size: 14px; white-space: nowrap; margin-right: 4px }
 section, dialog { border-radius: 12px; background: var(--panel); border: 1px solid var(--line); min-width: 0 }
@@ -126,9 +129,9 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
   h1 { font-size: 18px; gap: 7px }
   h1 svg { width: 25px }
   #status { order: 4; width: 100% }
-  #toolbar { flex-wrap: wrap; padding-top: 7px }
-  #toolbar label { width: 100% }
-  #sets { max-width: none; flex: 1 }
+  #toolbar { padding-top: 7px }
+  #toolbar label { margin-right: 0 }
+  #editorDisplay, #sets { flex: 1; min-width: 90px; max-width: none }
   .bar, .order { padding: 10px 12px; min-height: 48px }
   .transport { padding-inline: 8px; gap: 6px }
   .transport button { padding-inline: 5px }
@@ -368,6 +371,10 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 #displayDialog { width: min(840px, 96vw) }
 #displayBody { display: grid; grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr); max-height: 70vh; overflow: auto }
 #displayBody aside { padding: 18px; background: var(--bg); position: sticky; top: 0; align-self: start }
+#displaySystem { margin-top: 12px; padding: 12px 0 }
+@media (max-height: 1000px) {
+  #displayBody aside { position: static }
+}
 #displayStatus { margin: 14px 0; line-height: 1.8; overflow-wrap: anywhere }
 #displayStatus strong { color: var(--accent) }
 #displayPreview { width: 100%; max-height: 30vh; object-fit: contain; background: black; border-radius: 6px }
@@ -379,5 +386,4 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 @media (max-width: 620px) {
   #displayBody { display: block }
   #displayBody aside { position: static }
-  #toolbar { flex-wrap: wrap }
 }

@@ -320,7 +320,14 @@ command and open
 ./start.sh
 ```
 
-- Choose a set or copy one to experiment. Select a layer to edit its properties.
+- Choose **Display** to open that device's preview and **Scene** list. Selecting
+  a display leaves its output unchanged. In **Mirror**, scene edits affect
+  the matrix and all mirrors. Use **Switch to Room** for the selected display's
+  own scenes and alarms, or **Switch to Mirror** to rejoin the matrix.
+- **Power** and the readings below the preview belong to the selected display.
+  **Displays** opens its hardware profile. The editor shows the upright layout
+  before panel rotation, with width and height swapped for quarter turns.
+- Choose a scene or copy one to experiment. Select a layer to edit its properties.
   The checkboxes control visibility. The list shows the front layer first.
 - Switch off **Live preview** to stop requesting frames from this editor.
   The browser remembers the switch. Sensor readings, editing, the LED panel
@@ -495,6 +502,8 @@ copy referenced photos alongside the layout when moving it to another device.
   **Display on** controls only the selected device. Its power state survives
   restarts and switching between Mirror and Room. A touch on a dark screen
   wakes just that device. Both editors share the profile for a given client ID.
+  For a client with its own room receiver, choose **Content source** to switch
+  between **Mirror** and **Room** live. Room alarms play only in Room mode.
 - **Scene output** controls rendering and the look of one layout set.
   Brightness, contrast and saturation multiply the device values. A 25% scene
   on a 60% display gives 15% brightness. Color adjustments cap at 200%.
@@ -548,11 +557,12 @@ copy referenced photos alongside the layout when moving it to another device.
   to curve points take effect immediately. **Target** shows the mapped
   brightness and **Now** shows the smoothed percentage applied to RGB values
   before the separate driver brightness setting.
-- **Pi Status** shows the receiver's CPU temperature, VC4 core voltage, CPU
+- **Pi Status** shows each display's own CPU temperature, VC4 core voltage, CPU
   and RAM usage, free space on the root filesystem, and power/throttle
   status. Select the **Pi Status** layout set for the LED dashboard, or
-  enable the layer in another set. Live values also appear below the web
-  editor preview.
+  enable the layer in another set. Each Pi samples its own values even in
+  Mirror mode. See them below the editor preview or choose a device in
+  **Displays** to check its live readings.
 - Clock and date support German or English names. For example, use
   `%A, %d. %B` for full names or `%a, %d. %b` for abbreviations.
   Supported tokens include `%Y %y %m %d %H %I %M %S %p` and `%%`.

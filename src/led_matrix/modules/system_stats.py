@@ -1,4 +1,4 @@
-"""A compact dashboard for live receiver health."""
+"""A compact dashboard for the local display's system readings."""
 
 from PIL import ImageDraw
 

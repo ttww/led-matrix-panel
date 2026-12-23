@@ -1,12 +1,95 @@
 "use strict";
 
+const displayTitle = id => id === "@matrix" ? "LED matrix" : id;
+let editorId, editorDevices, receiverId, sourcePending = false;
+let followSource = previewParams.has("display");
+const sceneOwner = id => editorDevices[id].source === "Room" ? id : "@matrix";
+
+function canSwitchDisplay() {
+  return !sourcePending && !dirty && !writing && !drag && !uploads && !error && !conflict &&
+    !document.querySelector("dialog[open]");
+}
+
+function openDisplay(id, replace = false) {
+  const owner = sceneOwner(id);
+  const url = new URL("/editor", location.href);
+  if (owner !== receiverId) {
+    const port = editorDevices[owner]?.http_port;
+    if (!port) {
+      notice("The selected display’s editor is unavailable.");
+      return;
+    }
+    url.port = port;
+  }
+  url.searchParams.set("display", id);
+  if (replace) location.replace(url);
+  else location.assign(url);
+}
+
+$("editorDisplay").onchange = e => {
+  const id = e.target.value;
+  e.target.value = editorId;
+  if (canSwitchDisplay()) openDisplay(id);
+  else notice("Finish syncing your edits before switching displays.");
+};
+
+$("switchSource").onclick = async () => {
+  if (!canSwitchDisplay()) return notice("Finish syncing your edits before switching sources.");
+  const source = editorDevices[editorId].source === "Room" ? "Mirror" : "Room";
+  sourcePending = true;
+  document.querySelector("main").inert = true;
+  try {
+    // Power and calibration can change the revision between editor polls.
+    const {devices} = await (await request("/displays")).json();
+    const {revision} = devices[editorId];
+    await request("/displays", {method: "PUT", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({id: editorId, revision, source})});
+    editorDevices[editorId].source = source;
+    openDisplay(editorId);
+  } catch (e) { notice(e.message); }
+  finally {
+    sourcePending = false;
+    document.querySelector("main").inert = false;
+  }
+};
+
+function showDisplay(state) {
+  const initial = !editorId;
+  receiverId = state.display;
+  editorDevices = state.devices;
+  editorId ??= previewParams.get("display") || receiverId;
+  const record = editorDevices[editorId];
+  if (!Object.hasOwn(editorDevices, editorId)) throw new Error("Unknown display. Open /editor to choose another display.");
+  const list = $("editorDisplay"), ids = Object.keys(editorDevices);
+  if (initial || list.length !== ids.length) {
+    list.replaceChildren(...ids.map(id => new Option(displayTitle(id), id)));
+    list.value = editorId;
+    document.title = displayTitle(editorId) + " · Matrix editor";
+  }
+  const matrix = editorId === "@matrix", mirror = !matrix && receiverId === "@matrix";
+  // A direct Room bookmark can still edit Room scenes while the panel mirrors the matrix.
+  followSource ||= record.source === "Room";
+  if (followSource && canSwitchDisplay() && sceneOwner(editorId) !== receiverId) {
+    openDisplay(editorId, true);
+    return false;
+  }
+  const inactive = !mirror && record.source === "Mirror";
+  const scope = mirror ? "Mirror · Scene changes also affect the LED matrix." :
+    inactive ? "Room scenes · This display is currently mirroring the LED matrix." :
+    matrix ? "LED matrix · Scene changes also affect connected mirrors." : "Room · Independent scenes and alarms.";
+  $("sceneSource").hidden = matrix && !ids.some(id => id !== "@matrix" && editorDevices[id].source !== "Room");
+  $("sceneScope").textContent = scope + (!record.status ? " Offline." : "");
+  $("switchSource").hidden = !record.source;
+  $("switchSource").textContent = record.source === "Room" ? "Switch to Mirror" : "Switch to Room";
+  return true;
+}
+
 (() => {
   const dialog = $("displayDialog"), list = $("displayList"), revert = $("displayRevert");
   const fields = $("deviceFields"), message = $("displayMessage"), preview = $("displayPreview");
   const light = ["mode", "brightness", "minimum", "location", "lux_smoothing", "full_lux"];
   let devices, draft, original, curve, timer, selectedId, pending, writing, failed;
   let generation = 0, opened = 0;
-  const title = id => id === "@matrix" ? "LED matrix" : id;
   const definitions = () => schema.display;
   // Keep the controls responsive and coalesce slider events while a write is in flight.
   function changed() {
@@ -21,8 +104,8 @@
     while (pending) {
       await new Promise(resolve => setTimeout(resolve, 100));
       pending = false;
-      const {settings, follow, power, revision} = draft;
-      const update = {id: selectedId, settings: clone(settings), follow, power, revision};
+      const {settings, follow, power, source, revision} = draft;
+      const update = {id: selectedId, settings: clone(settings), follow, power, source, revision};
       try {
         const response = await request("/displays", {method: "PUT", headers: {"Content-Type": "application/json"},
           body: JSON.stringify(update)});
@@ -82,6 +165,16 @@
     const label = element("label", {className: "toggle"});
     label.append(power, "Display on");
     fields.append(label);
+    if (draft.source) {
+      const field = element("div", {className: "field"});
+      const label = element("label", {textContent: "Content source"});
+      const select = element("select", {id: "displaySource"});
+      options(select, ["Mirror", "Room"], draft.source);
+      select.onchange = () => { draft.source = select.value; changed(); };
+      label.append(select);
+      field.append(label, element("small", {textContent: "Mirror shows the matrix scene. Room uses its own scenes and alarms."}));
+      fields.append(field);
+    }
     heading("Brightness");
     if (list.value !== "@matrix") {
       const follow = element("input", {type: "checkbox", checked: draft.follow});
@@ -105,8 +198,9 @@
     info.replaceChildren(element("strong", {textContent: status ? "Online · " + status.source : "Offline"}));
     if (record?.size) info.append(element("div", {textContent: record.size.join(" × ") + " px"}));
     preview.hidden = !status;
-    $("displayNote").textContent = "";
+    $("displayNote").textContent = draft.source ? "Selected · " + draft.source : "";
     curve?.read(status?.lux);
+    systemReadings(status?.system, $("displaySystem"));
     if (!status) return;
     info.append(element("div", {textContent: status.scene}),
       element("div", {textContent: status.brightness + "%" + (status.lux == null ? "" : " · " + status.lux + " lx")}));
@@ -119,7 +213,8 @@
     url.searchParams.set("id", selectedId);
     url.searchParams.set("revision", draft.revision);
     if (preview.complete || preview.src !== url.href) preview.src = url.href;
-    $("displayNote").textContent = status.modern ? "Live preview" :
+    $("displayNote").textContent = draft.source && draft.source !== status.source ?
+      "Waiting for " + draft.source + "…" : status.modern ? "Live preview" :
       "Older client. Update for rotation, local light sensing and offline profiles.";
   }
 
@@ -142,23 +237,27 @@
       if (!dialog.open || dialogId !== opened || start !== generation) return;
       devices = result.devices;
       initial ||= !list.length;
-      const selected = initial ? result.local : list.value;
+      const selected = initial ? editorId : list.value;
       const names = Object.keys(devices);
       if (initial || list.length !== names.length) {
-        list.replaceChildren(...names.map(id => new Option(title(id), id)));
+        list.replaceChildren(...names.map(id => new Option(displayTitle(id), id)));
         list.value = selected;
       }
-      if (initial || (!writing && !failed && devices[selectedId].revision !== draft.revision))
+      if (initial || (!writing && !failed && (devices[selectedId].revision !== draft.revision ||
+          devices[selectedId].source !== draft.source)))
         selectDevice();
       else live();
-    } catch (e) { message.textContent = e.message; }
-    finally { if (dialog.open && dialogId === opened) timer = setTimeout(refresh, 800); }
+    } catch (e) {
+      message.textContent = e.message;
+      systemReadings(undefined, $("displaySystem"));
+    } finally { if (dialog.open && dialogId === opened) timer = setTimeout(refresh, 800); }
   }
 
   revert.onclick = () => {
     draft.settings = clone(original.settings);
     draft.follow = original.follow;
     draft.power = original.power;
+    draft.source = original.source;
     build();
     changed();
     revert.disabled = true;
@@ -181,6 +280,7 @@
   $("displays").onclick = () => {
     fields.replaceChildren();
     $("displayStatus").replaceChildren();
+    $("displaySystem").replaceChildren();
     $("displayNote").textContent = "";
     preview.hidden = true;
     list.replaceChildren();

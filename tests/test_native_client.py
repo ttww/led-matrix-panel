@@ -42,7 +42,7 @@ class NativeTests(unittest.TestCase):
     def packet(self):
         p = (48.52, 9.06)
         self.server.frame = (self.layout, "Bedside", '"one"', self.root, self.now, 1, {p: (7, 3)},
-                             {p: [(date(2026, 12, 21), 1, 8, 3)]}, 100, {})
+                             {p: [(date(2026, 12, 21), 1, 8, 3)]}, 100)
         record = {"settings": {}, "follow": True, "power": True}
         return json.loads(json.dumps(self.server.messages(self.size, record, True), default=str))
 
@@ -50,6 +50,20 @@ class NativeTests(unittest.TestCase):
         layout = prepare(config, self.root, self.link.host)
         self.link.publish(config, layout, state)
         self.scene.apply(self.link.scene)
+
+    def test_pi_status_uses_current_client_readings_even_with_cached_receiver_stats(self):
+        self.layout = Layout([Window("pi", "system", 0, 0, 128, 128)])
+        config, state, _ = self.packet()
+        self.assertNotIn("stats", state)
+        state["stats"] = {"temperature_c": 80}
+        self.apply(config, state)
+        for temperature in (38, 42):
+            local = {"temperature_c": temperature, "throttle_flags": 0}
+            image = self.scene.draw(self.now, 1, system_stats=local)
+            expected = render(self.layout, self.now, 1, self.root, output_size=self.size, system_stats=local)
+            self.assertEqual(image.tobytes(), expected.tobytes())
+            self.assertEqual(self.scene.telemetry["system"], local)
+            self.assertIsNone(self.scene.draw(self.now, 1, system_stats=local))
 
     def test_mirror_draws_original_layout_locally_and_sends_only_coordinates(self):
         config, state, heartbeat = self.packet()

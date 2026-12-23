@@ -8,6 +8,7 @@ import random
 import re
 import time
 from collections import deque
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import datetime
 from functools import partial
@@ -40,7 +41,7 @@ from .render import PanelCache, display_settings, blank_frame, render
 from .web_layers import SceneTooLarge, StreamCache, WebLayers
 from .sounds import MAX_WAV, Sounds
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
-from .system_stats import SystemMonitor
+from .system_stats import FIELDS as SYSTEM_FIELDS, SystemMonitor
 from .weather import WeatherCache
 
 ASSET = re.compile(r"assets/[0-9a-f]{64}")
@@ -147,11 +148,11 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
     if receiver is not None:
         if native:
             # Publish one snapshot. Disk, network and JSON work stay off the panel thread.
-            native.frame = (layout, scene, revision, directory, now, elapsed, current, daily, brightness, system_stats)
+            native.frame = (layout, scene, revision, directory, now, elapsed, current, daily, brightness)
         receiver.custom_preview = preview
         receiver.web_source = partial(receiver.web_layers.collect, layout, now, elapsed, directory,
-                                      current, daily, snapshot, power, feedback, system_stats, photo_cache,
-                                      brightness, revision or receiver.etag)
+                                      current, daily, snapshot, photo_cache, revision or receiver.etag,
+                                      power=power, feedback=feedback, system_stats=system_stats, brightness=brightness)
     return frame, preview if enlarged else None
 
 
@@ -183,6 +184,14 @@ class PreviewHandler(BaseHTTPRequestHandler):
         except ValueError as exc:
             self.reply(400, str(exc).encode())
             return
+        name = parse_qs(self.path.partition("?")[2]).get("display", [None])[0]
+        if name and path in ("/layers", "/frame.png"):
+            if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403)
+                return
+            if name not in self.server.displays.read():
+                self.reply(404)
+                return
         if path in ("/", "/kiosk"):
             self.reply(200, PREVIEW, "text/html")
         elif path == "/preview.js":
@@ -193,11 +202,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
                 return
             stream = self.headers.get("X-Layer-Stream")
             if stream in ("preview", "kiosk"):
-                self.stream_layers(size, stream == "kiosk")
+                self.stream_layers(size, stream == "kiosk", name)
                 return
             known = set(self.headers.get("X-Layer-Cache", "").split(","))
             try:
-                data, tag = self.server.web_source(size, known, self.headers.get("If-None-Match"))
+                data, tag = self.server.web_source(size, known, self.headers.get("If-None-Match"),
+                                                   **self.server.preview_options(name))
             except SceneTooLarge:
                 self.reply(413, b"Layer pixel budget exceeded. Use /frame.png.")
                 return
@@ -206,8 +216,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
             else:
                 self.reply(200, data, "application/octet-stream", tag)
         elif path == "/frame.png":
-            if size:
-                data, tag = self.server.custom_cache.png(self.server.custom_preview, size)
+            if size or name:
+                source = self.server.custom_preview
+                if name:
+                    source = partial(source, **self.server.preview_options(name))
+                data, tag = self.server.custom_cache.png(source, size)
             else:
                 data, tag = self.server.preview_cache.png(self.server.preview or self.server.frame)
             if self.headers.get("If-None-Match") == tag:
@@ -219,7 +232,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
 
 class Handler(PreviewHandler):
-    def stream_layers(self, size, kiosk):
+    def stream_layers(self, size, kiosk, name=None):
         """One ordered byte stream per viewer. A reconnect always starts with a full scene."""
         cache = StreamCache()
         tag = status = None
@@ -231,7 +244,8 @@ class Handler(PreviewHandler):
                 if kiosk and start >= next_status:
                     status = self.server.kiosk_status()
                     next_status = start + .8
-                data, current = self.server.web_source(size, None, tag, stream=cache, status=status)
+                data, current = self.server.web_source(size, None, tag, stream=cache, status=status,
+                                                       **self.server.preview_options(name))
                 if tag is None:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/vnd.ledi.layers")
@@ -325,16 +339,8 @@ class Handler(PreviewHandler):
             scale = min(1, 400 / max(width, height))
             size = round(width*scale), round(height*scale)
             rotation = int(record["settings"].get("rotation", 0))
-            device = record["settings"]
-            following = record["follow"] and record["status"]["source"] == "Mirror"
-            if (device.get("mode", "manual") != "manual" or following or name == LOCAL
-                    or record["status"].get("brightness_source") == "automation"):
-                level = record["status"]["brightness"]
-                if name == LOCAL:
-                    level = self.server.frame.info.get("brightness", {}).get("current", level)
-                device = dict(device, mode="manual", brightness=round(level), factor=100)
-            image = self.server.custom_preview(output_size=size[::-1] if rotation % 180 else size, device=device,
-                                               power=record["power"], feedback=self.server.feedback_for(name))
+            image = self.server.custom_preview(output_size=size[::-1] if rotation % 180 else size,
+                                               **self.server.preview_options(name))
             buffer = io.BytesIO()
             image.rotate(-rotation, expand=True).save(buffer, format="PNG", compress_level=1)
             self.reply(200, buffer.getvalue(), "image/png")
@@ -352,6 +358,8 @@ class Handler(PreviewHandler):
             etag = None
             if path == "/inputs":
                 payload = self.server.input_status()
+                if self.path == "/inputs?editor":
+                    payload["devices"] = self.server.displays.public()["devices"]
             elif path == "/ha/entities":
                 with self.server.layout_lock:
                     ha = self.server.connections.links["ha"]
@@ -549,7 +557,11 @@ class Handler(PreviewHandler):
         elif not self.control_allowed():
             self.reply(403)
         else:
-            self.server.press(action, "editor")
+            device = unquote(self.headers.get("X-Display", "")) or self.server.displays.local
+            if device not in self.server.displays.read():
+                self.reply(404)
+                return
+            self.server.press(action, "editor", device=device)
             self.reply(204)
 
     def do_HEAD(self):
@@ -684,7 +696,8 @@ class Handler(PreviewHandler):
                         self.reply(412, b"Display changed elsewhere. Reopen Displays to refresh.")
                         return
                     etag = f'"{revision}"'
-                    if change["id"] == displays.local and previous["settings"] != change["settings"]:
+                    if (change["id"] == displays.local and "settings" in change
+                            and previous["settings"] != change["settings"]):
                         self.server.brightness_override = None
             elif name == "layout/preview":
                 with self.server.layout_lock:
@@ -732,7 +745,6 @@ class Receiver(ThreadingHTTPServer):
         self.lux = self.esp_lux = None
         self.remote_status = None
         self.next_sample = 0
-        self.system_monitor = SystemMonitor()
         self.feedback = {}
         self.session = uuid4().hex
         self.etag = f'"{uuid4().hex}"'
@@ -752,6 +764,7 @@ class Receiver(ThreadingHTTPServer):
         else:
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.displays = Displays(directory)
+        self.system_monitor = None if self.displays.room else SystemMonitor()
         self.hardware = hardware if not self.displays.room else None
         self.input_options = (input_options or {}) if not self.displays.room else {}
         seed = (initial_path.parent / "deploy/displays.json"
@@ -802,7 +815,7 @@ class Receiver(ThreadingHTTPServer):
         self.frame = None
         self.frame, self.preview = render_tick(self.layout, datetime.now().astimezone(), 0,
                                                frame_directory, {}, {}, {}, self.lux, self.power, None,
-                                               photo_cache=self.photo_cache, receiver=self)
+                                               system_stats=self.system_stats, photo_cache=self.photo_cache, receiver=self)
         if not self.displays.room:
             self.engine.update("brightness", self.brightness_info()["current"], time.monotonic())
         super().__init__((bind, port), Handler)
@@ -897,7 +910,7 @@ class Receiver(ThreadingHTTPServer):
             preview = partial(render, self.displays.output_layout(result.layout, result.brightness),
                               now, 0, self.frame_directory, weather.get,
                               forecast.get, layer_states={}, ambient_lux=lux,
-                              native=True, system_stats=self.system_monitor.snapshot)
+                              native=True, system_stats=self.system_stats)
         return {**result.status, "scene": result.scene, "time": now.isoformat(timespec="seconds"),
                 "brightness": result.brightness,
                 "sounds": [a.get("sound", "Stop") for _, a in result.sounds],
@@ -912,6 +925,12 @@ class Receiver(ThreadingHTTPServer):
             raise ValueError("Scene changed")
         DragLayout(self.scenes.layouts[scene], widget)
         self.drag = time.monotonic() + 2, scene, widget
+
+    @property
+    def system_stats(self):
+        if self.system_monitor:
+            return self.system_monitor.snapshot
+        return (self.remote_status or {}).get("system") or dict.fromkeys(SYSTEM_FIELDS)
 
     def brightness_info(self):
         if not self.power:
@@ -1091,8 +1110,22 @@ class Receiver(ThreadingHTTPServer):
                     "manual_seconds": max(0, self.manual_until - time.monotonic()) if self.manual_scene else 0,
                     "scene": result.scene, "power": self.power, "cycling": self.cycle_due is not None,
                     "automations": {**result.status, "error": self.rules_error},
-                    "motion": None, "lux": self.lux, "system": self.system_monitor.snapshot,
+                    "motion": None, "lux": self.lux, "system": self.system_stats,
                     "events": list(self.events)}
+
+    def preview_options(self, name):
+        """Apply the selected panel's settings to this receiver's scene."""
+        if not name or name == LOCAL:
+            return {}
+        record = self.displays.read()[name]
+        status = self.displays.status(name) or {}
+        device = dict(record["settings"], mode="manual")
+        following = record["follow"] and status.get("source") == "Mirror"
+        if status and (record["settings"].get("mode", "manual") != "manual" or following
+                       or status.get("brightness_source") == "automation"):
+            device.update(brightness=round(status["brightness"]), factor=100)
+        return dict(device=device, power=record["power"], feedback=self.feedback_for(name),
+                    system_stats=status.get("system"))
 
     def feedback_for(self, device):
         message, until = self.feedback.get(device, (None, 0))
@@ -1127,7 +1160,8 @@ class Receiver(ThreadingHTTPServer):
                     delta = 5 if action == "brighter" else -5
                     settings.update(mode="manual", brightness=max(1, min(100, current + delta)))
                     message = f"Brightness {settings['brightness']}%"
-                if not self.displays.update(device, change=dict(record, settings=settings, follow=False)):
+                change = dict(revision=record["revision"], settings=settings, follow=False)
+                if not self.displays.update(device, change=change):
                     return False
             elif action in ("brighter", "dimmer"):
                 level = self.brightness_override
@@ -1229,7 +1263,8 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     forecast = WeatherCache(daily=True)
     layer_states = {}
     with Receiver(directory, port, bind, initial_path, initial_directory, hardware, input_options) as server, \
-            watch_inputs(server.input_options, server.press, server.set_lux), server.system_monitor.watch(), native_service(server, bind):
+            watch_inputs(server.input_options, server.press, server.set_lux), \
+            (server.system_monitor.watch() if server.system_monitor else nullcontext()), native_service(server, bind):
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
         server.weather_cache, server.forecast_cache = weather, forecast
@@ -1246,6 +1281,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     result = server.effective()
                     scene, layout = result.scene, result.layout
                     power, revision = server.power, server.etag
+                    system_stats = server.system_stats
                     lux = server.lux if server.displays.room else server.esp_lux
                     feedback = server.feedback_for(server.displays.local)
                 if published != current:
@@ -1265,12 +1301,13 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     previous_scene = scene
                 frame, preview = render_tick(layout, datetime.now().astimezone(), now-start,
                                              current[1], weather, forecast, layer_states, lux, power, feedback,
-                                             server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision, scene=scene)
+                                             system_stats, server.photo_cache, receiver=server, revision=revision, scene=scene)
                 server.frame, server.preview = frame, preview
                 if now >= next_report and not server.displays.room:
                     info = server.brightness_info()
                     server.displays.report(LOCAL, "Local", scene, info["current"], server.lux,
-                                           server.server_port, target=info["target"], brightness_source=info["source"])
+                                           server.server_port, target=info["target"], brightness_source=info["source"],
+                                           system=system_stats)
                     next_report = now + 1
                 # Wake idle browser streams only once the first drag frame is available.
                 if isinstance(layout, DragLayout) != server.drag_active.is_set():

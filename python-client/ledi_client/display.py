@@ -11,7 +11,8 @@ from PIL import Image, ImageDraw
 
 from led_matrix.inputs import draw_feedback
 from led_matrix.layout_sets import valid_name
-from .link import Link
+from led_matrix.system_stats import SystemMonitor
+from .link import Link, cache_directory
 from .scene import Scene
 
 
@@ -144,17 +145,22 @@ def present(pg, screen, image, regions):
 def run(url, name, size, fps, root):
     if not valid_name(name) or not 1 <= fps <= 30 or not all(128 <= n <= 2048 for n in size):
         raise ValueError("Check client ID, display dimensions (128–2048) and fps (1–30)")
+    monitor = SystemMonitor()
+    with monitor.watch():
+        run_display(url, name, size, fps, root, monitor)
+
+
+def run_display(url, name, size, fps, root, monitor):
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
     os.environ.setdefault("SDL_TOUCH_MOUSE_EVENTS", "0")
     os.environ.setdefault("SDL_MOUSE_TOUCH_EVENTS", "0")
     ticker_fps = max(fps, min(30, int(os.environ.get("LEDI_TICKER_FPS", fps))))
     import pygame as pg
     # Keep alarms and cached data separate for each server and display identity.
-    directory = root / hashlib.sha256((url + "\n" + name).encode()).hexdigest()[:16]
+    directory = cache_directory(root, url, name)
     directory.mkdir(parents=True, exist_ok=True)
     identity = hashlib.sha256(name.encode()).hexdigest()[:16]
     link = Link(url, name, size, directory, root / f"display-{identity}.json")
-    scene = Scene(directory, size)
     pg.display.init()
     screen = pg.display.set_mode(size, pg.FULLSCREEN)
     pg.mouse.set_visible(False)
@@ -172,6 +178,7 @@ def run(url, name, size, fps, root):
 
     signal.signal(signal.SIGTERM, stop)
     link.start()
+    scene = Scene(link.directory, size)
     try:
         while running:
             # Wake on contact instead of sleeping through a full animation frame.
@@ -184,8 +191,14 @@ def run(url, name, size, fps, root):
             scheduled = deadline if deadline <= tick < deadline + interval else tick
             scroll += min(scheduled - last_frame, interval * 1.25)
             last_frame = scheduled
-            if link.scene is not update:
-                update = link.scene
+            output = link.output
+            if output and output[1] is not update:
+                directory, update = output
+                if directory != scene.directory:
+                    scene.close()
+                    scene = Scene(directory, size)
+                    press = last_result = None
+                    scroll = 0
                 # Sensor changes must not interrupt a tap, hold or swipe.
                 if scene.config != update[0]:
                     if gestures.start or gestures.pending:
@@ -228,7 +241,8 @@ def run(url, name, size, fps, root):
                 touch(scene, link, *command)
             result = touch_marker(press, link.result, tick, gestures.start is not None)
             if update:
-                image = scene.draw(datetime.now().astimezone(), max(0, tick-link.origin), result != last_result, scroll)
+                image = scene.draw(datetime.now().astimezone(), max(0, tick-link.origin), result != last_result,
+                                   scroll, system_stats=monitor.snapshot)
                 link.telemetry = scene.telemetry
             else:
                 image = Image.new("RGB", size)
@@ -246,5 +260,5 @@ def run(url, name, size, fps, root):
                 present(pg, screen, image, None if scene.rotation else scene.regions)
     finally:
         link.closed.set()
-        scene.audio.close()
+        scene.close()
         pg.display.quit()

@@ -38,11 +38,17 @@
 <div id="notice" role="alert" hidden></div>
 <main hidden>
   <div id="toolbar">
-    <label for="sets">Layout set</label>
+    <label for="editorDisplay">Display</label>
+    <select id="editorDisplay"></select>
+    <label for="sets">Scene</label>
     <select id="sets"></select>
     <button id="copy">+ Copy</button>
     <button id="rename">Rename</button>
     <button id="sceneOutput">Scene output</button>
+    <div id="sceneSource" hidden>
+      <span id="sceneScope"></span>
+      <button id="switchSource" hidden></button>
+    </div>
   </div>
   <section class="preview">
     <div class="bar">
@@ -71,14 +77,7 @@
       <div>Target<strong id="target">—</strong></div>
       <div>Source<strong id="source">—</strong></div>
     </div>
-    <div class="readings system-readings" aria-label="Raspberry Pi status">
-      <div>Temperature<strong id="pi-temperature">—</strong></div>
-      <div>Core voltage<strong id="pi-voltage">—</strong></div>
-      <div>CPU usage<strong id="pi-cpu">—</strong></div>
-      <div>RAM usage<strong id="pi-ram">—</strong></div>
-      <div>Root disk free<strong id="pi-disk">—</strong></div>
-      <div>Power / throttle<strong id="pi-power">—</strong></div>
-    </div>
+    <div id="receiverSystem" class="readings system-readings" aria-label="Raspberry Pi status"></div>
     <div id="manual"></div>
     <div id="running"></div>
     <div id="linkSummary"></div>
@@ -109,6 +108,7 @@
       <div id="displayStatus"></div>
       <img id="displayPreview" hidden alt="Live output preview">
       <small id="displayNote"></small>
+      <div id="displaySystem" class="readings system-readings" aria-label="Raspberry Pi status"></div>
       <button id="hardware" hidden>Hardware</button>
     </aside>
     <div class="outputFields" id="deviceFields"></div>
