@@ -12,7 +12,7 @@ from .modules.art import matching_variant
 from .modules.gallery import gallery_slide
 from .modules.ticker import CUSTOM, rendered_width
 from .layer_types import RenderContext, paint_background, rgba_color
-from .layout import SIZE, Window
+from .layout import SIZE, DragLayout, Window
 from .registry import RENDER_MODULES as MODULES
 from .settings import settings_for
 from .typography import DOWNSCALE_FILTERS, custom_font, font_path
@@ -64,6 +64,7 @@ class Layer:
     settings: dict
     context: RenderContext
     key: object
+    target_size: tuple
 
     def draw(self, frame=None):
         """Draw onto the panel backdrop or return a free-standing web tile."""
@@ -137,6 +138,13 @@ def layer_key(w, settings, context, size):
             context.resample, inputs), context
 
 
+def placement(w, width, height):
+    # Shared edges meet even at fractional scales.
+    x, y = round(w.x * width / SIZE), round(w.y * height / SIZE)
+    size = (round((w.x + w.width) * width / SIZE) - x, round((w.y + w.height) * height / SIZE) - y)
+    return (x, y), size
+
+
 def prepare_layers(layout, display, dimensions, now, elapsed, directory, weather_at, forecast_at,
                    layer_states, system_stats, frame_info, photo_cache):
     """Use exactly the same sizing, font choices and inputs for both drivers."""
@@ -144,7 +152,9 @@ def prepare_layers(layout, display, dimensions, now, elapsed, directory, weather
     scale = max(1, min(width, height) // SIZE)
     resolution = int(display["render_resolution"])
     resample = DOWNSCALE_FILTERS[display["downscale_filter"]]
-    for w in layout.windows:
+    # During a drag keep the original raster, asset variant and simulation size.
+    source = layout.base if isinstance(layout, DragLayout) else layout
+    for w, target in zip(source.windows, layout.windows):
         if not w.visible or w.module == "display":
             continue
         settings = settings_for(w.module, w.settings)
@@ -158,11 +168,10 @@ def prepare_layers(layout, display, dimensions, now, elapsed, directory, weather
         context = RenderContext(now, elapsed, directory, samples, resample,
                                 weather_at, forecast_at, layer_states, scale, system_stats,
                                 resolution // SIZE if smooth else 1, frame_info, photo_cache)
-        # Shared edges meet even at fractional scales.
-        x, y = round(w.x * width / SIZE), round(w.y * height / SIZE)
-        size = (round((w.x + w.width) * width / SIZE) - x, round((w.y + w.height) * height / SIZE) - y)
+        position, target_size = placement(target, width, height)
+        size = target_size if w is target else placement(w, width, height)[1]
         key, context = layer_key(w, settings, context, size)
-        yield Layer(w, (x, y), size, settings, context, key)
+        yield Layer(w, position, size, settings, context, key, target_size)
 
 
 class PanelCache:
@@ -178,7 +187,7 @@ class PanelCache:
         for index, layer in enumerate(layers):
             w = layer.window
             reusable = layer.key is not None and index == len(keep) and index < 32
-            key = w.id, layer.position, w.opacity, layer.key
+            key = w.id, layer.position, layer.target_size, w.opacity, layer.key
             if reusable and frame is None and index < len(self.entries) and self.entries[index][0] == key:
                 keep.append(self.entries[index])
                 continue
@@ -200,11 +209,18 @@ class PanelCache:
 
 
 def paste_layer(frame, layer):
-    tile = layer.draw(frame)
+    scaling = layer.size != layer.target_size
+    tile = layer.draw(None if scaling else frame)
     if tile is None:
         return
     opacity = layer.window.opacity
-    if opacity == 100:
+    if scaling:
+        tile = tile.resize(layer.target_size, Image.Resampling.BILINEAR)
+        mask = tile.getchannel("A") if tile.mode == "RGBA" else Image.new("L", tile.size, 255)
+        if opacity != 100:
+            mask = mask.point(lambda alpha: round(alpha * opacity / 100))
+        frame.paste(tile, layer.position, mask)
+    elif opacity == 100:
         frame.paste(tile, layer.position)
     elif opacity:
         frame.paste(tile, layer.position, Image.new("L", tile.size, round(opacity * 255 / 100)))

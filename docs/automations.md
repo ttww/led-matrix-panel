@@ -122,9 +122,10 @@ overlays in priority order. Repeated references to one overlay draw it once.
 No override changes the stored layer values. When an effect ends, current
 rules and saved settings determine what becomes visible.
 
-Manual selection via the set menu, **Previous**, **Next** or ESP32 wins
+Manual selection via the editor, touch, IR remote or ESP32 buttons wins
 over automatic set selection for five minutes. Each selection restarts
-the countdown. Independent effects such as brightness and overlays keep
+the countdown. Once it expires, the last manual choice remains the session
+default whenever no active rule selects a set. Independent effects such as brightness and overlays keep
 running. The regular layout **Save** makes the displayed set the default
 and ends the countdown. Active rules still apply. Power remains independent.
 

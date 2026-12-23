@@ -99,7 +99,7 @@ class Link:
         current, daily = weather_maps(state)
         self.scene = config, layout, state, current, daily
         # Do not log every status update, brightness sample or animation frame to SD.
-        if self.saved != config:
+        if "drag" not in state and self.saved != config:
             write_layout(self.path, {"config": config, "state": state})
             self.saved = config
 
@@ -166,6 +166,11 @@ class Link:
                 print(f"Offline, retrying: {exc}", flush=True)
             finally:
                 self.connected = False
+                if self.scene and "drag" in self.scene[2]:
+                    config, layout, state, current, daily = self.scene
+                    state = state.copy()
+                    del state["drag"]
+                    self.scene = config, layout, state, current, daily
                 # Never replay a light toggle after reconnecting.
                 while not self.outgoing.empty():
                     self.outgoing.get_nowait()

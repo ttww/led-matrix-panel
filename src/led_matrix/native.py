@@ -10,6 +10,7 @@ from dataclasses import asdict
 from functools import lru_cache
 from threading import Lock, Thread
 
+from .layout import DragLayout
 from .layout_sets import valid_name
 from .modules.art import artwork_source
 from .modules.gallery import PHOTOS, SINGLE, gallery_slide
@@ -89,6 +90,9 @@ class NativeServer:
 
     def messages(self, size):
         layout, scene, revision, directory, now, elapsed, weather, forecast, power, brightness, stats, feedback = self.frame
+        drag = None
+        if isinstance(layout, DragLayout):
+            drag, layout = layout.geometry, layout.base
         windows, effects, locations, values = [], {}, set(), {}
         for w in layout.windows:
             if not w.visible:
@@ -106,6 +110,8 @@ class NativeServer:
                       http=self.receiver.server_port, room=bool(self.room))
         state = dict(type="STATE", power=power, brightness=brightness, feedback=feedback, values=values,
                      effects=effects, weather=[[p, weather.get(p), forecast.get(p)] for p in sorted(locations)])
+        if drag and any(w["id"] == drag["id"] for w in windows):
+            state["drag"] = drag
         if any(w["module"] == "system" for w in windows):
             state["stats"] = stats
         if self.room:
@@ -145,11 +151,19 @@ class NativeServer:
                     if state != last_state:
                         ws.send(json.dumps(state, default=str))
                         last_state = state
-                try:
-                    event = json.loads(ws.recv(timeout=.25))
-                except TimeoutError:
+                # Notice the first drag promptly without exporting idle scenes at 20 Hz.
+                event = None
+                for _ in range(5):
+                    try:
+                        event = ws.recv(timeout=.05)
+                        break
+                    except TimeoutError:
+                        if (last_state and "drag" in last_state) or (self.frame and isinstance(self.frame[0], DragLayout)):
+                            break
+                if event is None:
                     continue
                 try:
+                    event = json.loads(event)
                     if not isinstance(event, dict) or event.get("type") != "EVENT":
                         raise ValueError("Expected an event")
                     action = event.get("action")

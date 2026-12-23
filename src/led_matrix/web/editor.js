@@ -169,7 +169,10 @@ function showSet(name) {
     w.visible = false;
     list.push(w);
   }
-  if (drag) cancelAnimationFrame(drag.frame);
+  if (drag) {
+    cancelAnimationFrame(drag.frame);
+    clearTimeout(drag.timer);
+  }
   drag = null;
   select([...list].reverse().find(w => w.visible && w.module !== "display") || list[0]);
 }
@@ -305,6 +308,45 @@ stage.onpointerdown = e => {
     start: {...selected}, resize: e.target === $("resize"), id: e.pointerId};
 };
 
+// Send only the latest geometry. A stationary pointer renews the short preview lease.
+function queueDrag(d) {
+  d.pending = true;
+  if (d.sending || conflict) return;
+  clearTimeout(d.timer);
+  d.timer = setTimeout(() => sendDrag(d), Math.max(0, (d.next || 0) - performance.now()));
+}
+
+async function sendDrag(d) {
+  if (drag !== d || conflict) return;
+  if (writing) {
+    d.timer = setTimeout(() => sendDrag(d), 50);
+    return;
+  }
+  const {id, x, y, width, height} = d.widget;
+  d.next = performance.now() + 50;
+  d.pending = false;
+  d.sending = writing = true;
+  try {
+    await request("/layout/preview", {
+      method: "PUT", headers: {"Content-Type": "application/json", "If-Match": etag},
+      body: JSON.stringify({scene: active, widget: {id, x, y, width, height}}),
+      signal: AbortSignal.timeout(1500)
+    });
+  } catch (e) {
+    // The final layout write still works if a preview packet fails.
+    if (e.status === 412) pause();
+  } finally {
+    d.sending = writing = false;
+    if (drag === d && !conflict) {
+      if (d.pending) queueDrag(d);
+      else d.timer = setTimeout(() => sendDrag(d), 750);
+    } else if (flushPending || dirty) {
+      flushPending = false;
+      send();
+    }
+  }
+}
+
 function positionDrag(e) {
   const {widget: w, start, x, y, scaleX, scaleY} = drag;
   const dx = Math.round((e.clientX - x) * scaleX);
@@ -319,6 +361,7 @@ function positionDrag(e) {
   if (w === selected) outline();
   drag.changed = true;
   previewDraft();
+  queueDrag(drag);
 }
 
 stage.onpointermove = e => {
@@ -337,6 +380,7 @@ function finishDrag(e) {
   const last = e.type === "pointerup" ? e : drag.latest;
   if (last) positionDrag(last);
   const changed = drag.changed;
+  clearTimeout(drag.timer);
   drag = null;
   if (changed) change();
   if (changed || dirty) flushChanges();

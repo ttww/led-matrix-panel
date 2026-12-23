@@ -445,10 +445,12 @@ exact name, use a value such as `"scene:Art"` instead of `"slot:1"`.
 
 - Left and right step through scenes alphabetically, ignoring case. Keys
   1–9 select positions in that order. Unavailable slots show “No scene”.
-  Star selects another random scene. Manual selection lasts five minutes.
+  Star selects another random scene. The selection stays active for the
+  session. After five minutes a set rule can temporarily override it.
 - Hash toggles automatic cycling in the same order. The interval is
   1–86400 seconds. Manual selection restarts the interval. Disabling cycling
-  keeps the current scene for five minutes before normal automation resumes.
+  keeps the current scene as the session default. Set rules can take
+  priority again after five minutes.
 - OK toggles display power. Cycling pauses while the display is off.
 - Up and down switch to manual brightness (1–100%) in steps of
   `brightness_step` percentage points (1–100). Zero restores automatic

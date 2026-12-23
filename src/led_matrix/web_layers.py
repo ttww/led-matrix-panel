@@ -101,7 +101,7 @@ class WebLayers:
                 for layer in widgets:
                     # Alternate between two independent cache slots for a blinking colon.
                     blink = layer.window.module == "clock" and layer.settings["blink_separators"] == "on"
-                    add(layer.window.id, layer.position, layer.size, layer.window.opacity, layer.key, layer.draw,
+                    add(layer.window.id, layer.position, layer.target_size, layer.window.opacity, layer.key, layer.draw,
                         variant=now.microsecond < 500_000 if blink else None)
             elif power:
                 filters = [100, 100, 100]

@@ -92,7 +92,8 @@ Try the room display with `./start.sh room`. Open the
 Tap the clock to switch between the bedside and night sets.
 Change `width` and `height` in either URL to test other screens.
 The editor and kiosk share a [layered web preview](docs/operation.md#layered-preview).
-Move and resize layers locally, then release to update the receiver.
+Move or resize a layer to preview it live on displays showing the same set.
+Release to apply the final layout.
 
 To open the touchscreen kiosk from `ledi` on a separate Pi running Raspberry Pi OS
 Lite, follow the [desktop-free kiosk setup](deploy/wecki-kiosk/HOWTO.md).
@@ -346,10 +347,10 @@ command and open
   and style the text. **Check triggers** previews the result locally.
   **Test on panel · 5s** runs draft actions on the display. **Save rules** applies changes on the receiver.
 - **Reload** discards your local draft and reads the receiver again.
-- The set menu, **Previous**, **Next** and physical scene buttons select a
-  set for five minutes. Each selection restarts the countdown. **Save**
-  makes the displayed set the default and cancels the timer. Automatic
-  edits to layer properties preserve the default.
+- The last set selected in the editor, by touch, by remote or with physical
+  buttons stays selected for the session. After five minutes an active set
+  rule can take priority. When it ends, the last selection returns.
+  **Save** makes the displayed set the startup default and ends the timer.
 - **+ Copy** creates an independent set. **Rename** changes its name.
 
 ## Layer settings

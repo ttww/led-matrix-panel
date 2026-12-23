@@ -27,7 +27,7 @@ from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
-from .layout import SIZE, Layout, Window, write_layout
+from .layout import SIZE, DragLayout, Layout, Window, write_layout
 from .layout_sets import LayoutSets
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
@@ -242,8 +242,10 @@ class Handler(PreviewHandler):
                     heartbeat = start + 5
                 unchanged = unchanged + 1 if data is None else 0
                 small = size[0] <= 256 if size else self.server.preview is None
-                interval = .25 if unchanged >= 5 else .04 if small and unchanged < 3 else .1
-                self.server.closing.wait(max(0, start + interval - time.monotonic()))
+                dragging = self.server.drag_active.is_set()
+                interval = .05 if dragging else .25 if unchanged >= 5 else .04 if small and unchanged < 3 else .1
+                wake = self.server.closing if dragging else self.server.drag_active
+                wake.wait(max(0, start + interval - time.monotonic()))
         except SceneTooLarge:
             if tag is None:
                 self.reply(413, b"Layer pixel budget exceeded. Use /frame.png.")
@@ -618,19 +620,26 @@ class Handler(PreviewHandler):
         if not self.control_allowed():
             self.reply(403)
             return
-        if name != "layout" and not ASSET.fullmatch(name):
+        if name not in ("layout", "layout/preview") and not ASSET.fullmatch(name):
             self.reply(404)
             return
         try:
             size = int(self.headers.get("Content-Length", "-1"))
-            if not 0 < size <= (MAX_LAYOUT if name == "layout" else MAX_ASSET):
+            limit = 4096 if name == "layout/preview" else MAX_LAYOUT if name == "layout" else MAX_ASSET
+            if not 0 < size <= limit:
                 self.reply(413)
                 return
             data = self.rfile.read(size)
             if len(data) != size:
                 raise ValueError("Incomplete upload")
             etag = None
-            if name == "layout":
+            if name == "layout/preview":
+                with self.server.layout_lock:
+                    if self.headers.get("If-Match") != self.server.etag:
+                        self.reply(412, b"Layout changed on the receiver.")
+                        return
+                    self.server.preview_geometry(json.loads(data))
+            elif name == "layout":
                 with self.server.layout_lock:
                     if self.headers.get("If-Match", self.server.etag) != self.server.etag:
                         self.reply(412, b"Layout changed on the receiver. Reload before editing.")
@@ -644,7 +653,7 @@ class Handler(PreviewHandler):
                     self.server.accept_layout(data, save=self.headers.get("X-Save-Layout") == "1",
                                               manual=unquote(manual) if manual is not None else None)
                     if self.headers.get("X-Select-Set") == "1":
-                        self.server.manual_scene = self.server.kiosk_scene = None
+                        self.server.manual_scene = None
                     etag = self.server.etag
             else:
                 if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
@@ -666,6 +675,7 @@ class Receiver(ThreadingHTTPServer):
         self.hardware = hardware
         self.layout_lock = RLock()
         self.closing = Event()
+        self.drag_active = Event()
         self.native = None
         self.power = True
         self.lux = None
@@ -691,7 +701,8 @@ class Receiver(ThreadingHTTPServer):
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.scenes, self.frame_directory = scenes, frame_directory
         self.saved = (scenes, frame_directory)
-        self.manual_scene = self.kiosk_scene = None
+        self.manual_scene = None
+        self.drag = None
         self.history = deque(maxlen=100)
         self.active_rules = {}
         self.sounds = Sounds(directory)
@@ -763,8 +774,8 @@ class Receiver(ThreadingHTTPServer):
                 payload["audio"] = "Master volume muted" if muted else audio.error
             return payload
 
-    def select_manual(self, name, touch=False):
-        self.kiosk_scene = name if touch else None
+    def select_manual(self, name):
+        self.drag = None
         self.manual_scene = name
         now = time.monotonic()
         self.manual_until = now + MANUAL_SECONDS
@@ -824,6 +835,15 @@ class Receiver(ThreadingHTTPServer):
                 "overlays": [w.content for w in result.layout.windows if w.id.startswith("@reading:")],
                 "windows": [vars(w) for w in result.layout.windows]}, preview
 
+    def preview_geometry(self, data):
+        if not isinstance(data, dict) or data.keys() != {"scene", "widget"}:
+            raise ValueError("Expected a scene and widget")
+        scene, widget = data["scene"], data["widget"]
+        if scene != self.scene:
+            raise ValueError("Scene changed")
+        DragLayout(self.scenes.layouts[scene], widget)
+        self.drag = time.monotonic() + 2, scene, widget
+
     def effective(self):
         tick = time.monotonic()
         if self.cycle_due is not None:
@@ -834,7 +854,8 @@ class Receiver(ThreadingHTTPServer):
                 self.select_manual(names[(names.index(self.manual_scene) + 1) % len(names)])
         manual = self.manual_scene if self.cycle_due is not None or tick < self.manual_until else None
         now = datetime.now().astimezone()
-        result = self.engine.resolve(self.scenes, now, tick, manual, self.kiosk_scene)
+        # Only the priority over set rules expires. Keep the last selection as the session default.
+        result = self.engine.resolve(self.scenes, now, tick, manual, fallback=self.manual_scene)
         active = {r["name"]: (self.engine.tests if r.get("test") else self.engine.until).get(r["name"])
                   for r in result.status["active"]}
         if self.engine.draft:
@@ -892,6 +913,12 @@ class Receiver(ThreadingHTTPServer):
             windows[index] = replace(window, content=value if isinstance(value, str) else "")
         if windows is not None:
             result.layout = Layout(windows)
+        if self.drag:
+            until, scene, widget = self.drag
+            if tick < until and scene == result.scene:
+                result.layout = DragLayout(result.layout, widget)
+            else:
+                self.drag = None
         return result
 
     def interact(self, action, data):
@@ -1010,7 +1037,7 @@ class Receiver(ThreadingHTTPServer):
                 else:
                     return
                 if target in self.scenes.layouts:
-                    self.select_manual(target, touch=source == "touch")
+                    self.select_manual(target)
                     message = target
                 else:
                     message = "No scene"
@@ -1055,9 +1082,10 @@ class Receiver(ThreadingHTTPServer):
         if save:
             candidate.save(self.path)
             self.saved = (candidate, self.directory)
+        self.drag = None
         if changed:
             if candidate.active != self.scenes.active or self.manual_scene not in candidate.layouts:
-                self.manual_scene = self.kiosk_scene = None
+                self.manual_scene = None
             self.engine.draft = None
             self.engine.cached = None
             self.scenes, self.frame_directory = candidate, self.directory
@@ -1111,6 +1139,12 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                                              current[1], weather, forecast, layer_states, lux, power, feedback,
                                              server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision, scene=scene)
                 server.frame, server.preview = frame, preview
+                # Wake idle browser streams only once the first drag frame is available.
+                if isinstance(layout, DragLayout) != server.drag_active.is_set():
+                    if isinstance(layout, DragLayout):
+                        server.drag_active.set()
+                    else:
+                        server.drag_active.clear()
                 if frame_output is not None:
                     frame_output(frame, layout)
                 finished = time.monotonic()

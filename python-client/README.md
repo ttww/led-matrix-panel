@@ -172,7 +172,7 @@ while the main thread continues to draw the last complete scene.
 | --- | --- | --- |
 | `HELLO` | Client → LEDI | Protocol version, display ID, width and height |
 | `CONFIG` | LEDI → client | Active scene, layout revision, visible widgets, double-tap hit boxes, asset hashes and optional room schedule |
-| `STATE` | LEDI → client | Changed state snapshot including weather, power, brightness, controls and overlay effects |
+| `STATE` | LEDI → client | Weather, power, brightness, controls, overlay effects and optional live editor geometry (`drag`) |
 | `HEARTBEAT` | LEDI → client | Receiver timestamp and animation phase, every ten seconds |
 | `EVENT` | Client → LEDI | Touch coordinates and gesture with scene and revision, or alarm commands |
 | `RESULT` | LEDI → client | A dot at the gesture's starting point turns green for an accepted action or red for a miss or rejection |

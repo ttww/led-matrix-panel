@@ -55,6 +55,33 @@ class WebEditorTests(unittest.TestCase):
             content = json.loads(content)
         return response.getheader("ETag"), content
 
+    def test_drag_preview_is_temporary_and_revision_guarded(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        tag, original = self.request("GET", "/layout")
+        headers = {"If-Match": tag}
+        widget = dict(id="time", x=1, y=2, width=64, height=48)
+        body = dict(scene="Bedside", widget=widget)
+        path = "/layout/preview"
+        self.request("PUT", path, body, status=412)
+        self.request("PUT", path, body, dict(headers, Origin="http://other"), 403)
+        self.request("PUT", path, dict(body, scene="Night"), headers, 400)
+        for invalid in (dict(id="missing"), dict(x=True), dict(width=128), dict(content="edit")):
+            self.request("PUT", path, dict(body, widget={**widget, **invalid}), headers, 400)
+        self.request("PUT", path, body, headers, 204)
+        self.assertEqual(self.server.layout.windows[0].x, 1)
+        self.assertEqual(self.request("GET", "/layout"), (tag, original))
+        self.assertFalse(self.server.path.exists())
+        with patch("led_matrix.receiver.time.monotonic", return_value=self.server.drag[0] + .1):
+            self.assertEqual(self.server.layout.windows[0].x, 8)
+        self.request("PUT", path, body, headers, 204)
+        headers["If-Match"], _ = self.request("PUT", "/layout", original, headers, 204)
+        self.assertIsNone(self.server.drag)
+        self.request("PUT", path, body, headers, 204)
+        original["windows"][0]["x"] = 4
+        self.request("PUT", "/layout", original, headers, 204)
+        self.request("PUT", path, body, headers, 412)
+        self.assertEqual(self.server.layout.windows[0].x, 4)
+
     def test_per_request_dimensions(self):
         for path in ("/", "/kiosk", "/editor", "/frame.png"):
             self.request("GET", path + "?width=800&height=480")
@@ -248,7 +275,7 @@ class WebEditorTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/inputs")[1]["etag"], new)
         self.assertEqual(self.request("GET", "/layout")[1], snapshot)
 
-    def test_manual_selection_expires_after_last_switch(self):
+    def test_manual_selection_survives_priority_timeout_without_changing_saved_default(self):
         _, snapshot = self.request("GET", "/layout")
         snapshot["sets"] = {"Art": {"windows": []}, "Küche": {"windows": []}}
         with patch("led_matrix.receiver.time.monotonic", return_value=100) as clock:
@@ -263,10 +290,33 @@ class WebEditorTests(unittest.TestCase):
             self.assertEqual(self.request("GET", "/inputs")[1]["manual_seconds"], 1)
             self.assertEqual(self.server.scene, "Art")
             clock.return_value = 690
-            self.assertEqual(self.server.scene, "Default")
+            state = self.request("GET", "/inputs")[1]
+            self.assertEqual(state["manual_seconds"], 0)
+            self.assertEqual(state["scene"], "Art")
+            self.assertEqual(state["automations"]["automatic_set"], "Art")
             self.assertFalse(self.server.power)
             self.assertEqual(self.request("GET", "/layout")[1], snapshot)
             self.request("PUT", "/layout", snapshot, {"X-Manual-Set": "missing"}, 400)
+
+    def test_ir_selection_yields_to_set_rules_then_resumes(self):
+        _, snapshot = self.request("GET", "/layout")
+        snapshot["sets"] = {"Art": {"windows": []}, "Night": {"windows": []}}
+        self.request("PUT", "/layout", snapshot, status=204)
+        rule = {"name": "Evening", "while": {"state": "lux", "op": "lt", "value": 10},
+                "actions": [{"select_set": "Night"}]}
+        self.request("PUT", "/automations", [rule], status=204)
+        with patch("led_matrix.receiver.time.monotonic", return_value=100) as clock:
+            self.server.press("slot:1", "ir")
+            self.server.set_lux(5)
+            clock.return_value = 399
+            self.assertEqual(self.server.scene, "Art")
+            clock.return_value = 400
+            self.assertEqual(self.server.scene, "Night")
+            self.server.set_lux(20)
+            self.assertEqual(self.server.scene, "Art")
+            del snapshot["sets"]["Art"]
+            self.request("PUT", "/layout", snapshot, status=204)
+            self.assertEqual(self.server.scene, "Default")
 
     def test_upload_and_import_startup_assets(self):
         photo = self.root / "photo.png"
@@ -372,7 +422,8 @@ class WebEditorTests(unittest.TestCase):
             tick.return_value = 400
             self.assertEqual(self.server.scene, "C")
             self.server.update_state("mqtt.beamer", None)
-            self.assertEqual(self.server.scene, "A")
+            self.assertEqual(self.server.scene, "B")
+            self.assertEqual(self.server.scenes.active, "A")
 
     def test_rules_reject_other_origins(self):
         for method, path in [("GET", "/automations"), ("PUT", "/automations"),

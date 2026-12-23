@@ -56,8 +56,7 @@ For example, try [the kiosk with a mouse](http://127.0.0.1:8765/kiosk?width=800&
 
 1. Tap the clock to switch between **Bedside** and **Night**. Swipe up
    or down on the clock to adjust brightness. Touch selection becomes the
-   session default. After five minutes automatic set rules can take priority.
-   An editor selection, Save or restart clears the touch default.
+   session default, just like a selection in the editor or by remote.
 2. Open **Alarms** in the editor. Add a weekly schedule or one date.
    Choose a sound, volume, fade-in time, snooze interval and optional sunrise.
    **Save alarms** applies the schedule across all sets. The Alarm layer
@@ -91,9 +90,10 @@ transfer layouts and assets between receivers.
 The preview shows the frame before physical rotation or scaling.
 **Hardware** manages the driver profile. **Previous** and **Next**
 cycle through sets alphabetically just like the physical scene buttons.
-Each manual selection starts a five-minute timer on the receiver.
-After expiry the current [automation rules](automations.md) select the set.
-**Save** makes the displayed set the default. **Power** is independent
+Each manual selection takes priority for five minutes. After that, an active
+[automation rule](automations.md) can temporarily select a different set.
+With no set rule active, the last manual choice stays on screen.
+**Save** makes the displayed set the startup default. **Power** is independent
 of the timer and resets on restart.
 
 ### Layered preview
@@ -106,7 +106,10 @@ Browsers retain decoded images in memory, including both phases of a blinking
 clock. New animation frames such as a moving gaze still need new pixels.
 Switching away from the tab closes the stream. Returning starts a fresh scene.
 The previous scene stays visible until all new PNGs are ready. Dragging and
-resizing use the existing tile until release. **Layer opacity** affects the
+resizing use the existing tile until release. The editor sends the latest
+geometry at most every 50 ms to the matrix, browser viewers and native clients
+showing the same set. A stationary drag renews the preview every 750 ms.
+Only the final layout goes through normal saving. **Layer opacity** affects the
 entire widget, including the background. **Text opacity** only affects text.
 
 For a direct comparison, add `?driver=frame` (or `&driver=frame` after the

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from led_matrix.layout import Layout, Window
+from led_matrix.layout import DragLayout, Layout, Window
 from led_matrix.receiver import render_tick
 from led_matrix.registry import MODULES
 from led_matrix.render import PanelCache, paste_layer, render
@@ -71,6 +71,22 @@ class LayerTests(unittest.TestCase):
         self.layers[0].visible = False
         self.assertEqual(self.tick(), render(self.layout, self.now, 0, Path("."), native=True))
         self.assertEqual(self.packet()[0]["filters"], [100, 100, 80])
+
+    def test_drag_reuses_tiles_and_restores_panel(self):
+        original = self.layout
+        first = self.tick()
+        meta, _, tag = self.packet()
+        known = [layer["token"] for layer in meta["layers"]]
+        for width in (48, 30):
+            geometry = dict(id="3", x=67, y=75, width=width, height=48)
+            self.layout = DragLayout(original, geometry)
+            self.assertNotEqual(first, self.tick())
+            preview, pixels, updated = self.packet(known)
+            self.assertNotEqual(tag, updated)
+            self.assertEqual(pixels, b"")
+            self.assertEqual({k: preview["layers"][3][k] for k in geometry}, geometry)
+        self.layout = original
+        self.assertEqual(first, self.tick())
 
     def test_browser_delta_and_independent_clients(self):
         self.tick()

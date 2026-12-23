@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from led_matrix.alarms import Alarms
 from led_matrix.inputs import draw_feedback
-from led_matrix.layout import Layout
+from led_matrix.layout import DragLayout, Layout
 from led_matrix.modules.display import output_frame
 from led_matrix.render import active_display, prepare_layers
 from led_matrix.settings import settings_for
@@ -72,6 +72,8 @@ class Scene:
                 item.effects = state["effects"][w.id]
             windows.append(item)
         self.layout = Layout(windows)
+        if "drag" in state:
+            self.layout = DragLayout(self.layout, state["drag"])
         self.previous = None
 
     def alarm_frame(self):
@@ -122,7 +124,7 @@ class Scene:
                     seconds = elapsed if scroll_seconds is None else scroll_seconds
                     layer.context = replace(layer.context, scroll_seconds=seconds)
                 x, y = layer.position
-                box = x, y, x+layer.size[0], y+layer.size[1]
+                box = x, y, x+layer.target_size[0], y+layer.target_size[1]
                 cached = self.tiles.get(w.id)
                 if cached and layer.key is not None and cached.key == layer.key:
                     image = cached.image

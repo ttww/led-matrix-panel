@@ -2,7 +2,7 @@
 
 import json
 from copy import deepcopy
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import List
@@ -89,6 +89,26 @@ class Layout:
 
     def save(self, path: Path):
         write_layout(path, asdict(self))
+
+
+class DragLayout(Layout):
+    """Transient geometry for one widget, leaving the published layout intact."""
+
+    def __init__(self, base, geometry):
+        if not isinstance(geometry, dict) or geometry.keys() != {"id", "x", "y", "width", "height"}:
+            raise ValueError("Expected a widget ID and geometry")
+        x, y, width, height = (geometry[k] for k in ("x", "y", "width", "height"))
+        if (any(type(n) is not int for n in (x, y, width, height))
+                or min(x, y) < 0 or min(width, height) < 1 or x+width > SIZE or y+height > SIZE):
+            raise ValueError("Widget outside the display")
+        super().__init__(base.windows.copy())
+        self.base = base
+        self.geometry = geometry
+        for i, w in enumerate(self.windows):
+            if w.id == geometry["id"] and w.module != "display":
+                self.windows[i] = replace(w, **geometry)
+                return
+        raise ValueError("Unknown widget")
 
 
 def write_layout(path, data):

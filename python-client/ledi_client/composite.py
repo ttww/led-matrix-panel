@@ -23,6 +23,8 @@ def compose_region(box, tiles):
         x1, y1 = min(right, end_x), min(bottom, end_y)
         if x1 <= x0 or y1 <= y0:
             continue
+        if tile.size != (end_x-x, end_y-y):
+            tile = tile.resize((end_x-x, end_y-y), Image.Resampling.BILINEAR)
         if (x1-x0, y1-y0) != tile.size:
             tile = tile.crop((x0-x, y0-y, x1-x, y1-y))
         mask = tile.getchannel("A") if tile.mode == "RGBA" else None

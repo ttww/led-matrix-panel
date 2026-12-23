@@ -30,6 +30,7 @@ routes on the same port as layout sync.
 | `HEAD /assets/<sha256>` | None | `204` if the asset is cached, `404` if missing |
 | `PUT /assets/<sha256>` | Raw file, up to 32 MiB | `204` |
 | `PUT /layout` | UTF-8 JSON snapshot, up to 512 KiB | `204` |
+| `PUT /layout/preview` | Temporary widget geometry, up to 4 KiB, requires `If-Match` | `204` |
 | `GET /hardware` | None, matrix mode | `200` JSON hardware state |
 | `PUT /hardware` | UTF-8 JSON overrides, up to 8 KiB including control framing | `200` JSON hardware state |
 | `GET /connections` | None | `200` MQTT and HA configuration with secrets omitted and an independent ETag |
@@ -114,6 +115,14 @@ and fonts into the receiver cache. The browser uploads new files as raw bytes
 using the POST routes. The receiver checks the file format and computes the
 digest, so uploads work over plain HTTP on a trusted LAN.
 
+For live dragging, send the current layout tag in `If-Match` on
+`PUT /layout/preview` with a body such as
+`{"scene":"Bedside","widget":{"id":"clock","x":8,"y":12,"width":80,"height":40}}`.
+Use an existing widget in the running set and integer coordinates on the
+128 × 128 grid. Missing or stale tags return `412`. The preview leaves
+`GET /layout`, its tag and saved data unchanged. It ends on layout submission,
+set change or two seconds after the last preview update.
+
 Send the latest quoted `ETag` in `If-Match` on `PUT /layout`. Each successful
 PUT returns the current tag. A stale tag returns `412` without changing the
 display. The `etag` in `GET /inputs` lets editors detect changes while polling.
@@ -125,8 +134,8 @@ can still replace the entire layout.
 - `X-Select-Set: 1` selects the submitted active set even if a physical button
   previously selected a different one. The web editor uses this when saving.
 - `X-Manual-Set` takes a percent-encoded UTF-8 set name in the submitted
-  layout. It starts a five-minute selection without changing the saved
-  default. Keep `active_set` unchanged. `X-Select-Set: 1` cancels this override.
+  layout. It selects the session default with five minutes of priority over
+  set rules. Keep `active_set` unchanged. `X-Select-Set: 1` clears this choice.
 - `X-Resume-Sync: 1` rejects a different nonempty receiver snapshot with
   `412` on automatic reconnect.
 
@@ -287,8 +296,10 @@ when no slide is available, during test patterns or while power is off.
 
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
 `manual_seconds` counts down from 300 after each manual selection or scene
-button press. At zero, the receiver displays the current automatic set unless
-`cycling` is true. Cycling advances through scenes while the panel is on.
+button press. At zero, set rules can take priority unless `cycling` is true.
+Without an active set rule, `automations.automatic_set` is the last manual
+selection or, before any selection, the saved default.
+Cycling advances through scenes while the panel is on.
 The `automations` field includes the same status as `GET /automations/status`.
 `GET /layout` always returns the underlying layout without temporary effects.
 The `system` object contains receiver readings sampled about every two seconds.

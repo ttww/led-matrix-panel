@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from led_matrix.layout import Layout, Window
+from led_matrix.layout import DragLayout, Layout, Window
 from led_matrix.modules.display import output_frame
 from led_matrix.modules.ticker import CUSTOM, WISE
 from led_matrix.native import AssetStore, NativeServer, export_window
@@ -66,6 +66,29 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(event["data"], {"scene": "Bedside", "etag": '"one"',
                                         "event": {"gesture": "tap", "x": .5, "y": .25}})
         self.assertNotIn("alarms", config)
+
+    def test_drag_uses_cached_pixels_and_keeps_offline_scene(self):
+        original = self.layout
+        config, state, _ = self.packet()
+        self.apply(config, state)
+        before = self.scene.draw(self.now, 1).copy()
+        tile = self.scene.tiles["time"].image
+        move = dict(id="time", x=20, y=10, width=80, height=40)
+        self.layout = DragLayout(original, move)
+        preview, live, _ = self.packet()
+        self.assertEqual(preview, config)
+        self.assertEqual(live["drag"], move)
+        self.link.saved = None
+        with patch("ledi_client.link.write_layout") as save:
+            self.apply(preview, live)
+            save.assert_not_called()
+        self.assertNotEqual(before, self.scene.draw(self.now, 1))
+        self.assertIs(tile, self.scene.tiles["time"].image)
+        self.assertEqual(self.scene.tiles["time"].box, (125, 38, 625, 188))
+        self.apply(config, state)
+        self.assertEqual(before, self.scene.draw(self.now, 1))
+        original.windows[0].visible = False
+        self.assertNotIn("drag", self.packet()[1])
 
     def test_cached_scene_runs_offline_without_repeated_sd_writes(self):
         self.layout.windows.append(Window("wx", "forecast", 0, 0, 128, 32))
