@@ -4038,7 +4038,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "000fae6d5fadf256e7d8eee5861231f3880556688a56804ab6aef74b3f074ad7"
+      "sha256": "000fae6d5fadf256e7d8eee5861231f3880556688a56804ab6aef74b3f074ad7",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "97591524ff6badb3b032ba9505b20525c8d2bdb645c4421b1f88210597b57908"
+      }
     },
     {
       "id": "fantasy/crystal-stag",
@@ -4055,7 +4060,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8f98ecdf1bff42000e1269346ea6fa17c6bb21efa23084cab4171815e61c85ab"
+      "sha256": "8f98ecdf1bff42000e1269346ea6fa17c6bb21efa23084cab4171815e61c85ab",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "c833ba808e4f1d82340bc3f454cd8eb48ccf61d83b523b0ad7d1d6241239481a"
+      }
     },
     {
       "id": "fantasy/ember-salamander",
@@ -4072,7 +4082,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1dcccc6f49bf77856ed4388e6d190ebfe37bd2532caef2961e0beb915d69464e"
+      "sha256": "1dcccc6f49bf77856ed4388e6d190ebfe37bd2532caef2961e0beb915d69464e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "c029b3ea6b42b594ac88ae53a1317609cecf663e8fb300258ee685b31456071d"
+      }
     },
     {
       "id": "fantasy/floating-castle",
@@ -4089,7 +4104,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "98ee95b820152ffca77ea33cf4a04e94aaf7626fdbd8b8c7ec4374cbaf63c422"
+      "sha256": "98ee95b820152ffca77ea33cf4a04e94aaf7626fdbd8b8c7ec4374cbaf63c422",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "b6faa5aa9d7cfe8896304d890ed5376e745ca450343255b0cef205c2bcb216c7"
+      }
     },
     {
       "id": "fantasy/forest-portal",
@@ -4106,7 +4126,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "24708b1e7714082a86a25c23956d084ba90c60e7667b0d128e616391bc1b8f3c"
+      "sha256": "24708b1e7714082a86a25c23956d084ba90c60e7667b0d128e616391bc1b8f3c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "72b1de2ac7c911213cb6066155ecd368677cf237cbbf41d8ca04331869f227bc"
+      }
     },
     {
       "id": "fantasy/frost-palace",
@@ -4123,7 +4148,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "7081736ceb726b772a8100018e113a3673621984320f8f915553efb450fdc7d8"
+      "sha256": "7081736ceb726b772a8100018e113a3673621984320f8f915553efb450fdc7d8",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1805f0c5427004864e8a8fb82d4e29a4d01d42f10cbb739b146e1e624dc62790"
+      }
     },
     {
       "id": "fantasy/moon-dragon",
@@ -4140,7 +4170,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "5b41ef47a9dae3c309750b5e764eab873960e74122787a4105373877594756f8"
+      "sha256": "5b41ef47a9dae3c309750b5e764eab873960e74122787a4105373877594756f8",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "61b6abe1f35e17c94d471a25fdcbd0a3751093df92b530186edae08a37ce4bfe"
+      }
     },
     {
       "id": "fantasy/mushroom-village",
@@ -4157,7 +4192,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3c37967b36cb53b9f0ed5cc6e72b18e3855701ae4cf79f2d4cd0fc62d7568519"
+      "sha256": "3c37967b36cb53b9f0ed5cc6e72b18e3855701ae4cf79f2d4cd0fc62d7568519",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1dbc7af32d538860cbbc63cadfa2b34a22b0ec2c10d37e38632291dd654a00f4"
+      }
     },
     {
       "id": "fantasy/orthanc",
@@ -4174,7 +4214,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "42bd07ec366d4ae23a4fde78cd3c62f4df2fae8e75898c19a271daf0f2616462"
+      "sha256": "42bd07ec366d4ae23a4fde78cd3c62f4df2fae8e75898c19a271daf0f2616462",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3fef67ffda287f773dae6280f3e559d5c09b27fa2894113d50d9eefd48e8ccae"
+      }
     },
     {
       "id": "fantasy/sky-galleon",
@@ -4191,7 +4236,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ebd4ff68ffaf330fe7206d978bfee7ecb67bf8b05b9a85755eb8819d037774e3"
+      "sha256": "ebd4ff68ffaf330fe7206d978bfee7ecb67bf8b05b9a85755eb8819d037774e3",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "946ee344c1438f9641ad5ca67273a57524428c09a792f2e49ed1fa5992d8a6e2"
+      }
     },
     {
       "id": "fantasy/wizards-library",
@@ -4208,7 +4258,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "2bd28c3588cdd51f8719a44c5d4bae75f3fdd2d9c7c748c6111c47b38956632c"
+      "sha256": "2bd28c3588cdd51f8719a44c5d4bae75f3fdd2d9c7c748c6111c47b38956632c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "470a57018c6367440e404e00c503707030b272fe233bffbac058cb56a74996fb"
+      }
     },
     {
       "id": "space/black-hole",
@@ -5585,7 +5640,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "7b26f7b02fe1abb1c8dc564fa342b18422056626761fd21b77772244873f5f27"
+      "sha256": "7b26f7b02fe1abb1c8dc564fa342b18422056626761fd21b77772244873f5f27",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "9b25faae2504cb74838c27df872e3372db33ecdd106bca8be84aa05864fa9ea1"
+      }
     },
     {
       "id": "bioluminescence/blue-coral",
@@ -5602,7 +5662,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "bfe28c542ac2f03a6dbdb1426d885fd5f6ff514c494c9737cb7373c802adceaf"
+      "sha256": "bfe28c542ac2f03a6dbdb1426d885fd5f6ff514c494c9737cb7373c802adceaf",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "da45f8c4652b4b64134c496468b3762a9897036f3cd243c2265e656afe610af1"
+      }
     },
     {
       "id": "bioluminescence/comb-jelly",
@@ -5619,7 +5684,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "4814da9cbe2a011c9b14ed39905e9bfdf092df498ca5a5fda3c5e0eca677b1c7"
+      "sha256": "4814da9cbe2a011c9b14ed39905e9bfdf092df498ca5a5fda3c5e0eca677b1c7",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "77b03e94b701a315598393a407eb8446836a9f701663f76ca9da38a9a427c529"
+      }
     },
     {
       "id": "bioluminescence/electric-squid",
@@ -5636,7 +5706,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "892aa3874490045704657cef480dcac9c136cca892e828b22d82b43cdfa97634"
+      "sha256": "892aa3874490045704657cef480dcac9c136cca892e828b22d82b43cdfa97634",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2c7e52df84fd5695b76e016bb590a2a0d639abf59415f7f7164623843745d518"
+      }
     },
     {
       "id": "bioluminescence/firefly-fern",
@@ -5653,7 +5728,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "0f2012aa3c8d0753445e268bddf7dbe65d5e8c82715157cfe2ae433663feaccc"
+      "sha256": "0f2012aa3c8d0753445e268bddf7dbe65d5e8c82715157cfe2ae433663feaccc",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "7ab8ac82c0835b905a87f05e8d866ae5abdf5ff0c50f0aba19447a7df3b50ca6"
+      }
     },
     {
       "id": "bioluminescence/glow-caps",
@@ -5670,7 +5750,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e9f3900af4d4340160ae24bdde6a3438ce9ddded17cca965443dfa50d5baf78f"
+      "sha256": "e9f3900af4d4340160ae24bdde6a3438ce9ddded17cca965443dfa50d5baf78f",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "33d56ffa2310a021f26c6a1788f9e6b4414a6d5ebd71dd4a335d0d92b9d3d6eb"
+      }
     },
     {
       "id": "bioluminescence/glowing-orchid",
@@ -5687,7 +5772,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ed251cf27ff6bb00b2e33e6ade13b26b2f67725d070abdf677a244a77d578eb2"
+      "sha256": "ed251cf27ff6bb00b2e33e6ade13b26b2f67725d070abdf677a244a77d578eb2",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "6220ef40e4f982c8bad08e0e1ebbd085bfb9e8aee94ec62fbff2a8d94c7026c7"
+      }
     },
     {
       "id": "bioluminescence/glowworm-cave",
@@ -5704,7 +5794,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "c59ffc0c7244175bf99e396c1789ab09b987b27846a616b186134f09756e7790"
+      "sha256": "c59ffc0c7244175bf99e396c1789ab09b987b27846a616b186134f09756e7790",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "cb2e4b0bd8831106ee42d8189bc4600e4d257721785814dcc786c76d56694140"
+      }
     },
     {
       "id": "bioluminescence/luminous-surf",
@@ -5721,7 +5816,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "bdb32c8fe9a12aaa1c2d0675008fccaa1c189a56113a98e9bee0c6d70daeb69d"
+      "sha256": "bdb32c8fe9a12aaa1c2d0675008fccaa1c189a56113a98e9bee0c6d70daeb69d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "41c19b88ef4e7fabec82dae86516a3cf2f64de6e99fafe766ccbbb3a7da04452"
+      }
     },
     {
       "id": "bioluminescence/plankton-footprint",
@@ -5738,7 +5838,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3f2c0a8bd633a3f8554d646ed36e3f15e9aa63f65bbeabe826f2241b933d9544"
+      "sha256": "3f2c0a8bd633a3f8554d646ed36e3f15e9aa63f65bbeabe826f2241b933d9544",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0fd08f7bd1ab68d87cd6334524845e6da1b2f83f57eaa68a1977c67d39f35f9c"
+      }
     },
     {
       "id": "fire-and-ice/burning-tree",
@@ -5755,7 +5860,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "fcf5d28fdd550cdb1e5462a2d37024ac64e14623bbbfdae7a8cd50a8ead81b9e"
+      "sha256": "fcf5d28fdd550cdb1e5462a2d37024ac64e14623bbbfdae7a8cd50a8ead81b9e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "ebf6a1aaa497a18ebc3b49ef2a58b941fde833fb253229a2278e0714bb850e18"
+      }
     },
     {
       "id": "fire-and-ice/divided-planet",
@@ -5772,7 +5882,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b2d257092e23070ea8e2447f5cdd80f8735e90414131097c1aa6cc4498ebfc1d"
+      "sha256": "b2d257092e23070ea8e2447f5cdd80f8735e90414131097c1aa6cc4498ebfc1d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "a08f1c399371f87d2756a7ac17961c0ffa252cb5d9570f71c51acce056a3bec1"
+      }
     },
     {
       "id": "fire-and-ice/elemental-balance",
@@ -5789,7 +5904,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "958544966359ce83f05bc69c92225b0b08e1befad4c74dd4c05e347c078fa281"
+      "sha256": "958544966359ce83f05bc69c92225b0b08e1befad4c74dd4c05e347c078fa281",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3d8f5330eeb72f6ff86590f18de492d6f1650b2fc6fad41f993371b84aa89373"
+      }
     },
     {
       "id": "fire-and-ice/elemental-dragons",
@@ -5806,7 +5926,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "fdaa3f4b605a188c502529ad44ddd051d7d1c29e8b6cbf9ee56cca5aa71bb771"
+      "sha256": "fdaa3f4b605a188c502529ad44ddd051d7d1c29e8b6cbf9ee56cca5aa71bb771",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4afea7f80da94c9b5f4495b23d3aa91b50c354baec6889f8d3e65a9bcdb3ee29"
+      }
     },
     {
       "id": "fire-and-ice/frost-crown",
@@ -5823,7 +5948,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8fdc36a0c8280f10b038735caba038cabf51ec0ae47ff4592ac73ba37737bd97"
+      "sha256": "8fdc36a0c8280f10b038735caba038cabf51ec0ae47ff4592ac73ba37737bd97",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1d50c68ff5a760a4f04a41393176118ad45ee78930a449a3a65237f60351e407"
+      }
     },
     {
       "id": "fire-and-ice/frozen-rose",
@@ -5840,7 +5970,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "f0ee7c9b3c6b03d92b0fd2ace366c08e45ea912f40a0c01a40cd0c3c28623faa"
+      "sha256": "f0ee7c9b3c6b03d92b0fd2ace366c08e45ea912f40a0c01a40cd0c3c28623faa",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "9feef983e930c4f8ee9c14b65caac54dc453c2df4cd0668cf665a29a3363bdd4"
+      }
     },
     {
       "id": "fire-and-ice/ice-firebird",
@@ -5857,7 +5992,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "350593d628fb26aa7cad1d903a903dab26a9d2b0e3c9777675254d257e2073fa"
+      "sha256": "350593d628fb26aa7cad1d903a903dab26a9d2b0e3c9777675254d257e2073fa",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "03c5630c9373c82c1e8827d5bcd4fc2b786b4efb8b3968a4a98c8fff7cf56496"
+      }
     },
     {
       "id": "fire-and-ice/lava-glacier",
@@ -5874,7 +6014,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "d26da022fef29faae001738cd2793674477ce08275a637118ef6f85fa8cc5d35"
+      "sha256": "d26da022fef29faae001738cd2793674477ce08275a637118ef6f85fa8cc5d35",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "a233746778864486d026f3d86020b23bd46b5d3eaa579f5db0cd499077007757"
+      }
     },
     {
       "id": "fire-and-ice/molten-heart",
@@ -5891,7 +6036,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ddb3bda1aca5df06b38e2c1d5b32a3489c5e29ef63a4197ad6f46ee86fcecbdb"
+      "sha256": "ddb3bda1aca5df06b38e2c1d5b32a3489c5e29ef63a4197ad6f46ee86fcecbdb",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "78d033fc5bcdd6ccc2d5493fdcb92860a9a75005d8d17158b50fe1d1884b37a1"
+      }
     },
     {
       "id": "fire-and-ice/two-rivers",
@@ -5908,7 +6058,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "5b796e0012003fcf780ac4abf443f2f10ec68addef60491502688b52751bee3e"
+      "sha256": "5b796e0012003fcf780ac4abf443f2f10ec68addef60491502688b52751bee3e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "d483203276ee3c26425c3486abc83b0f23e0a9a2fe0e3ba4bac9508c360c2e40"
+      }
     },
     {
       "id": "blacklight/blue-morpho",
@@ -5925,7 +6080,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "0c54f658cee21cc9ca58a52446a1172b286f3fd7fb3d94f4fce8625e3cce1237"
+      "sha256": "0c54f658cee21cc9ca58a52446a1172b286f3fd7fb3d94f4fce8625e3cce1237",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4b3fc5a123d00025985a19ca3575013af6057ae14972ac819ff49ff0c3b0fa17"
+      }
     },
     {
       "id": "blacklight/electric-marigold",
@@ -5942,7 +6102,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "c8b82ca28289858452327b13497d90969363ca166ac1e89920e9699e640254e3"
+      "sha256": "c8b82ca28289858452327b13497d90969363ca166ac1e89920e9699e640254e3",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1a784611547e97188b9a971ab8d0da142693ba370fe61f5578ee0f931649f86d"
+      }
     },
     {
       "id": "blacklight/lime-frog",
@@ -5959,7 +6124,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "2d7f2e3eec192c3e4d8334ef2f8648ca008218e73bc91497984af5b0cf27c44e"
+      "sha256": "2d7f2e3eec192c3e4d8334ef2f8648ca008218e73bc91497984af5b0cf27c44e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "085d28eadd82ce3467cff640f8373ccb72b9921fd91586d7976c0d53fb6b8c80"
+      }
     },
     {
       "id": "blacklight/neon-chameleon",
@@ -5976,7 +6146,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "4ae63003ee077f2285250ed3364bf15ed8a40546645c4bd3f532f88126abfa62"
+      "sha256": "4ae63003ee077f2285250ed3364bf15ed8a40546645c4bd3f532f88126abfa62",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "af0fb2ecaeb3778f596d34c32e666c12db289efe3915e23880f3fa978f7b0aae"
+      }
     },
     {
       "id": "blacklight/neon-toucan",
@@ -5993,7 +6168,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "a12de58cab6c0bccd064a617a275f0c141704cb3466678f2ec3cd7cf257e0b8a"
+      "sha256": "a12de58cab6c0bccd064a617a275f0c141704cb3466678f2ec3cd7cf257e0b8a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "fcf0a7c37c9000d8802e09f7dd95af0f9edd9a0f28060e3f61645116d7cb0e65"
+      }
     },
     {
       "id": "blacklight/pink-leopard",
@@ -6010,7 +6190,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "9da7ae2e133bf08ca3f1628f8863beb2caed74f66b2ab726a66236e0913bd114"
+      "sha256": "9da7ae2e133bf08ca3f1628f8863beb2caed74f66b2ab726a66236e0913bd114",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2f5253a5d46a1e80404acd81c288a7df83d0804a1b15adf2595f022630bc65b9"
+      }
     },
     {
       "id": "blacklight/radiant-monstera",
@@ -6027,7 +6212,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "cbfdd0b87fdad45e7d998bb1a9627b8ba23242b47a621b7c99a5463455dae5dc"
+      "sha256": "cbfdd0b87fdad45e7d998bb1a9627b8ba23242b47a621b7c99a5463455dae5dc",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "981ee0b266e790a2ffc90026835975a181df93a32f238cb724745e1120cb98f9"
+      }
     },
     {
       "id": "blacklight/striped-zebra",
@@ -6044,7 +6234,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3617500cf7a194fb85dfb89ffa41e103011689d3ded3f9c359cec5d9baf084ec"
+      "sha256": "3617500cf7a194fb85dfb89ffa41e103011689d3ded3f9c359cec5d9baf084ec",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "6e26484f42cfc21b13313914a51427951977ea06acbe98dfb397d88c55062d12"
+      }
     },
     {
       "id": "blacklight/violet-cactus",
@@ -6061,7 +6256,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "782d6a676bf458fcf1a227b9b16783c7c5239fccbc2c483169fdedbd21ccd69e"
+      "sha256": "782d6a676bf458fcf1a227b9b16783c7c5239fccbc2c483169fdedbd21ccd69e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "70a55533a1dd9cc7463574c47aa9416c0d3c8512f70e17af0ed19f09a0f4015d"
+      }
     },
     {
       "id": "blacklight/violet-scorpion",
@@ -6078,7 +6278,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "508e7fccdee5aa565636df1d5b096edb9d6703fe0a2c1930f7f229d72ef5a0e4"
+      "sha256": "508e7fccdee5aa565636df1d5b096edb9d6703fe0a2c1930f7f229d72ef5a0e4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "ecb20a9e17102345974daa220e6012f300abaf3aa742bf8f5507f4e876c0504b"
+      }
     },
     {
       "id": "fractal-art/crystal-fractal",
@@ -6095,7 +6300,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "d70e46ae541445dc363ccf578e65cf530df3dd2e695ad108ed2274e121c2e28d"
+      "sha256": "d70e46ae541445dc363ccf578e65cf530df3dd2e695ad108ed2274e121c2e28d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "6ba302210d7ea0e54386183df637adf8f3d085006dfe7b772d50962a0e56f0fe"
+      }
     },
     {
       "id": "fractal-art/fractal-cauliflower",
@@ -6112,7 +6322,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "573573bfbb6c855c6f70c1a8437ebf66b99971a5c01f9456ff1b2d25f53c5891"
+      "sha256": "573573bfbb6c855c6f70c1a8437ebf66b99971a5c01f9456ff1b2d25f53c5891",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0601d5b39551d1cbcfea7d74c1594961a2d40897a7a272fed4690fe3e03a1a2c"
+      }
     },
     {
       "id": "fractal-art/fractal-tree",
@@ -6129,7 +6344,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8ee50eb3b4e9b5f22de666898ef96c7bc5278ff2c1ef21bf3540377581e9d2b4"
+      "sha256": "8ee50eb3b4e9b5f22de666898ef96c7bc5278ff2c1ef21bf3540377581e9d2b4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0fb94e8aacb8a566e80c7202c0ebb6eaf0b6622385d2d234f1b224a96cf61cce"
+      }
     },
     {
       "id": "fractal-art/golden-mandelbulb",
@@ -6146,7 +6366,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3dce86910dd57325778e14e4abc43b4c9ba082e8315e0af3b91f5aeca2cf0015"
+      "sha256": "3dce86910dd57325778e14e4abc43b4c9ba082e8315e0af3b91f5aeca2cf0015",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "56d4a828aaa1588947deda7ca0177e08b01c8ab81aa9a6baaabff0f024a4e4f5"
+      }
     },
     {
       "id": "fractal-art/julia-spiral",
@@ -6163,7 +6388,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "753e8bf7c59d0892c34eeac12019851386f13aa95c76025d1421015ac8424b70"
+      "sha256": "753e8bf7c59d0892c34eeac12019851386f13aa95c76025d1421015ac8424b70",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1e8328749123b2d496f9f28395744b24ad47b17784208a3d3eeddc52667ae367"
+      }
     },
     {
       "id": "fractal-art/menger-sponge",
@@ -6180,7 +6410,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "457ee5091ff2d6b32408a3cda2d5977bb542de6d460a3e2eb57bc626159b7fd1"
+      "sha256": "457ee5091ff2d6b32408a3cda2d5977bb542de6d460a3e2eb57bc626159b7fd1",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "cec699f47c2391d0592001de22f19dcbb13a7bda26ba3fb5c606a9cd479a359d"
+      }
     },
     {
       "id": "fractal-art/recursive-fern",
@@ -6197,7 +6432,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "9d10574e14b7bad684b428aa170bd14590cdecdbcf729b90203cf5541189b50b"
+      "sha256": "9d10574e14b7bad684b428aa170bd14590cdecdbcf729b90203cf5541189b50b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1b6873c18671adf63e6a76871b7e6b3f95780e92fa870ae0b6a78764ffce0973"
+      }
     },
     {
       "id": "fractal-art/recursive-flame",
@@ -6214,7 +6454,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "fe1be48f755f423d5a86fb24a387a65af83c45f503a16eb14d7ceced289204b5"
+      "sha256": "fe1be48f755f423d5a86fb24a387a65af83c45f503a16eb14d7ceced289204b5",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "bb1dcb0137247e8312bc6a55e65bc2e6ffb0e1977cc5571fca90b9ade49e0eac"
+      }
     },
     {
       "id": "fractal-art/seahorse-valley",
@@ -6231,7 +6476,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "01cc4fb61230c781acf5ed89161a89527ad8e6e64eebd81432f4293bbadd6a5c"
+      "sha256": "01cc4fb61230c781acf5ed89161a89527ad8e6e64eebd81432f4293bbadd6a5c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f3d2d3fd50c789fbb19cab55e1ea2fea6f57db1f0a246252d1b656c794ff50b2"
+      }
     },
     {
       "id": "fractal-art/sierpinski-pyramid",
@@ -6248,7 +6498,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "5075ce3ad416144adf1de492afbc21c16ca63d1fc7fd6a25bc17594fbd90d500"
+      "sha256": "5075ce3ad416144adf1de492afbc21c16ca63d1fc7fd6a25bc17594fbd90d500",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2b12873da216868b577d80b3407a4eaa572a272dab5c029f56ce9790bee68555"
+      }
     },
     {
       "id": "kaleidoscope/amethyst-flower",
@@ -6265,7 +6520,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b01848fc4f7dc7b3f6a12aca227cc1815eb302f469d5c54f1aa22d3f90142b3c"
+      "sha256": "b01848fc4f7dc7b3f6a12aca227cc1815eb302f469d5c54f1aa22d3f90142b3c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1c44b107e4700a331d6f50fb7e3183d42429d50f51891fa6dde710942d37dce1"
+      }
     },
     {
       "id": "kaleidoscope/citrus-geometry",
@@ -6283,7 +6543,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "86d2ddad2a3b32be4d330f6c3c8a09be307df56684830a6059b443b749ace473"
+      "sha256": "86d2ddad2a3b32be4d330f6c3c8a09be307df56684830a6059b443b749ace473",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "52e30f44f1f35d07b0fe74800a73da4f624040d6deca07c928f1ee27cf5d065d"
+      }
     },
     {
       "id": "kaleidoscope/emerald-mosaic",
@@ -6301,7 +6566,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "03189db86a2195a74107ef30d32c274b52835ede24d10e9f288de8f34e0a3a94"
+      "sha256": "03189db86a2195a74107ef30d32c274b52835ede24d10e9f288de8f34e0a3a94",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "41b92081126ef319f2aa055d50a8e5805ef671c3bdbe7e967a585634e25f27f7"
+      }
     },
     {
       "id": "kaleidoscope/feather-rosette",
@@ -6318,7 +6588,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "51cf22fbc8512415edb3635fa341ac8b25a17ec671b0bd5e65737119b1fd1300"
+      "sha256": "51cf22fbc8512415edb3635fa341ac8b25a17ec671b0bd5e65737119b1fd1300",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "e0bfff9036febbe97c06de6bc8db8aad20fc289ccc55937f7e87f1f03b0e0c69"
+      }
     },
     {
       "id": "kaleidoscope/jade-gears",
@@ -6335,7 +6610,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "077d3fc47600556b5839d7ccd1df6fbac35c1b5d888ebaf635239da96aff08f8"
+      "sha256": "077d3fc47600556b5839d7ccd1df6fbac35c1b5d888ebaf635239da96aff08f8",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "dc998bf9adea1a3a5dd2712e15a65b78980b7703ffe925647d1f5b31cdbd2afc"
+      }
     },
     {
       "id": "kaleidoscope/lotus-mandala",
@@ -6353,7 +6633,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "edeca87775ce3ecbbf02996fd1945e5a543d6d8944d21de8a4c642f9076e61dd"
+      "sha256": "edeca87775ce3ecbbf02996fd1945e5a543d6d8944d21de8a4c642f9076e61dd",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2727e785f1f84ffe68207f5f102332944f66217063a3567f8ed3c5f5355377d8"
+      }
     },
     {
       "id": "kaleidoscope/ruby-star",
@@ -6370,7 +6655,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "010592f58b825308629e0c884bd0b1266664e54c129113b3635a912a0a5ee1b7"
+      "sha256": "010592f58b825308629e0c884bd0b1266664e54c129113b3635a912a0a5ee1b7",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f5688481eaa29905c97b203da7ecb28ae703f797be668f3cca14b50cfb0448eb"
+      }
     },
     {
       "id": "kaleidoscope/snow-star",
@@ -6387,7 +6677,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6034fc28f51a8b403a257601dfd179edbe44bbd86b9e28c41b50b96e2f3d431e"
+      "sha256": "6034fc28f51a8b403a257601dfd179edbe44bbd86b9e28c41b50b96e2f3d431e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "068d347b1ed19bfec7a23dc2743b1ac56eade4361bb94f40dc5903186463b008"
+      }
     },
     {
       "id": "kaleidoscope/solar-wheel",
@@ -6404,7 +6699,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1b38b0e7843c874994ed762861170b103de7245768ad4872e557b718ab75a65b"
+      "sha256": "1b38b0e7843c874994ed762861170b103de7245768ad4872e557b718ab75a65b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "962da06dfb339df668c791f97753f7bf906c038ba9697ef6caeb5fc2f3edd1ab"
+      }
     },
     {
       "id": "kaleidoscope/wing-mosaic",
@@ -6421,7 +6721,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ef530a517e765971fce1cce4325582252100eb3e89c5fc27e2263451b05a3c9a"
+      "sha256": "ef530a517e765971fce1cce4325582252100eb3e89c5fc27e2263451b05a3c9a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5ece67f5a72259b4150ffa93bb4791986b1f2332b985e890aa8cd0042c92a720"
+      }
     },
     {
       "id": "silhouettes/cliff-hiker",
