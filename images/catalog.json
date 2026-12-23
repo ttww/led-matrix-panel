@@ -4280,7 +4280,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "a986e7926defd7fc27f7ed17decd0dc8ee411acff35dd4621c180fe9e4eb0fb5"
+      "sha256": "a986e7926defd7fc27f7ed17decd0dc8ee411acff35dd4621c180fe9e4eb0fb5",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "fe3dc3cc4dcb5975571ac4b912cafe1cdd42e0fac06d648513deea6a4443f6ac"
+      }
     },
     {
       "id": "space/comet-tail",
@@ -4297,7 +4302,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "bb6e0072a43a5594b1e0581edb154d59c3e370222d5d1ab0d92fc9196e607b0d"
+      "sha256": "bb6e0072a43a5594b1e0581edb154d59c3e370222d5d1ab0d92fc9196e607b0d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "243164873c2582952e971cbbe56d9cb06e02331c6c9e321c6e431815ade1a249"
+      }
     },
     {
       "id": "space/emission-nebula",
@@ -4314,7 +4324,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "258ecacd3e648520a7d217c18ba86237da59e427afceb8a3ce5441b653dd717f"
+      "sha256": "258ecacd3e648520a7d217c18ba86237da59e427afceb8a3ce5441b653dd717f",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "8894e7769b5a0cc7ed068ea80c4898285c7e3d65d33c04fd3ee1ca9a2b901395"
+      }
     },
     {
       "id": "space/lunar-rover",
@@ -4331,7 +4346,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1a966980c2b295adf70b33af9a49f342f52c587c77445a1bca49a0825ef36e67"
+      "sha256": "1a966980c2b295adf70b33af9a49f342f52c587c77445a1bca49a0825ef36e67",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "9108aca79f273d9cd933307da128032b5b3900cdf7f8fb8f9d92a7da6fd8927b"
+      }
     },
     {
       "id": "space/orbital-station",
@@ -4348,7 +4368,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b802ec974ef30f1716691be3898716d7c1b44819f4c9a11e8b064ee5bdbeee33"
+      "sha256": "b802ec974ef30f1716691be3898716d7c1b44819f4c9a11e8b064ee5bdbeee33",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "b8407d809be86612245ee264c382ef78406c1316845212b32b00306e0f364344"
+      }
     },
     {
       "id": "space/red-crescent",
@@ -4365,7 +4390,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6a3b41a4cbde2661d775a58b19b72371f48f84843984dee7a7b7410cb3eefcf1"
+      "sha256": "6a3b41a4cbde2661d775a58b19b72371f48f84843984dee7a7b7410cb3eefcf1",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f5cf108fb1a71def1f9a868fded3356f84a0806ca138183a76f6c87cb2479f27"
+      }
     },
     {
       "id": "space/ringed-planet",
@@ -4382,7 +4412,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "53097096984c620064c7f591d3fe6e11e0dada86b283303064461bba3a11abdb"
+      "sha256": "53097096984c620064c7f591d3fe6e11e0dada86b283303064461bba3a11abdb",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "d5cff1bb06b3c9d8921d060debd5700aed315248ee60ad27335a445bdd6f7c9e"
+      }
     },
     {
       "id": "space/solar-flare",
@@ -4399,7 +4434,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "10ade104d416885d05e9f38badee4f4769d80ad2ffbac14622e70d0acc3a0982"
+      "sha256": "10ade104d416885d05e9f38badee4f4769d80ad2ffbac14622e70d0acc3a0982",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "aa1791a70f67fea707c368352ce517d514b896a542461029b0e11931875c542d"
+      }
     },
     {
       "id": "space/spiral-galaxy",
@@ -4416,7 +4456,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "5e74c665cb2e99c4492828b0d906466c7595beb2d6f8e15fec2d3fc1d448e6b3"
+      "sha256": "5e74c665cb2e99c4492828b0d906466c7595beb2d6f8e15fec2d3fc1d448e6b3",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "69146d1716b3275533f25f37b9069bb167a57353a7f6cd970bc27b30b0826141"
+      }
     },
     {
       "id": "space/stellar-nursery",
@@ -4433,7 +4478,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "bba611a2dc6dbc394e85708bbdd26dad94ad1ba76a972215ac8ab95941c7880e"
+      "sha256": "bba611a2dc6dbc394e85708bbdd26dad94ad1ba76a972215ac8ab95941c7880e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "cb47c8867b29b1bf00a9f99c36311396e11f9bd4ad6398ddec478dc2006858fd"
+      }
     },
     {
       "id": "wildlife/alpine-ibex",
@@ -4840,7 +4890,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "cc13c8228c38773feda5cd71b21926111f03c3c41c12b0d946fabc784fc6b9fd"
+      "sha256": "cc13c8228c38773feda5cd71b21926111f03c3c41c12b0d946fabc784fc6b9fd",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1bdec4fef8dab42be890da33be3d44d92c0c661644a8c45f4a1cd18c42a3672b"
+      }
     },
     {
       "id": "travel/cappadocia-balloons",
@@ -4857,7 +4912,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "7fe5dd7532d4a39d0b2aacae8a6dc66230fa684cab6edad709aff98a3a626ea0"
+      "sha256": "7fe5dd7532d4a39d0b2aacae8a6dc66230fa684cab6edad709aff98a3a626ea0",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "601a42a5f06916db63785db5eeb405d13590e7dca69a941ebb7d3a102ab65270"
+      }
     },
     {
       "id": "travel/desert-caravan",
@@ -4874,7 +4934,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "142807d0b585e0eb0d7838861308c60bc04fd7c590da5dcab76596d52c80f173"
+      "sha256": "142807d0b585e0eb0d7838861308c60bc04fd7c590da5dcab76596d52c80f173",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "51c1bfa060697c75bcc792682c80feb3ca14a50810c231e0c7b6b26989b4c379"
+      }
     },
     {
       "id": "travel/lisbon-tram",
@@ -4891,7 +4956,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "db59432fb4f6501e3287059525dcb37a7c5a96e81368f3c2d3991bb6d9ef4d73"
+      "sha256": "db59432fb4f6501e3287059525dcb37a7c5a96e81368f3c2d3991bb6d9ef4d73",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "7ff7d5aefcac08c501be89d2d1a213e568412fe5317c5bbf40017a30f0cceb4f"
+      }
     },
     {
       "id": "travel/petra-treasury",
@@ -4908,7 +4978,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ff1f640ffa0141c78d42d97458ec9d66ebec882f3a3e6bc0e88adc8ff5ad2941"
+      "sha256": "ff1f640ffa0141c78d42d97458ec9d66ebec882f3a3e6bc0e88adc8ff5ad2941",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "8aa9924f9201a662009c88ff78022206004263c64862fba8d067cf85ae562a6d"
+      }
     },
     {
       "id": "travel/rio-bay",
@@ -4925,7 +5000,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "512cf4ca0d23435f62c94c57eca9aef46ca3c7c25b8116ce82ac28bbc790f504"
+      "sha256": "512cf4ca0d23435f62c94c57eca9aef46ca3c7c25b8116ce82ac28bbc790f504",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "9c4901c74d6d14954918781cd54c34968ab5f9f117c625ea47b687f0ae601ef8"
+      }
     },
     {
       "id": "travel/santorini",
@@ -4942,7 +5022,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ba5071bfa0a0e46b661cfd8fdbf97b2e2b1da127218e3a8907650471e03dcb53"
+      "sha256": "ba5071bfa0a0e46b661cfd8fdbf97b2e2b1da127218e3a8907650471e03dcb53",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "7537d84c7a662dd65ec097e529091af5b361c19cf7d3bc6fd7ffd50fdaaf1bb1"
+      }
     },
     {
       "id": "travel/sydney-sails",
@@ -4959,7 +5044,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "94128cb30d79ac4c220faabbca9cadb7b23623c8524ba997cff4957d89112614"
+      "sha256": "94128cb30d79ac4c220faabbca9cadb7b23623c8524ba997cff4957d89112614",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "68511b0fb8ada269640c5565881a4eb9f2abe7e74473a198da0a79f4a8c79972"
+      }
     },
     {
       "id": "travel/tulip-mill",
@@ -4976,7 +5066,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "15b26a0fa13f728256e3e81753d823254e68113772c61783cdeb94ef17d6b44e"
+      "sha256": "15b26a0fa13f728256e3e81753d823254e68113772c61783cdeb94ef17d6b44e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f1eedaea0845e71b04167e2a5c9c70ff0274a3631b2bcabf0a50946a1082289f"
+      }
     },
     {
       "id": "travel/venice-canal",
@@ -4993,7 +5088,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6717e43743c9f87ae4a4798f2683fecaab3a0e1f7ff55a4a5a6a4eb6c475fdd3"
+      "sha256": "6717e43743c9f87ae4a4798f2683fecaab3a0e1f7ff55a4a5a6a4eb6c475fdd3",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "c6150ed847e211fded7d779abf50f24350504529e37b93cda10fd833dc4d1e97"
+      }
     },
     {
       "id": "neon-city/arcade-night",
@@ -5230,7 +5330,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "44d14b94c9da5a534e0ae85a275c17c539f6c1d432a4fbe0c22b0ddadf5eba6e"
+      "sha256": "44d14b94c9da5a534e0ae85a275c17c539f6c1d432a4fbe0c22b0ddadf5eba6e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "6f54c8e699955ebc30496953c9b3823bbd2d17bc4015f4522a2869a68498f071"
+      }
     },
     {
       "id": "stained-glass/emerald-hummingbird",
@@ -5247,7 +5352,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8b7c125f568c304c98922696a3e117d68643703f70442621fbcca740b25d3177"
+      "sha256": "8b7c125f568c304c98922696a3e117d68643703f70442621fbcca740b25d3177",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "429c5043799957f5197ec0685994053d47f1e29efd7cfa9c52a71a692ca05da2"
+      }
     },
     {
       "id": "stained-glass/glass-fox",
@@ -5264,7 +5374,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b99e9fa36de4b4f9e9b91f565d37492a01e580fb61f6a93f1887404ccbc1af23"
+      "sha256": "b99e9fa36de4b4f9e9b91f565d37492a01e580fb61f6a93f1887404ccbc1af23",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0ee8f00212a0d1be19fb2c68534da93bf4c57a04ec808054630687dfb46812e2"
+      }
     },
     {
       "id": "stained-glass/glass-magnolia",
@@ -5281,7 +5396,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "f837ee0a13d273e3e373931f774be764ef0628d3c54fa2827321c7e9d5675f4e"
+      "sha256": "f837ee0a13d273e3e373931f774be764ef0628d3c54fa2827321c7e9d5675f4e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f14a705aaf3aac6c5badfd4f05e2d0a4c5ddab5e434c28405c0d0f40e37848f4"
+      }
     },
     {
       "id": "stained-glass/glass-sailboat",
@@ -5298,7 +5418,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "41a6101a557f64b93142f29779422f6fddce2d7a8a2e22e40757644e54ccde6e"
+      "sha256": "41a6101a557f64b93142f29779422f6fddce2d7a8a2e22e40757644e54ccde6e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "fce6e2a7bb5886dc03849ae164bae74193b8dca69b3922e992296dd8597677fc"
+      }
     },
     {
       "id": "stained-glass/glass-sunflower",
@@ -5315,7 +5440,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ece10751b446288231d3533fc3ccc1a9febd83375ccb9321d21d99c0fc95ee7b"
+      "sha256": "ece10751b446288231d3533fc3ccc1a9febd83375ccb9321d21d99c0fc95ee7b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "dbbb11873788399be1d8311af80e5a4ca3cc6a3efea0191f7ebe33d053a25783"
+      }
     },
     {
       "id": "stained-glass/moon-and-star",
@@ -5332,7 +5462,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8e43ea35670c5d5bab7b5f7fdc2db9c688f553722d93b04006b0b0cfa2a4c9b7"
+      "sha256": "8e43ea35670c5d5bab7b5f7fdc2db9c688f553722d93b04006b0b0cfa2a4c9b7",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3dc6438c062276a488dc3be1bc12084a30d5301d94f8322027f367a95232ef6d"
+      }
     },
     {
       "id": "stained-glass/rainbow-trout",
@@ -5349,7 +5484,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "7a14ab2c3069bfcef8d3fce973c184548697d9066a9d5a6ddea8fa9f2a5be2ec"
+      "sha256": "7a14ab2c3069bfcef8d3fce973c184548697d9066a9d5a6ddea8fa9f2a5be2ec",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "abf9a4fdfab422ef0f4fd277d8033509e560a78a978622d26e8b8a2ee2dc0e33"
+      }
     },
     {
       "id": "stained-glass/sapphire-ram",
@@ -5366,7 +5506,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "363a8d8bde726305be9f762587e70f2c2c8a84925fa6bab6b051fb084df45976"
+      "sha256": "363a8d8bde726305be9f762587e70f2c2c8a84925fa6bab6b051fb084df45976",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3c39c07134bc30a92e6d56ca9baf15114557a33047be538cea40359c95770b88"
+      }
     },
     {
       "id": "stained-glass/scarlet-phoenix",
@@ -5383,7 +5528,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "5b14ed3040cae4070673e0d9bb12d666c0560f9f0190b0f8daa991e99de87b43"
+      "sha256": "5b14ed3040cae4070673e0d9bb12d666c0560f9f0190b0f8daa991e99de87b43",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4a1df5da5915ff2c966f451be2cf8c2afcbebb524af45eb3cf05cb33d375db1f"
+      }
     },
     {
       "id": "science/ammonite-fossil",
@@ -5400,7 +5550,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "225d57f84b2010e2283bcb84ee880bbfaab33e1601b4321b8b7c0c33f78b2dcc"
+      "sha256": "225d57f84b2010e2283bcb84ee880bbfaab33e1601b4321b8b7c0c33f78b2dcc",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "87949c5edb23faed3d6f8db7e97ed97fc703106c48fae17b0952273b4edd92b3"
+      }
     },
     {
       "id": "science/atomic-orbits",
@@ -5417,7 +5572,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "83f519aaaeed6a692da0f8aa1fd72455030669fe46e371a1d633fdfd0f38c1fa"
+      "sha256": "83f519aaaeed6a692da0f8aa1fd72455030669fe46e371a1d633fdfd0f38c1fa",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "ffa29fdfeaf7f324d8c794202fcf73edecbd3d1318957d1b6eed64168ccaec81"
+      }
     },
     {
       "id": "science/brass-microscope",
@@ -5434,7 +5594,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "4a814081ea3186b19f017060a5ff0f3eb1e98a9809340071c83b76b652156f05"
+      "sha256": "4a814081ea3186b19f017060a5ff0f3eb1e98a9809340071c83b76b652156f05",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "ada80457c40e8b8969970dacdfce60c7bd44ab7c0b4c6996d116d627071a2285"
+      }
     },
     {
       "id": "science/copper-coil",
@@ -5451,7 +5616,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "77d70bde0f58255d574b34db0f0fa9504436a6c2c7f62ca85b0a3613e8aacb65"
+      "sha256": "77d70bde0f58255d574b34db0f0fa9504436a6c2c7f62ca85b0a3613e8aacb65",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "06034ecface40d08884ceb2ecc6bcdcbeeeae52050aeebb360f60ad8836e556b"
+      }
     },
     {
       "id": "science/double-helix",
@@ -5468,7 +5638,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "047aa9a6419d47542f1e4950eff93495c2b2217e1eb985893150f43b7ee1d936"
+      "sha256": "047aa9a6419d47542f1e4950eff93495c2b2217e1eb985893150f43b7ee1d936",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "d3ccd1ea4c6001181eecc915c044d0b3689813b732499e86e1f3174b68ff107e"
+      }
     },
     {
       "id": "science/earth-layers",
@@ -5485,7 +5660,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "2865d3bce80a3f97614177b636e48cf6875f62c2569955c083112407305eafc4"
+      "sha256": "2865d3bce80a3f97614177b636e48cf6875f62c2569955c083112407305eafc4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "25c0be81c5e5fa4cfdecc7251b7d6d6160ac6053da7d212ba072154b2f3f9aee"
+      }
     },
     {
       "id": "science/glass-flasks",
@@ -5502,7 +5682,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "4252d45d0789ba3ad13a86da8b2c711f9dea1a68802a2b1ccb77564ff8443239"
+      "sha256": "4252d45d0789ba3ad13a86da8b2c711f9dea1a68802a2b1ccb77564ff8443239",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "008e56a671d36b05d1d84cf1adfc292e5c8fe3c7858a3eaba3cc1e6c7fd3ff07"
+      }
     },
     {
       "id": "science/gyroscope",
@@ -5519,7 +5704,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e643569f2619a341c829f1b276a692b6d80b58c8f8f376027709f81ba9e6a869"
+      "sha256": "e643569f2619a341c829f1b276a692b6d80b58c8f8f376027709f81ba9e6a869",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "8291ec1867a749d918c46274003f723629c3423748be67f4afdeb22a5f0f0ff8"
+      }
     },
     {
       "id": "science/leaf-veins",
@@ -5536,7 +5726,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "4f0ca042cf6a4708116d506202e7deba4d40a30b366af45a58874b28d8486175"
+      "sha256": "4f0ca042cf6a4708116d506202e7deba4d40a30b366af45a58874b28d8486175",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3135a746dab2ddbbbe43d385fc5e1aa65940f1ead04d9656dd208b98ee2051e8"
+      }
     },
     {
       "id": "science/magnetic-field",
@@ -5553,7 +5748,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "725b777e700a4b21e18a5ce57cfef1a7e3d9eb6d02af614eaf3d72dcff8f05eb"
+      "sha256": "725b777e700a4b21e18a5ce57cfef1a7e3d9eb6d02af614eaf3d72dcff8f05eb",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "088da4b54b5e093b3dbf1aa8fe7a7a1a516e850f135058db33ac598016aa527c"
+      }
     },
     {
       "id": "science/mineral-spectrum",
@@ -5570,7 +5770,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "0ae31481bf91c2eaf974fab2cf648d68641e4b165342b5384878e4bd1d7215c6"
+      "sha256": "0ae31481bf91c2eaf974fab2cf648d68641e4b165342b5384878e4bd1d7215c6",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1d14825b2d0a66a480c853b2a8e64da7516c4ea7ca25d9a81c4a943564943869"
+      }
     },
     {
       "id": "science/neural-spark",
@@ -5587,7 +5792,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "c8321f4c8e549728916032c1f9b256dab14dc97f3149dfc99d97525048807ed9"
+      "sha256": "c8321f4c8e549728916032c1f9b256dab14dc97f3149dfc99d97525048807ed9",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "d0ddcb2f2a830add3f1a4301630338b2871030265fbb6c31cf30e3c3ad1af14c"
+      }
     },
     {
       "id": "science/particle-tracks",
@@ -5604,7 +5814,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "dbd466a833c816d0f26d2615a951181e009fcd87722308811c2390a8f78948be"
+      "sha256": "dbd466a833c816d0f26d2615a951181e009fcd87722308811c2390a8f78948be",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "526c5c41fde09091f313ce0906625027d6799e590a13525f121b38c42e33f14e"
+      }
     },
     {
       "id": "science/plasma-globe",
@@ -5621,7 +5836,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e8bd42c66393e89474cae40c3cd07b7f6c6ec70daf403a4afdc9c12395242b03"
+      "sha256": "e8bd42c66393e89474cae40c3cd07b7f6c6ec70daf403a4afdc9c12395242b03",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "e629c9d7e5dbbc67c06717db78336269be5359b32cc99c1ff2dedbeec61b7f9f"
+      }
     },
     {
       "id": "science/pollen-world",
@@ -5638,7 +5858,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "aa69780be15b2d06c3772bb095f03493238d56241204464e0f0366a8f615507c"
+      "sha256": "aa69780be15b2d06c3772bb095f03493238d56241204464e0f0366a8f615507c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "8e3e8774aafd7bf2315e21a4966ac56c2ea1ba1684d9c8b550e0ff1bf12a44af"
+      }
     },
     {
       "id": "science/prism-light",
@@ -5655,7 +5880,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "9f5cc473d27a6178ef2c52e8889bfad82fb498f4641f944ce6bc0d3f16c59b56"
+      "sha256": "9f5cc473d27a6178ef2c52e8889bfad82fb498f4641f944ce6bc0d3f16c59b56",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "00e724a1cd58175d1d6072fb50438dbbe49ff85f422ec53514a91f913ff72c20"
+      }
     },
     {
       "id": "science/radio-dish",
@@ -5672,7 +5902,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8dd377c7738f8060ad85efc702f138bd9e95237048cb086919acb473a3e2e3ad"
+      "sha256": "8dd377c7738f8060ad85efc702f138bd9e95237048cb086919acb473a3e2e3ad",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "18a8b4f3bb22255502470fac6c84350ebf6ae933e645b9871180441353aadc21"
+      }
     },
     {
       "id": "science/snow-crystal",
@@ -5689,7 +5924,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "fe593d391d36eee9affa4a0f131f468d95b0f5a758a2d5684fb5b7a29d823fe6"
+      "sha256": "fe593d391d36eee9affa4a0f131f468d95b0f5a758a2d5684fb5b7a29d823fe6",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "123b0e88451ad7756b8c11f6e9ec2fdacebdfeeb72d835ca9205f03e29c488d4"
+      }
     },
     {
       "id": "science/solar-eclipse",
@@ -5706,7 +5946,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6d537b3b210cca203d02ede32017fb00b8258d2fb4bef16fb7ef1e24a71177df"
+      "sha256": "6d537b3b210cca203d02ede32017fb00b8258d2fb4bef16fb7ef1e24a71177df",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "b30971f405553fe49e443bae450b450a65b6cfc322c4be9703c78bf013cb850a"
+      }
     },
     {
       "id": "science/wave-ripples",
@@ -5723,7 +5968,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "cc4980fcdad0659abaee49340d67b75e5c6bdd8d694254b82b6ac49457c45bdf"
+      "sha256": "cc4980fcdad0659abaee49340d67b75e5c6bdd8d694254b82b6ac49457c45bdf",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "687c3b3a0c19ed9598338dae8862e1c0e61588a2dac80674c9777011934b58cb"
+      }
     },
     {
       "id": "bioluminescence/anglerfish",
@@ -6843,7 +7093,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b8d39e3acadee0c0484c2e95a4b10d0125d6779b59714aa7102537a59cd26f2a"
+      "sha256": "b8d39e3acadee0c0484c2e95a4b10d0125d6779b59714aa7102537a59cd26f2a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "80859b9aee7f6dec29fa066653cf7a66fb62781f0b7843afba4f3cde79f64c08"
+      }
     },
     {
       "id": "silhouettes/flamingo-pool",
@@ -6860,7 +7115,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "06246fa8c83eab721d8726422392472a199e298af142fef7d0d47ff7cc881571"
+      "sha256": "06246fa8c83eab721d8726422392472a199e298af142fef7d0d47ff7cc881571",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0bf741b574e58c249f32dcb9fd78ae3bd80032d8f32d59629e48bccaf3ae3e68"
+      }
     },
     {
       "id": "silhouettes/flying-geese",
@@ -6877,7 +7137,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "45da0ee08b192996830302e7abd5ae7676215fe6bdb927bc3fa0b5dfb564412d"
+      "sha256": "45da0ee08b192996830302e7abd5ae7676215fe6bdb927bc3fa0b5dfb564412d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3c3a68c426fc72b9ccb6ce0a36db2d4ac4dc3a20e66968a0c65e07b85ff28b5e"
+      }
     },
     {
       "id": "silhouettes/howling-wolf",
@@ -6894,7 +7159,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "60ce5657aa67cea692ed124e804441a9c6f89528afa9d678102be84ee0b2a2cc"
+      "sha256": "60ce5657aa67cea692ed124e804441a9c6f89528afa9d678102be84ee0b2a2cc",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0074c209162c9d5b25141f2eff0502808656ff4ccc6f9921ed0033f120b57747"
+      }
     },
     {
       "id": "silhouettes/lone-rider",
@@ -6911,7 +7181,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "c752f841d3361a692e69191e04cc24da9cf4b12ed468bc2b787122faca87d433"
+      "sha256": "c752f841d3361a692e69191e04cc24da9cf4b12ed468bc2b787122faca87d433",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "d629eae91cf86a1e7b53a80cb40e389e9adb08445080a76627074f039002aa00"
+      }
     },
     {
       "id": "silhouettes/moon-cyclist",
@@ -6928,7 +7203,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8c0e3e5f69f5c643d0277fd1c52c71c84b40bdb8c568b433b5a817b0c2dc2c5b"
+      "sha256": "8c0e3e5f69f5c643d0277fd1c52c71c84b40bdb8c568b433b5a817b0c2dc2c5b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "52458549eb5682469b17022832010a802b37ef8274d1b08a3bbd3e564ed5373c"
+      }
     },
     {
       "id": "silhouettes/moon-voyage",
@@ -6945,7 +7225,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "0b417063d6a04b3d2cb36ff05e52675320d13ffb263e3b90127a112e327d1d10"
+      "sha256": "0b417063d6a04b3d2cb36ff05e52675320d13ffb263e3b90127a112e327d1d10",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "394a6375e0199005e4910f6c72d1ba1147d4cdff48c085e0d61d5b45182d62cd"
+      }
     },
     {
       "id": "silhouettes/palm-hammock",
@@ -6962,7 +7247,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6e9b6c92f18d7080bc6a5d96d788ad7d671fc7a5563290e9642e3cb48efa2601"
+      "sha256": "6e9b6c92f18d7080bc6a5d96d788ad7d671fc7a5563290e9642e3cb48efa2601",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "a9b23bd8e6916aa5ab3883da4b6332f9d6bbc43e3cd3127b2799ab90f87a1281"
+      }
     },
     {
       "id": "silhouettes/savanna-sunset",
@@ -6979,7 +7269,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "163bb6f2732efde1894a4d624d365b4db9a28c0900cca8719697edba59b8dd07"
+      "sha256": "163bb6f2732efde1894a4d624d365b4db9a28c0900cca8719697edba59b8dd07",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0a120ec247a24767b373684917696194accac87f730c377907229e3f2e189a9f"
+      }
     },
     {
       "id": "silhouettes/sunset-dancer",
@@ -6996,7 +7291,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "77693ee7945dc319f3a23c5f5d5f7e64821824c9bfcadd0f3dcea1466ab83a5f"
+      "sha256": "77693ee7945dc319f3a23c5f5d5f7e64821824c9bfcadd0f3dcea1466ab83a5f",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "094a11ef4c849919a48e460e82bfffca1fa6744aa1ea9a5364f707c19cd20590"
+      }
     },
     {
       "id": "macro/blue-eye",
