@@ -4500,7 +4500,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "2f274e179b02703bcf875a6baabc182558b1bee2399d4f5b646caa6491dd7bb0"
+      "sha256": "2f274e179b02703bcf875a6baabc182558b1bee2399d4f5b646caa6491dd7bb0",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f3a308669698f3d77abc7ce659cf672938be5e7422ae1a65f164fbb1fc3f2e0d"
+      }
     },
     {
       "id": "wildlife/bamboo-panda",
@@ -4517,7 +4522,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e48e7c9f7b340e2160a82a390f036a8551bfc3015d1eb523105de0c54c5d7a03"
+      "sha256": "e48e7c9f7b340e2160a82a390f036a8551bfc3015d1eb523105de0c54c5d7a03",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3445e3a1f1708977a38949993ba2fee8d88ff3a6ca0f02d15398afc1880d368c"
+      }
     },
     {
       "id": "wildlife/elephant-dawn",
@@ -4534,7 +4544,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "567eaad658800deda7776032d592441b066c3e749ea36c1b7578bfbfb52da8da"
+      "sha256": "567eaad658800deda7776032d592441b066c3e749ea36c1b7578bfbfb52da8da",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2440c09b00c40e3c147eaf9658f3115c0a71024e2d7baa41d97648ce0e775841"
+      }
     },
     {
       "id": "wildlife/jungle-tiger",
@@ -4551,7 +4566,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "7efed0152992941e0da8e82d59f6c79e3e9caf87458ecf988c3a67f1438f35e9"
+      "sha256": "7efed0152992941e0da8e82d59f6c79e3e9caf87458ecf988c3a67f1438f35e9",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5ca3c759cd2c782c5c898d7ac141202591df5134ff5f7cf646ffa58b3663fe14"
+      }
     },
     {
       "id": "wildlife/kingfisher",
@@ -4568,7 +4588,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "d4a8e66ca10ef3123543766fa11180d9c09b7b7dc138dc28bcc68e7b12e38694"
+      "sha256": "d4a8e66ca10ef3123543766fa11180d9c09b7b7dc138dc28bcc68e7b12e38694",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "27c26f95ad8ace7493a060433d36bb4a0c6d0cbfdb6605a55fb57e7760c11ce5"
+      }
     },
     {
       "id": "wildlife/puffin",
@@ -4585,7 +4610,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6707edb0aecf03a96c867b5c046e396ac3f529b62c4f19ecf5e3528026e08c87"
+      "sha256": "6707edb0aecf03a96c867b5c046e396ac3f529b62c4f19ecf5e3528026e08c87",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "875ab7045e9d922b942673aa8b713810e93c8b989a3e30d0623af7092c6d912e"
+      }
     },
     {
       "id": "wildlife/red-panda",
@@ -4602,7 +4632,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "f34defee49651c08006228b52fc5ff0b327efd2539fe4faf33879a5dcd67e765"
+      "sha256": "f34defee49651c08006228b52fc5ff0b327efd2539fe4faf33879a5dcd67e765",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4603945488337df869eb2ecd3b70a6d9e93e2fee8db0195c6c15ddd0b882293c"
+      }
     },
     {
       "id": "wildlife/scarlet-macaw",
@@ -4619,7 +4654,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6ba41a4080ab8d5acbfe0a155ab8f50eabd8b7d320c30da53610b00e92d90320"
+      "sha256": "6ba41a4080ab8d5acbfe0a155ab8f50eabd8b7d320c30da53610b00e92d90320",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5aaab51994e47ee1b7132ef5d77fb01b0ebde40e6a2e5e8e9f84bdb4e8ab7865"
+      }
     },
     {
       "id": "wildlife/snowy-owl",
@@ -4636,7 +4676,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ed31f5be83a19889f25471566e17b63b5a3f982638efab16659a16a8ae7a440a"
+      "sha256": "ed31f5be83a19889f25471566e17b63b5a3f982638efab16659a16a8ae7a440a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "273c0e0f31fde50a50e78b52b53cc8520b6b58d8ff9d389613067be728896085"
+      }
     },
     {
       "id": "wildlife/winter-fox",
@@ -4653,7 +4698,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "11eec6ed91aeab20c41825311d75e924cbd4e483542cf94e5c1b09a6ca361a5b"
+      "sha256": "11eec6ed91aeab20c41825311d75e924cbd4e483542cf94e5c1b09a6ca361a5b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "51a3589fd500feb55ee651edd0f7961aae4ef86bc924b5bfc379a58fa293df90"
+      }
     },
     {
       "id": "ocean/amber-jellyfish",
@@ -7533,7 +7583,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1c68d13fc19e90c8f1568f64fb713ff798d9eab97e879c8d96c1e9d339fa975c"
+      "sha256": "1c68d13fc19e90c8f1568f64fb713ff798d9eab97e879c8d96c1e9d339fa975c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f6f46e804ed2828e9893b4ee401e508f5ba1ca46542d67dea027a27f62c9f7be"
+      }
     },
     {
       "id": "weather-extremes/cabin-blizzard",
@@ -7550,7 +7605,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "ec2568f2dacaca761a7ace3d3d43af226e92e089ea0504bafcf4e418a0dce9f4"
+      "sha256": "ec2568f2dacaca761a7ace3d3d43af226e92e089ea0504bafcf4e418a0dce9f4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "7d9dc535e785b3a4a11baa6b1752fd8d5de4c37bc96e4a0f7dd7bd95257c5c39"
+      }
     },
     {
       "id": "weather-extremes/city-lightning",
@@ -7567,7 +7627,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3d9e88c814f0b60f5a14efb70cace9901d72f6e6d0aebeeffa75552da7cd166a"
+      "sha256": "3d9e88c814f0b60f5a14efb70cace9901d72f6e6d0aebeeffa75552da7cd166a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0d086178f8a0f353f7f116dd34f1e608f57637e00377b7b3e3cfdd3947f3b90a"
+      }
     },
     {
       "id": "weather-extremes/double-rainbow",
@@ -7584,7 +7649,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "d4580b84ffcd3c919edc342e99bf02437ee29248eac83716e0a3343a503fb3db"
+      "sha256": "d4580b84ffcd3c919edc342e99bf02437ee29248eac83716e0a3343a503fb3db",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "61c53dc4ca72ef97dd9a42b902f362c27ad94ae213892f811204e1e909a68843"
+      }
     },
     {
       "id": "weather-extremes/dust-wall",
@@ -7601,7 +7671,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "37707bf40ea8411c34461f67cb368db1bbdf881addfd1869f1789a4b48119312"
+      "sha256": "37707bf40ea8411c34461f67cb368db1bbdf881addfd1869f1789a4b48119312",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "08b0fc18f8e268037bad3c5df4654fc0765518fc9d2d4acbc99bcc64ce9b3c46"
+      }
     },
     {
       "id": "weather-extremes/hurricane-eye",
@@ -7618,7 +7693,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "83ce9669bcc700d1563828deb68f7c6ca47a3d8909f175b31b45e8bd6e6fb0c9"
+      "sha256": "83ce9669bcc700d1563828deb68f7c6ca47a3d8909f175b31b45e8bd6e6fb0c9",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1bd9bf16d051fbb256434ac1597a0dee0a8f59553be78741caf121b724c04e7c"
+      }
     },
     {
       "id": "weather-extremes/lenticular-cloud",
@@ -7635,7 +7715,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "291735074fe9a0b9637e4a5a0c5de97ac69a8db49da14d8619d92da553f64c3f"
+      "sha256": "291735074fe9a0b9637e4a5a0c5de97ac69a8db49da14d8619d92da553f64c3f",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "30b0b40aafb9630603c6a4b42f4fa0ffdc4db3c3047048b759e7f64709826ec6"
+      }
     },
     {
       "id": "weather-extremes/prairie-tornado",
@@ -7652,7 +7737,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e720a08e6d0193f2f269da3da5db15e95f88f279aa391d57020d02a9e91888b0"
+      "sha256": "e720a08e6d0193f2f269da3da5db15e95f88f279aa391d57020d02a9e91888b0",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "48c06dba3369fffd798e5a1ee2892fb449cac36d3f6658507ea0c7a0253b5969"
+      }
     },
     {
       "id": "weather-extremes/shelf-cloud",
@@ -7669,7 +7759,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "7b8a66182e994d423c4b3f53b9d420e8226c7523efe74c8302f035bc4642d982"
+      "sha256": "7b8a66182e994d423c4b3f53b9d420e8226c7523efe74c8302f035bc4642d982",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2986e0e99838f7df9a3596f7b3b2c6a15d1415fab12dd76e0cf8dba1138e4e02"
+      }
     },
     {
       "id": "weather-extremes/waterspout",
@@ -7686,7 +7781,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "79999ae1033acf512b874b1194d83478fb503ba0e0b9cd40c9bdc6b93d57b5b7"
+      "sha256": "79999ae1033acf512b874b1194d83478fb503ba0e0b9cd40c9bdc6b93d57b5b7",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4ff0fe6003becba438d89a6ab1a137735de3fbf7d088137856ca955991ed24c1"
+      }
     },
     {
       "id": "retro-pixel-art/beach-camper",
