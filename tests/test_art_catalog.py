@@ -1,12 +1,53 @@
 import hashlib
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PIL import Image
 
 from led_matrix.art_catalog import IMAGES, load_catalog, markdown, verify
 from led_matrix.modules.art import ART_STYLES, THEMES, image_title
 
 
 class ArtCatalogTests(unittest.TestCase):
+    def test_optional_wide_sibling_is_verified_without_adding_a_slide(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            master = root / "theme/test.png"
+            wide = master.parent / "wide" / master.name
+            wide.parent.mkdir(parents=True)
+            Image.new("RGB", (2048, 2048)).save(master)
+            item = {"file": "theme/test.png"}
+            data = {"images": [item]}
+            verify(root, data, refresh=True)
+            self.assertNotIn("wide", item)
+            Image.new("RGB", (3640, 2048)).save(wide)
+            verify(root, data, refresh=True)
+            self.assertEqual(item["wide"]["width"], 3640)
+            self.assertEqual(len(data["images"]), 1)
+            verify(root, data)
+            Image.new("RGB", (3640, 2048), "blue").save(wide)
+            with self.assertRaisesRegex(ValueError, "Stale landscape"):
+                verify(root, data)
+            Image.new("RGB", (1280, 720)).save(wide)
+            with self.assertRaisesRegex(ValueError, "3640 × 2048"):
+                verify(root, data, refresh=True)
+            wide.rename(wide.with_name("unrelated.png"))
+            with self.assertRaisesRegex(ValueError, "Catalog and files differ"):
+                verify(root, data)
+
+    def test_wide_versions_preserve_every_master_pixel(self):
+        for item in load_catalog()["images"]:
+            if "wide" not in item:
+                continue
+            master = IMAGES / item["file"]
+            with self.subTest(file=item["file"]), Image.open(master) as square, \
+                    Image.open(master.parent / "wide" / master.name) as wide:
+                self.assertEqual(wide.size, (3640, 2048))
+                self.assertEqual(wide.mode, square.mode)
+                self.assertTrue(wide.crop((796, 0, 2844, 2048)).tobytes() == square.tobytes(),
+                                "The landscape center differs from the original")
+
     def test_catalog_matches_deployed_masters_and_archive(self):
         data = load_catalog()
         verify(IMAGES, data)

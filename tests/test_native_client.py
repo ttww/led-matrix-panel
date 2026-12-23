@@ -307,6 +307,24 @@ class NativeTests(unittest.TestCase):
         self.scene.draw(self.now + timedelta(minutes=9), 541)
         self.assertEqual(self.scene.audio.enqueue.call_count, 2)
 
+    def test_gallery_matches_each_screen_and_crops_only_the_extra_sides(self):
+        from led_matrix.modules.art import IMAGES_BY_TITLE
+
+        master = IMAGES_BY_TITLE["Rose Arch"]
+        wide = master.parent / "wide" / master.name
+        window = Window("g", "gallery", 0, 0, 128, 128,
+                        settings={"playback": "Single Image", "image": "Rose Arch"})
+        store = AssetStore()
+        for size, source, fit in (((128, 128), master, "fit"), ((800, 480), wide, "fill"),
+                                  ((1280, 720), wide, "fit"), ((1024, 400), wide, "fit")):
+            config = export_window(window, self.root, store, size, self.now)["settings"]
+            token = config["photos"][0].split("/")[1]
+            self.assertEqual(store.paths[token], source)
+            self.assertEqual(config["mode"], fit)
+        window.settings["mode"] = "fit"
+        config = export_window(window, self.root, store, self.size, self.now)["settings"]
+        self.assertEqual(store.paths[config["photos"][0].split("/")[1]], master)
+
     def test_server_exports_one_gallery_slide_and_client_verifies_it(self):
         original = self.root / "source.png"
         Image.new("RGB", (10, 10), "red").save(original)

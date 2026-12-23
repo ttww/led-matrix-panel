@@ -10,7 +10,8 @@ from PIL import Image
 
 from led_matrix.layout import Layout, Window
 from led_matrix.layout_sets import LayoutSets
-from led_matrix.modules.art import COLLECTIONS, image_title, random_image
+from led_matrix.modules.art import COLLECTIONS, artwork_source, image_title, random_image
+from led_matrix.modules.photo import resize_photo
 from led_matrix.modules.gallery import (ALL, BY_COLLECTION, PHOTOS, RANDOM, SINGLE,
                                         STYLES, gallery_slide)
 from led_matrix.registry import MODULES
@@ -28,6 +29,25 @@ def migrate(*windows):
 
 
 class GalleryTests(unittest.TestCase):
+    def test_auto_fills_kiosk_from_wide_art_but_preserves_photos_and_missing_variants(self):
+        size = (800, 480)
+        now = datetime.fromtimestamp(0)
+        master = COLLECTIONS["All"][0]
+        wide = master.parent / "wide" / master.name
+        layer = Window("g", "gallery", 0, 0, 128, 128,
+                       settings={"playback": SINGLE, "image": image_title(master)})
+        expected = resize_photo(wide, size, "fill", 100, Image.Resampling.LANCZOS)
+        frame = render(Layout([layer]), now, 0, Path("."), output_size=size)
+        self.assertEqual(frame.tobytes(), expected.convert("RGB").tobytes())
+        self.assertEqual(frame.info["gallery"]["title"], image_title(master))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "photo.png"
+            Image.new("RGB", (20, 20), "red").save(path)
+            self.assertEqual(artwork_source(path, size, "auto"), (path, "fit"))
+            layer.settings.update(collections=[PHOTOS], photos=[path.name], image="photo:0")
+            frame = render(Layout([layer]), now, 0, path.parent, output_size=size)
+            self.assertEqual(frame.getbbox(), (160, 0, 640, 480))
+
     def test_only_one_gallery_in_new_layouts_and_stock_pair(self):
         names = [w.module for w in Layout.demo().windows]
         self.assertEqual(names.count("gallery"), 1)

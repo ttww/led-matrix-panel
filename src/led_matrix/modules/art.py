@@ -66,9 +66,20 @@ def matching_variant(path, size):
     return variant if variant.is_file() else path
 
 
+def artwork_source(path, size, mode):
+    """Crop only the extra scenery on screens narrower than the 16:9 variant."""
+    if mode != "auto":
+        return path, mode
+    variant = matching_variant(path, size)
+    width, height = size
+    if variant != path and width > height and width * 9 < height * 16:
+        return variant, "fill"
+    return variant, "fit"
+
+
 def art(tile, window, settings, context):
     selection = settings["image"]
-    mode = settings.get("mode", "fit")
+    mode = settings.get("mode", "auto")
     upcoming = None
     if selection in (SLIDESHOW, RANDOM):
         style = settings["style"]
@@ -81,16 +92,14 @@ def art(tile, window, settings, context):
     else:
         image = IMAGES_BY_TITLE[selection]
     original = image
-    if mode == "auto":
-        image = matching_variant(image, tile.size)
-        if upcoming:
-            upcoming = matching_variant(upcoming, tile.size)
-        mode = "fit"
+    size = tile.size if tile is not None else (SIZE, SIZE)
+    image, fit = artwork_source(image, size, mode)
     options = {"cache": context.photo_cache} if getattr(context, "photo_cache", None) else {}
-    if draw_photo(tile, image, mode, 100, context.resample, **options) and getattr(context, "frame_info", None) is not None:
+    if draw_photo(tile, image, fit, 100, context.resample, **options) and getattr(context, "frame_info", None) is not None:
         context.frame_info["gallery"] = ARTWORK_INFO[original].copy()
     if upcoming and tile is not None:
-        prefetch(upcoming, tile.size, mode, context.resample, **options)
+        path, fit = artwork_source(upcoming, size, mode)
+        prefetch(path, size, fit, context.resample, **options)
 
 
 ART = Module(
@@ -98,7 +107,7 @@ ART = Module(
     {
         "image": Field("Image", SLIDESHOW, (SLIDESHOW, RANDOM, *sorted(IMAGES_BY_TITLE))),
         "style": Field("Style", "All", tuple(COLLECTIONS)),
-        "mode": Field("Image mode", "fit", (*IMAGE_MODE.choices, "auto")),
+        "mode": Field("Image mode", "auto", (*IMAGE_MODE.choices, "auto")),
         "background": BACKGROUND,
         "interval": Field("Time per image", 10, bounds=(1, 120), unit="s"),
     },

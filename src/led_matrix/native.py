@@ -11,7 +11,7 @@ from functools import lru_cache
 from threading import Lock, Thread
 
 from .layout_sets import valid_name
-from .modules.art import matching_variant
+from .modules.art import artwork_source
 from .modules.gallery import PHOTOS, SINGLE, gallery_slide
 from .settings import settings_for
 from .sync import MAX_ASSET, assets
@@ -71,7 +71,8 @@ def export_window(window, directory, store, size, now):
         if isinstance(slide, int):
             slide = directory / config["photos"][slide]
         elif slide and config["mode"] == "auto":
-            slide = matching_variant(slide, (window.width * size[0], window.height * size[1]))
+            dimensions = window.width * size[0], window.height * size[1]
+            slide, settings["mode"] = artwork_source(slide, dimensions, config["mode"])
         settings.update(playback=SINGLE, collections=[PHOTOS], photos=[str(slide)] if slide else [],
                         image="photo:0" if slide else "")
     for owner, key in assets(item):

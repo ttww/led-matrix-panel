@@ -200,7 +200,13 @@ the screen until the receiver is updated.
 
 A missing asset is fetched via `GET /client/assets/<sha256>` on the same host's
 HTTP port. The client checks its size and digest before atomic installation.
-A gallery downloads the selected slide on demand. Fonts, images, alarm WAVs
+A gallery downloads the selected slide on demand. With **Image mode → auto**,
+the receiver selects the variant for each client's window. For example, an
+800 × 480 client gets the 3640 × 2048 artwork and crops its outer sides, while the
+square matrix shows the corresponding square master. The client needs no
+local copy of the full artwork collection.
+
+Fonts, images, alarm WAVs
 and the last scene are retained under `/var/lib/ledi-client`. The client
 reuses unchanged layers and skips presentation on an unchanged screen.
 

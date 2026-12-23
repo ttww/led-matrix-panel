@@ -69,5 +69,6 @@ class RenderCacheTests(unittest.TestCase):
     def test_prefetch_wraps_at_end(self, prefetch):
         layout = Layout([Window("art", "art", 0, 0, 100, 50, settings={"style": "Japan"})])
         render(layout, datetime.fromtimestamp(10 * len(COLLECTIONS["Japan"]) - 1), 0, Path("."))
-        prefetch.assert_called_once_with(COLLECTIONS["Japan"][0], (100, 50), "fit",
+        first = COLLECTIONS["Japan"][0]
+        prefetch.assert_called_once_with(first.parent / "wide" / first.name, (100, 50), "fit",
                                          Image.Resampling.LANCZOS)

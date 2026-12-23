@@ -4,7 +4,9 @@ Generated from [images/catalog.json](../images/catalog.json). Edit the JSON and
 run `python3 src/led_matrix/art_catalog.py --refresh` to update this list.
 
 Create new masters at **2048 × 2048 pixels (1:1)** in PNG format.
-Keep wider monitor versions separate from the square originals.
+Store **3640 × 2048** monitor versions under `wide/` next to each master
+using the same filename. Keep the master pixel-identical in the center
+and extend the scene by 796 pixels on each side.
 
 Search across categories for the main subject and setting before adding a motif.
 Titles match the Image menu. Artist names indicate inspiration.

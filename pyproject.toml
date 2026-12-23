@@ -21,4 +21,4 @@ led_matrix = [
     "web/*.html", "web/*.css", "web/*.js",
     "fonts/*/*.ttf", "fonts/*/OFL.txt",
 ]
-"led_matrix.images" = ["catalog.json", "*/*.png", "styles/*/*.png"]
+"led_matrix.images" = ["catalog.json", "*/*.png", "styles/*/*.png", "*/wide/*.png", "styles/*/wide/*.png"]

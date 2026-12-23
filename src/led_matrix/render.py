@@ -8,7 +8,8 @@ from PIL import Image
 from .modules.date_layer import calendar_text
 from .modules.eyes import eye_pose
 from .modules.display import output_frame
-from .modules.gallery import gallery_slide, matching_variant
+from .modules.art import matching_variant
+from .modules.gallery import gallery_slide
 from .modules.ticker import CUSTOM, rendered_width
 from .layer_types import RenderContext, paint_background, rgba_color
 from .layout import SIZE, Window

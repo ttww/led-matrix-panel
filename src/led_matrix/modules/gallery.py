@@ -10,7 +10,7 @@ from PIL import Image, ImageOps
 from ..layer_types import Field, Module
 from ..layout import SIZE, Window
 from .art import (ART, ART_STYLES, ARTWORK_INFO, COLLECTIONS, IMAGES_BY_TITLE, RANDOM, SLIDESHOW,
-                  THEMES, matching_variant, random_image)
+                  THEMES, artwork_source, random_image)
 from .photo import PHOTO, draw_photo, prefetch
 
 SINGLE = "Single Image"
@@ -145,26 +145,27 @@ def gallery(tile, window, settings, context):
 
     def resolve(item):
         if isinstance(item, int):
-            return context.directory / settings["photos"][item]
-        if item and mode == "auto":
-            return matching_variant(item, tile.size)
-        return item
+            item = context.directory / settings["photos"][item]
+        elif item:
+            return artwork_source(item, tile.size, mode)
+        return item, "fit" if mode == "auto" else mode
 
     current = gallery_slide(settings, slot)
     if context.frame_info is not None:
         context.frame_info.pop("gallery", None)
     if current is None and not (settings["playback"] == SINGLE and settings["collections"] == [PHOTOS]):
         return
-    fit = "fit" if mode == "auto" else mode
+    path, fit = resolve(current)
     options = {"cache": context.photo_cache} if getattr(context, "photo_cache", None) else {}
-    drawn = draw_photo(tile, resolve(current), fit, zoom, context.resample, **options)
+    drawn = draw_photo(tile, path, fit, zoom, context.resample, **options)
     if drawn and current is not None and context.frame_info is not None:
         # Identify the original slide, even if a wide or portrait variant was drawn.
         context.frame_info["gallery"] = slide_info(current)
     if settings["playback"] != SINGLE:
         following = gallery_slide(settings, slot + 1)
         if following != current:
-            prefetch(resolve(following), tile.size, fit, context.resample, zoom, **options)
+            path, fit = resolve(following)
+            prefetch(path, tile.size, fit, context.resample, zoom, **options)
 
 
 GALLERY = Module(

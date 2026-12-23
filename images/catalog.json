@@ -17,7 +17,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1276c935c618f74626dec237244b7d4859425bed845e9bf2b40d09a278859c7d"
+      "sha256": "1276c935c618f74626dec237244b7d4859425bed845e9bf2b40d09a278859c7d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "11b8d50bcb1affedfa48007ddf4d6af269ecb992ccef255eb474ed7591a16006"
+      }
     },
     {
       "id": "matrix-art/02-twilight-lyre",
@@ -35,7 +40,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "c941699c1f214da075fbdcd20f6be68d9c3700a5135c7354a7230cdd1f4fbd9e"
+      "sha256": "c941699c1f214da075fbdcd20f6be68d9c3700a5135c7354a7230cdd1f4fbd9e",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0a099c3bbb8890b0e2a1810d5505849221e5b00bb20fcd78e8214cb273a532b3"
+      }
     },
     {
       "id": "matrix-art/03-golden-chalice",
@@ -53,7 +63,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "a200f1b72316633a2a5e60af1eec7ab7a7fd82809545493a843595ee03dec1e0"
+      "sha256": "a200f1b72316633a2a5e60af1eec7ab7a7fd82809545493a843595ee03dec1e0",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "ceaab08139bdf08642f3e0e8234e7e0e9a6813cf4c84b7e3217e3fe1c8bfeb57"
+      }
     },
     {
       "id": "matrix-art/04-emerald-lilies",
@@ -71,7 +86,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "850b57008037bdcf325900aa317d44bdbbeaed0ed740a2e32006d0806796e56a"
+      "sha256": "850b57008037bdcf325900aa317d44bdbbeaed0ed740a2e32006d0806796e56a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "9eaa92877014b361bab91ce78b0bf84b2a489bb2b9650a125f6dbef19ec26f9c"
+      }
     },
     {
       "id": "matrix-art/05-indigo-wave",
@@ -89,7 +109,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "da4772ad3f1d796dc44e273c8733a3049bf23b5d60a2d7424f0fe2f1daa548b5"
+      "sha256": "da4772ad3f1d796dc44e273c8733a3049bf23b5d60a2d7424f0fe2f1daa548b5",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "1c8eb33efe32e57e28c777ab9d5c5430d72cbde9ae7d830739a8ea0b54c1a46b"
+      }
     },
     {
       "id": "matrix-art/06-snow-peak",
@@ -107,7 +132,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "fda58b2dba7bbdddeb3094db4a110950afb74f58b8232f0b2898f47fa6adb6f7"
+      "sha256": "fda58b2dba7bbdddeb3094db4a110950afb74f58b8232f0b2898f47fa6adb6f7",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "fe5345074734c85ca856449f83196d0f0eae977d67cbcc7e2d157046b832147a"
+      }
     },
     {
       "id": "matrix-art/07-scarlet-maple",
@@ -125,7 +155,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "60b0ac816ab8220797d5c9126574df1e4c3a5a58364bbccdbb62027c54ecfdd3"
+      "sha256": "60b0ac816ab8220797d5c9126574df1e4c3a5a58364bbccdbb62027c54ecfdd3",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "b908576661155b8f264cc931ec3354a755bb962bd6cfc5072822a1c41ec88271"
+      }
     },
     {
       "id": "matrix-art/08-red-crowned-crane",
@@ -143,7 +178,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "11827e23982eafae0a75d9ee7321a79afbca404a396f917463fd868c94432b75"
+      "sha256": "11827e23982eafae0a75d9ee7321a79afbca404a396f917463fd868c94432b75",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "57fe092862be2171bd268d89e5bf0a662a86c791273ea64bd86ab950d1d5b066"
+      }
     },
     {
       "id": "matrix-art/09-deco-skyline",
@@ -161,7 +201,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6f979608ed0bfda81be4f1b8224efbf1261bd5d8690276ea2adf7031e8821dcd"
+      "sha256": "6f979608ed0bfda81be4f1b8224efbf1261bd5d8690276ea2adf7031e8821dcd",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "a15f1f694f15a2a44c93c98f9ea439ca7f0190b6e35b4efda45dd9d20fb0c471"
+      }
     },
     {
       "id": "matrix-art/10-bauhaus-shapes",
@@ -179,7 +224,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e869ede67c7fcc9392c943b84de7774c261a62dee6686051377895da1bd2a8da"
+      "sha256": "e869ede67c7fcc9392c943b84de7774c261a62dee6686051377895da1bd2a8da",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "e6b45dcf5eaede160b3cc88db5d2f9c3d96a325680d68062f649bc94fd567b5e"
+      }
     },
     {
       "id": "matrix-art/11-fauvist-sail",
@@ -197,7 +247,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "470dcd974d9071767aed420681ac8000e839e68d566d1a217ec5fbf18a51fa2f"
+      "sha256": "470dcd974d9071767aed420681ac8000e839e68d566d1a217ec5fbf18a51fa2f",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "37f4cf59b4bca083f8f2c21f55ec198731711be5e58e8c9a81ff6d2003a830f8"
+      }
     },
     {
       "id": "matrix-art/12-cubist-still-life",
@@ -215,7 +270,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "530b6d041dbc8328d11fbe09a50853749aaeafff8eaaff11a2678f421a737171"
+      "sha256": "530b6d041dbc8328d11fbe09a50853749aaeafff8eaaff11a2678f421a737171",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4fa8a33c7cdfc7e74fda877ce3517bdb19217836fa34296d0217d4a584ac0aae"
+      }
     },
     {
       "id": "matrix-art/13-violet-sunrise",
@@ -233,7 +293,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "03524834dbc598ff0f1ae98818281dc2e53230da8db718765742765e2c4be685"
+      "sha256": "03524834dbc598ff0f1ae98818281dc2e53230da8db718765742765e2c4be685",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4ebf6a920356274373c1c7fdd80dfc47484d9c226533c840ff53434c12dfb4e6"
+      }
     },
     {
       "id": "matrix-art/14-oranges-and-jug",
@@ -251,7 +316,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "02d055b4e81badfbe9ae5680b0def851e9902c7cf62a5d9dce5ec0917d54ff6b"
+      "sha256": "02d055b4e81badfbe9ae5680b0def851e9902c7cf62a5d9dce5ec0917d54ff6b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5d02aef5694339ea0a37a090e0de2f60437f07cf807e74813fa1f61cb07e72b0"
+      }
     },
     {
       "id": "matrix-art/15-nouveau-irises",
@@ -269,7 +339,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "763b8e6d0e6d4b56b2854859ed333cbdec43d3159e371f50b50ca9623036ed3a"
+      "sha256": "763b8e6d0e6d4b56b2854859ed333cbdec43d3159e371f50b50ca9623036ed3a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "76d899320b81a369555d634728be022e7ec04056bf3506c60dfe1cfe543934ca"
+      }
     },
     {
       "id": "matrix-art/16-storm-lighthouse",
@@ -287,7 +362,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "d3f5a29a4b0426fb329abce8ee547e4281198e3917ce53329268e1c509035f03"
+      "sha256": "d3f5a29a4b0426fb329abce8ee547e4281198e3917ce53329268e1c509035f03",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "34c818547c0de7cadbcec2753058886adcb7f00cc920cfe917940e45b302759b"
+      }
     },
     {
       "id": "styles/waterhouse/enchanted-fountain",

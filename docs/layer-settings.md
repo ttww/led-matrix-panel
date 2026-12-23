@@ -53,10 +53,17 @@ Each draw moves one of the first ten images to the back. For fewer than
 Slideshow and random playback use Unix time. Synchronized clocks, matching
 settings and identical image order keep multiple receivers in sync.
 
-**fit** preserves the entire image, **fill** crops centrally and **stretch**
-changes the proportions. **auto** fits photos and looks for artwork variants
-with the same filename under `wide/` or `portrait/` before using the square
-original. Zoom is centered in all modes.
+**auto** (default) fits personal photos and selects artwork by the rendered
+window dimensions. Square windows use the master. Landscape windows use the
+same filename under `wide/`. At 100% zoom, an 800 × 480 display crops only
+the outer edges of the new scenery. A 16:9 window shows the entire
+3640 × 2048 variant, including the unchanged square center.
+Wider windows keep the full height and leave space on the sides.
+Portrait windows look under `portrait/`. Missing variants fall back to the
+complete square master.
+
+Choose **fit** to show the entire original, **fill** to crop it centrally or
+**stretch** to change its proportions. Zoom is centered in all modes.
 
 Legacy `art` and `photo` windows are converted on load. The old `style`
 values `All` and `Art` map to `All Artwork` and `Art Styles`. A fixed title
