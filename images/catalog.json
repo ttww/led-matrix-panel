@@ -385,7 +385,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "a339044142b226c9b6df2a140418358388ffd923d741bc86acce0b642a17973a"
+      "sha256": "a339044142b226c9b6df2a140418358388ffd923d741bc86acce0b642a17973a",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0bb02a1900877e98eb9acd26aadaf9f1f6b6967c1f52fd5a829358249edd74d8"
+      }
     },
     {
       "id": "styles/waterhouse/lake-mandolin",
@@ -403,7 +408,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "4af0f5fc3165f4c9bf555245edadd442417bd04f8ca94df566b69d38b5bbe1af"
+      "sha256": "4af0f5fc3165f4c9bf555245edadd442417bd04f8ca94df566b69d38b5bbe1af",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "d673d33acb5968dfd45e76e354a680fedb2fcfd6c9893839a6cd0c530d30888e"
+      }
     },
     {
       "id": "styles/waterhouse/orchard-mirror",
@@ -421,7 +431,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "69ac30d3c5cc24ea7e551ca4978465d14b0299fa5acf56561c119244f4b87149"
+      "sha256": "69ac30d3c5cc24ea7e551ca4978465d14b0299fa5acf56561c119244f4b87149",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "3c0255ab718cefffeec198177a6504059186ad14b9e074ed4a6097713cf1ebe4"
+      }
     },
     {
       "id": "styles/waterhouse/secret-garden",
@@ -439,7 +454,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1fa6d3b81d225dd27e97263d51f650ef67121114831862829e8c947cadb0ecff"
+      "sha256": "1fa6d3b81d225dd27e97263d51f650ef67121114831862829e8c947cadb0ecff",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "b909ae10a5a39fd44d575d1e28fc5ee64f34a69653ed6f5d3bb27bf7eef89b75"
+      }
     },
     {
       "id": "styles/waterhouse/silver-harp",
@@ -457,7 +477,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "033b52bc59fe807f4aa72fb1d1d3107153bb3c83e17de1434fc9d9cffcf1f4f4"
+      "sha256": "033b52bc59fe807f4aa72fb1d1d3107153bb3c83e17de1434fc9d9cffcf1f4f4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "8ba78887b5e59a4a67a9ea50b4af80fb7375c74e24b5bfe7061ab572a8512955"
+      }
     },
     {
       "id": "styles/waterhouse/willow-dove",
@@ -475,7 +500,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "813effb0c1585d62ac62a5e73e7b3ddebb13fcf4470a6d9be54fec3f2bc77828"
+      "sha256": "813effb0c1585d62ac62a5e73e7b3ddebb13fcf4470a6d9be54fec3f2bc77828",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f5c0c28213bb7dc58350ce0feec9346d4258d3c7ba257cf08907958a5f09dff4"
+      }
     },
     {
       "id": "styles/japan/autumn-fan",
@@ -1965,7 +1995,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "86699c4b03bd9a2bcf5008b921e819ac282393bdbb591b5a6b112ba6ce584af2"
+      "sha256": "86699c4b03bd9a2bcf5008b921e819ac282393bdbb591b5a6b112ba6ce584af2",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2a9a019aabb338b9bb3dae04b7e38a0cb09fd97eeb5fce4fca20c835c1783965"
+      }
     },
     {
       "id": "styles/romanticism/alpine-cascade",
@@ -1983,7 +2018,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "8b7e1d9e88e752fd0f1867235cce0563c3dbc2a5683b338ccb31a7cb6542c40b"
+      "sha256": "8b7e1d9e88e752fd0f1867235cce0563c3dbc2a5683b338ccb31a7cb6542c40b",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "daa7360995a72da2379aba6a5e30425fb54ddd8b8944aaca61443df4e9b6a86e"
+      }
     },
     {
       "id": "styles/romanticism/arctic-wreck",
@@ -2001,7 +2041,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b0259661a014bceabd9e81a9a74a8c391b4670e2c6475fa9e98287c5166458db"
+      "sha256": "b0259661a014bceabd9e81a9a74a8c391b4670e2c6475fa9e98287c5166458db",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "51065dc50b45c570accecdcd8c4a17429a5b74884e3f84c3fb672fc5b01ded9e"
+      }
     },
     {
       "id": "styles/romanticism/castle-in-mist",
@@ -2019,7 +2064,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "81aca685d0c322bc5d3cabc0dea5df443729ceecd996980b628c0f4a74717b69"
+      "sha256": "81aca685d0c322bc5d3cabc0dea5df443729ceecd996980b628c0f4a74717b69",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "444b271f5f59c68f706e76f25de454c9c0088561c17e6dcf965f812540f583e8"
+      }
     },
     {
       "id": "styles/romanticism/lonely-oak",
@@ -2037,7 +2087,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "bf981c09e93a80ed0f82a235e1afb794dffcbaf069a6238be7606c57cb29a3fa"
+      "sha256": "bf981c09e93a80ed0f82a235e1afb794dffcbaf069a6238be7606c57cb29a3fa",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "96a3ee9f9444d19251f1ebb274373a323345f719e22cced0314f6df074494a48"
+      }
     },
     {
       "id": "styles/romanticism/moonlit-abbey",
@@ -2055,7 +2110,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "10c926f469bb6696902f2402b48a3d5c5591606d8dd5d6c27d683dc08ffa56b6"
+      "sha256": "10c926f469bb6696902f2402b48a3d5c5591606d8dd5d6c27d683dc08ffa56b6",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4f15702f2f597aff96f5bec9a1ba36f26e6686b02c1f11376da9991630f00f4d"
+      }
     },
     {
       "id": "styles/romanticism/volcanic-night",
@@ -2073,7 +2133,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "0893400fce9836eb524e872d3bcfe015abac1f8170f9ea1fec59355ecbdf581d"
+      "sha256": "0893400fce9836eb524e872d3bcfe015abac1f8170f9ea1fec59355ecbdf581d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5720c7562cfd55a34ef201942efd3e1ee687585c3aa4c80a01ddfb1458d0fce2"
+      }
     },
     {
       "id": "styles/romanticism/wanderer-at-dawn",
@@ -2091,7 +2156,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "6d7931fb1c84ef65fbf8f5ab522d123672c119aca61d22c0061d1adf5f3ba7b5"
+      "sha256": "6d7931fb1c84ef65fbf8f5ab522d123672c119aca61d22c0061d1adf5f3ba7b5",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "cf3d5783a85f43585eff8ad161f681a7143e01d82e700e042968f04521af3ff1"
+      }
     },
     {
       "id": "styles/mc-escher/book-stairs",
@@ -2914,7 +2984,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "507e2aff2d4066c2d9e428a3380badc9459938ced9bbfaef4da615d502ca7385"
+      "sha256": "507e2aff2d4066c2d9e428a3380badc9459938ced9bbfaef4da615d502ca7385",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2de9e454d0a6053613316fe5cc3f000a1939c0128197768f640b3ae5d5c68734"
+      }
     },
     {
       "id": "styles/van-gogh/blue-boats",
@@ -2932,7 +3007,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "9465634d60d1642a7c1045bedfd77228fd504013b850e7e193dd8c57bc23ec6d"
+      "sha256": "9465634d60d1642a7c1045bedfd77228fd504013b850e7e193dd8c57bc23ec6d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "6acfbb0bf1f57d698be8056b97044d38968d707c2af6c509765030f73ecd2cac"
+      }
     },
     {
       "id": "styles/van-gogh/cafe-terrace",
@@ -2950,7 +3030,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "0a75e9a07bc13b5e1eff20e6c196675e2b5b3c327dee3b86d3029eeedbae31dc"
+      "sha256": "0a75e9a07bc13b5e1eff20e6c196675e2b5b3c327dee3b86d3029eeedbae31dc",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "70427e52819fad358a27d87029b80a58060e7729a221a196a2b3dfa6bd0d50eb"
+      }
     },
     {
       "id": "styles/van-gogh/orange-roof",
@@ -2968,7 +3053,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "37866d2c1619df1987591b8c910e60e2115da8d4b0d98215228a0f29d6bbb1e4"
+      "sha256": "37866d2c1619df1987591b8c910e60e2115da8d4b0d98215228a0f29d6bbb1e4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "0025ba365bf33fbead49be74b66ab23509b0b18f697d03f538dee7b6855dbd0b"
+      }
     },
     {
       "id": "styles/van-gogh/starry-village",
@@ -2986,7 +3076,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "1896e4770848182173c38740ca701dc7b7c333c1d324d4ce08eaf7ffca23a774"
+      "sha256": "1896e4770848182173c38740ca701dc7b7c333c1d324d4ce08eaf7ffca23a774",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "174afd5133cadc536faacd22b7c6c572a5cf94603b2b63306173efe5f4c1fa06"
+      }
     },
     {
       "id": "styles/van-gogh/three-lemons",
@@ -3004,7 +3099,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "9182127284a5e18f5309327acf979e9beec03cbda89ffc038d13ccc72e83b02d"
+      "sha256": "9182127284a5e18f5309327acf979e9beec03cbda89ffc038d13ccc72e83b02d",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "6a83e97be13385b34e2113a6aa66271adfbd22199bb657f596b7214210298c4e"
+      }
     },
     {
       "id": "styles/van-gogh/twilight-river",
@@ -3022,7 +3122,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "bd803947aa213b0625d7772a53b73869b850fd483d4d0e83d23814151a2972e3"
+      "sha256": "bd803947aa213b0625d7772a53b73869b850fd483d4d0e83d23814151a2972e3",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "f02755b104c1f62dd05b780a82a5a744b514d9963944f27c856f763e5baa2239"
+      }
     },
     {
       "id": "styles/van-gogh/wheatfield-ravens",
@@ -3040,7 +3145,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3411c82fc619fc5b71e5ce9f9d44856ebeff2ae8bf3fc415ab7b34cc9a6682b6"
+      "sha256": "3411c82fc619fc5b71e5ce9f9d44856ebeff2ae8bf3fc415ab7b34cc9a6682b6",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "c5595339bf971bb2424bb1b47300cb81ae8dd190b430afd94451a16b28b3292e"
+      }
     },
     {
       "id": "styles/van-gogh/windblown-cypresses",
@@ -3058,7 +3168,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3b38ab17e45f18573d3355c7bd555edc5c3a2ac7ce0045f3b7beedcacd70f2c2"
+      "sha256": "3b38ab17e45f18573d3355c7bd555edc5c3a2ac7ce0045f3b7beedcacd70f2c2",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "774ad09d0aaabd677dcc3207946da221bbfe7093473e7a797b86d1aee862c7e4"
+      }
     },
     {
       "id": "styles/van-gogh/yellow-sunflowers",
@@ -3076,7 +3191,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "330363853d97292c23ce6c7975f3c8905a07a419e9238ffd1cc9402b479497eb"
+      "sha256": "330363853d97292c23ce6c7975f3c8905a07a419e9238ffd1cc9402b479497eb",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "622badeb72821e909cffc668fd2978446beb0052b9ef2d658b5da67261ac0452"
+      }
     },
     {
       "id": "styles/klimt/autumn-birches",
@@ -4014,7 +4134,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "be7c8fb007516623278cd4c7a0b06851d43ca5a0623f1e6bbcb91746c8515303"
+      "sha256": "be7c8fb007516623278cd4c7a0b06851d43ca5a0623f1e6bbcb91746c8515303",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "eccbf62f88b170ff053c429b8daf03c6f5244da041054d38089dc8991c707b4c"
+      }
     },
     {
       "id": "styles/pop-art/bubble-gum",
@@ -4032,7 +4157,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "e9ea52b5aaebe8395395ed1f29a541e09b3ae84e8a3ab7b470ca0c709ce97fe6"
+      "sha256": "e9ea52b5aaebe8395395ed1f29a541e09b3ae84e8a3ab7b470ca0c709ce97fe6",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "76abb55fd098cc7d3ed4fa1d0dc18563a0f0ad4c079c7823004633c72c69d298"
+      }
     },
     {
       "id": "styles/pop-art/cherry-convertible",
@@ -4050,7 +4180,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "f0d60c3f81bfb31408ad8c46d701aa6e6ccf4e295be2c92cd034c26b37a6b005"
+      "sha256": "f0d60c3f81bfb31408ad8c46d701aa6e6ccf4e295be2c92cd034c26b37a6b005",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "a5d66e4f441b9bf35a92133a80930381a161133184b3a4f77c894328c2f3f4b8"
+      }
     },
     {
       "id": "styles/pop-art/chrome-camera",
@@ -4068,7 +4203,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "a9577ff6964f169975931a462053cb32c4bc414c8b01bb1a6849c89b9b7bad19"
+      "sha256": "a9577ff6964f169975931a462053cb32c4bc414c8b01bb1a6849c89b9b7bad19",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "cab7c328a8c349f719102270fb31f1fd9fa8320a522583ac241d0117399c2cff"
+      }
     },
     {
       "id": "styles/pop-art/palm-shades",
@@ -4086,7 +4226,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "673c07b948a0632fb46d23d58c5eb4085dc910a3767ac8dbfe57bc4d664cbd4f"
+      "sha256": "673c07b948a0632fb46d23d58c5eb4085dc910a3767ac8dbfe57bc4d664cbd4f",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2f9c2fcc89b24cacdd15ada3c25139b73ba2e644002e414135a9f8852f3c28b8"
+      }
     },
     {
       "id": "styles/pop-art/pink-scoop",
@@ -4104,7 +4249,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "b64d051afd6baf2783874681623c6df2bafcd40320a28f914a59c58d3df3e8ea"
+      "sha256": "b64d051afd6baf2783874681623c6df2bafcd40320a28f914a59c58d3df3e8ea",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5515c711a387a30092bde6f26de78a12ab1cb6dbcd7db6c5d7378dc022f6fe48"
+      }
     },
     {
       "id": "styles/pop-art/pop-banana",
@@ -4122,7 +4272,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "f4e78d7769f0eb789664e60f2c14de00818fe45ac76ada4a403be7bc0e3d178c"
+      "sha256": "f4e78d7769f0eb789664e60f2c14de00818fe45ac76ada4a403be7bc0e3d178c",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "4ce9a881f3792854bce52cb3da0d3088cf7813a425c4cc0b741358fe9b39c42d"
+      }
     },
     {
       "id": "styles/pop-art/red-sneaker",
@@ -4140,7 +4295,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "f31311b9feda831183231f0f6e51a0c3e396fe70f200bdec267d51097034bba4"
+      "sha256": "f31311b9feda831183231f0f6e51a0c3e396fe70f200bdec267d51097034bba4",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "fc3335aa04b8419dffce880987e30ffd2feb33a9ab662b37d2996a28cf518fba"
+      }
     },
     {
       "id": "styles/pop-art/rotary-phone",
@@ -4158,7 +4318,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "d0b8fc6ed3c772c247f14b48d7680c6a63ebf53586ae7a6f51b0bf16bb3fcd60"
+      "sha256": "d0b8fc6ed3c772c247f14b48d7680c6a63ebf53586ae7a6f51b0bf16bb3fcd60",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "5471fc03c8a187f1c75abb1c22f7465cfacff7623a7ede61215961b4c1b50d8c"
+      }
     },
     {
       "id": "styles/pop-art/twin-cherries",
@@ -4176,7 +4341,12 @@
       },
       "width": 2048,
       "height": 2048,
-      "sha256": "3c3c043de3f7f3a69011e94f016d4c6f10527044e4430e3e6f05cad1be5ad394"
+      "sha256": "3c3c043de3f7f3a69011e94f016d4c6f10527044e4430e3e6f05cad1be5ad394",
+      "wide": {
+        "width": 3640,
+        "height": 2048,
+        "sha256": "2a1bbc8537e76bf4ad4c9f252566a0a51d9e9630224657e6a304f2b6dabf39ff"
+      }
     },
     {
       "id": "styles/op-art/checker-sphere",

@@ -193,6 +193,17 @@ Eiffel Tower, Sydney Opera House and Hamburg’s Elbphilharmonie. Try
 The square **2048 × 2048 PNG** masters live in [images/](images/). Keep
 filenames stable, without resolution suffixes. The [JSON catalog](images/catalog.json)
 defines titles, order, collections, subjects, pixel dimensions and SHA-256 hashes.
+
+The 420 **3640 × 2048 PNG** landscape versions keep every pixel of the
+2048 × 2048 master in the center. Only the side extensions (796 pixels
+each) use the aligned, upscaled outpainting. This is the closest even
+width to 16:9 at the original height. Each variant keeps the master's filename in a sibling `wide/`
+directory, for example [Rose Arch](images/matrix-art/wide/01-rose-arch.png).
+Both versions share one catalog entry, title and slideshow position.
+See the [landscape overview](previews/art-landscape.jpg) in slideshow order
+or try the [800 × 480 kiosk](http://ledi.local:8765/kiosk?width=800&height=480)
+with **Gallery → Image mode → auto**.
+
 For a new motif, add the PNG and a catalog entry with its relative `file`,
 `id` (the path without `.png`), unique `title`, `category`, optional `style`
 (required for `Art`) and `description`. Append new entries to preserve slide indices.
@@ -364,8 +375,8 @@ or `ticker`), integer pixel bounds, and a visibility flag. The ticker's
 `content` is its message. Gallery paths in `settings.photos` are relative to the layout file, so
 copy referenced photos alongside the layout when moving it to another device.
 
-- Gallery supports **fit** (whole image), **fill** (center crop), **auto**
-  (fit with optional artwork variants) and **stretch**, plus centered
+- Gallery defaults to **auto** (select artwork for the window shape). It also
+  supports **fit** (whole image), **fill** (center crop) and **stretch**, plus centered
   zoom from 10% to 400%. PNG alpha is respected.
 - Choose a font from the **Font** dropdown for text layers, Flip clock digits, and Ocean or
   Amber dial numerals. **Silkscreen** and **Press Start 2P** are pixel-style
