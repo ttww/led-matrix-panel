@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw
 
-from ..layer_types import ANTIALIAS, BACKGROUND, Field, Module, color_field, rgba_color
+from ..layer_types import composite, ANTIALIAS, BACKGROUND, Field, Module, color_field, rgba_color
 from ..layout import SIZE, Window
 from ..typography import downsample
 
@@ -290,7 +290,7 @@ def eyes(tile, window, settings, context):
             fitted_eye = eye
         layer.paste(fitted_eye, (round(position*view_width - width/2), 0))
     layer = downsample(layer, tile.size, context.resample)
-    tile.paste(layer, (0, 0), layer)
+    composite(tile, layer)
 
 
 EYES = Module(

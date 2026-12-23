@@ -57,6 +57,7 @@ document.getElementById("connections").onclick = async () => {
     for (const kind of ["mqtt", "ha"]) {
       $(kind + "Enabled").checked = config[kind].enabled;
       $(kind + "Watch").value = config[kind].watch.join("\n");
+      $(kind + "Write").value = config[kind].write.join("\n");
       $(kind + "Clear").checked = false;
     }
     $("mqttHost").value = config.mqtt.host;
@@ -84,6 +85,7 @@ document.getElementById("linksSave").onclick = async () => {
     const cfg = config[kind];
     cfg.enabled = $(kind + "Enabled").checked;
     cfg.watch = $(kind + "Watch").value.split("\n").map(v => v.trim()).filter(Boolean);
+    cfg.write = $(kind + "Write").value.split("\n").map(v => v.trim()).filter(Boolean);
     const value = $(kind + "Secret").value;
     if (value || $(kind + "Clear").checked) cfg[kind === "ha" ? "token" : "password"] = value;
   }
@@ -95,6 +97,7 @@ document.getElementById("linksSave").onclick = async () => {
     $("mqttSecret").value = $("haSecret").value = "";
     $("mqttClear").checked = $("haClear").checked = false;
     $("linksMessage").textContent = "Saved";
+    await loadTargets();
   } catch (e) { $("linksMessage").textContent = e.message; }
   finally { $("linksSave").disabled = false; }
 };

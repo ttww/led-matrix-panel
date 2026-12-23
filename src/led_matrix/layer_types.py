@@ -35,9 +35,32 @@ def rgba_color(value):
 
 
 def paint_background(tile, rgb, alpha):
-    if alpha:
+    if tile.mode == "RGBA":
+        tile.alpha_composite(Image.new("RGBA", tile.size, (*rgb, alpha)))
+    elif alpha:
         mask = Image.new("L", tile.size, alpha) if alpha < 255 else None
         tile.paste(rgb, (0, 0, *tile.size), mask)
+
+
+def composite(tile, image, position=(0, 0), mask=None):
+    """Preserve straight alpha on web layers and the fast RGB paste on the panel."""
+    if tile.mode == "RGB":
+        tile.paste(image, position, image if mask is None else mask)
+        return
+    if mask is not None:
+        image = image.convert("RGBA")
+        image.putalpha(mask)
+    tile.alpha_composite(image, dest=position)
+
+
+def paint_mask(tile, color, position, mask):
+    if tile.mode == "RGB":
+        x, y = position
+        tile.paste(color, (x, y, x + mask.width, y + mask.height), mask)
+    else:
+        source = Image.new("RGBA", mask.size, color)
+        source.putalpha(mask)
+        tile.alpha_composite(source, dest=position)
 
 
 @dataclass(frozen=True)

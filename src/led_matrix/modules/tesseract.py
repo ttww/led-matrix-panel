@@ -5,7 +5,7 @@ from math import cos, radians, sin
 
 from PIL import Image, ImageDraw
 
-from ..layer_types import ANTIALIAS, BACKGROUND, Field, Module, color_field, rgba_color
+from ..layer_types import composite, ANTIALIAS, BACKGROUND, Field, Module, color_field, rgba_color
 from ..layout import SIZE, Window
 from ..typography import downsample
 
@@ -59,7 +59,7 @@ def tesseract(tile, window, settings, context):
         if color[3]:
             draw.line((xy[a], xy[b]), fill=color, width=settings["line_width"]*samples)
     layer = downsample(layer, tile.size, context.resample)
-    tile.paste(layer, (0, 0), layer)
+    composite(tile, layer)
 
 
 TESSERACT = Module(

@@ -11,6 +11,67 @@ Running `python -m led_matrix` directly defaults to receiver mode with
 `.receiver` as its storage directory. Pass `--layout layout.json` to seed
 it when there is no saved layout. Otherwise a fresh receiver starts empty.
 
+## Touchscreen alarm clock
+
+Start a dedicated receiver with `./start.sh room` for local tests. On a Pi
+in a trusted LAN use `./start.sh room --bind 0.0.0.0` as a regular user.
+This loads [the room example](../deploy/room.json) on first start. Each Pi
+keeps its own sets, connections, sounds and alarms in `.receiver/room`.
+The HTTP editor has no login. Restrict access to trusted devices.
+
+In the Pi desktop session, run `./deploy/kiosk.sh 800 480` after the receiver
+starts. The script opens local Chromium in kiosk mode. Set `PORT` if you
+changed the receiver port. Keep the receiver running even if the browser
+closes. Disable desktop screen blanking for an always-visible clock.
+The night set dims the rendered image. Physical backlight control depends
+on the display and is separate.
+
+| Browser | URL |
+| --- | --- |
+| Local touchscreen | [Kiosk](http://127.0.0.1:8765/kiosk?width=800&height=480) |
+| Remote computer | [Editor](http://bedside.local:8765/editor?width=800&height=480) (replace `bedside.local` with the Pi hostname) |
+| Portrait test | [480 × 800 preview](http://127.0.0.1:8765/?width=480&height=800) |
+
+Each URL controls only that browser's render size. The layout uses the same
+128 × 128 coordinate grid for all screens. A layer occupying half the width
+uses half the available pixels. The Pi still drives a connected matrix at
+its native resolution. The editor keeps its drag and resize behavior.
+Use **Kiosk** to test touch actions. Ordinary previews ignore gestures.
+
+In a desktop browser the kiosk shows the mouse by default. A hand cursor
+indicates a tap binding. A green check marks an accepted gesture and a red
+cross marks a miss or rejection. The indicator appears only on the browser
+that sent the gesture. Use `mouse=1` to show the cursor or `mouse=0` to hide
+it, as the Pi launcher does. Add `feedback=0` to disable the markers.
+For example, try [the kiosk with a mouse](http://127.0.0.1:8765/kiosk?width=800&height=480&mouse=1).
+
+### Configure a room
+
+1. Tap the clock to switch between **Bedside** and **Night**. Swipe up
+   or down on the clock to adjust brightness. Touch selection becomes the
+   session default. After five minutes automatic set rules can take priority.
+   An editor selection, Save or restart clears the touch default.
+2. Open **Alarms** in the editor. Add a weekly schedule or one date.
+   Choose a sound, volume, fade-in time, snooze interval and optional sunrise.
+   **Save alarms** applies the schedule across all sets. The Alarm layer
+   displays the next alarm. Hiding it leaves the schedule active.
+3. Check the Pi clock and time zone. Test the speaker with **Sounds**.
+   The receiver plays audio through ALSA without a browser or HA connection.
+   Alarms ignore quiet hours and respect master mute and volume. The kiosk
+   displays the sunrise effect and **Snooze** and **Stop** controls.
+   A ringing alarm times out after 30 minutes. Snoozes and dismissals survive
+   a restart. A new alarm must be observed during its scheduled minute.
+4. To use the light button, enable Home Assistant under **Connections**.
+   Allow your exact light entity and replace the example `light.bedroom`
+   in **Button / Switch → Touch events → Tap**. Switch style reads its
+   HA tap target and displays a dash when unavailable. The same allowlist
+   applies to the optional wake-up light. No targets are enabled by default.
+5. Duplicate the button for other lights, or assign tap, double tap,
+   long press and directional swipes to any visible widget. The frontmost
+   widget with a binding for the gesture receives it. A long press takes
+   600 ms and fires on release. MQTT actions publish a non-retained payload
+   to one allowed topic. An offline command is rejected.
+
 ## Raspberry Pi
 
 Run `./start.sh matrix` on the Pi or use the
@@ -27,6 +88,29 @@ Each manual selection starts a five-minute timer on the receiver.
 After expiry the current [automation rules](automations.md) select the set.
 **Save** makes the displayed set the default. **Power** is independent
 of the timer and resets on restart.
+
+### Layered preview
+
+The editor, kiosk and ordinary browser preview use the same canvas renderer.
+The receiver draws each widget at the requested size. A single open
+`/layers` request carries changed tiles and, on the kiosk, touch and alarm
+status. Seeing this request as pending in browser developer tools is normal.
+Browsers retain decoded images in memory, including both phases of a blinking
+clock. New animation frames such as a moving gaze still need new pixels.
+Switching away from the tab closes the stream. Returning starts a fresh scene.
+The previous scene stays visible until all new PNGs are ready. Dragging and
+resizing use the existing tile until release. **Layer opacity** affects the
+entire widget, including the background. **Text opacity** only affects text.
+
+For a direct comparison, add `?driver=frame` (or `&driver=frame` after the
+dimensions) to use the receiver's complete PNG. Browser color filters and
+alpha rounding can differ slightly from Pillow, especially for contrast.
+
+The matrix keeps its own 128 × 128 render loop. It reuses the longest unchanged
+sequence of lower layers, up to 32 intermediate RGB images. Animations that
+depend on simulation state always run. Brightness and button feedback apply
+after composition. Web requests use snapshots and never publish partial frames
+to the matrix.
 
 ### Connect the optional ESP32 input controller
 

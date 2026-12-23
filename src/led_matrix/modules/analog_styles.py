@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from ..layer_types import ANTIALIAS, BACKGROUND, FONT_FIELDS, Field, Module, color_field, rgba_color
+from ..layer_types import composite, ANTIALIAS, BACKGROUND, FONT_FIELDS, Field, Module, color_field, rgba_color
 from ..layout import Window
 from ..typography import downsample, font, font_path, text_draw
 
@@ -153,7 +153,7 @@ def analog(tile, window, settings, context):
         face = styled_clock(size, settings["style"], palette, settings["seconds"] == "on",
                             now.hour % 12, now.minute, now.second, samples,
                             settings["antialias"] == "Smooth", font_path(settings, context.directory), context.resample)
-        tile.paste(face, ((tile.width-size)//2, (tile.height-size)//2), face)
+        composite(tile, face, ((tile.width-size)//2, (tile.height-size)//2))
         return
     image = Image.new("RGBA", (tile.width*samples, tile.height*samples))
     stroke = samples * context.scale
@@ -183,7 +183,7 @@ def analog(tile, window, settings, context):
         paint(image, lambda draw: draw.line([(cx, cy), point(now.second/60, 0.88)],
                                             fill=colors["second_color"], width=stroke))
     image = downsample(image, tile.size, context.resample)
-    tile.paste(image, (0, 0), image)
+    composite(tile, image)
 
 
 ANALOG = Module(

@@ -1,4 +1,4 @@
-"""Read-only adapter integration tests on isolated loopback endpoints."""
+"""Adapter integration tests on isolated loopback endpoints."""
 
 import json
 import shutil
@@ -50,6 +50,45 @@ class ConnectionTests(unittest.TestCase):
                                "sources": ["ha.sensor.outside", "mqtt.power::watts"]}]}]
         self.assertEqual(set(subscriptions(rules, "mqtt", [])), {"indoor", "power"})
         self.assertEqual(set(subscriptions(rules, "ha", [])), {"sensor.outside"})
+
+    def test_switch_uses_existing_ha_socket_and_receiver_allowlist(self):
+        received = []
+        sent, finish = threading.Event(), threading.Event()
+
+        def mock_ha(ws):
+            ws.send(json.dumps({"type": "auth_required"}))
+            ws.recv()
+            ws.send(json.dumps({"type": "auth_ok"}))
+            for _ in range(2):
+                req = json.loads(ws.recv())
+                ws.send(json.dumps({"type": "result", "id": req["id"], "success": True,
+                                    "result": [{"entity_id": "light.desk", "state": "on"}]}))
+            received.append(json.loads(ws.recv(timeout=5)))
+            sent.set()
+            finish.wait(3)
+
+        with serve(mock_ha, "127.0.0.1", 0) as api:
+            threading.Thread(target=api.serve_forever, daemon=True).start()
+            config = self.links.public()
+            config["ha"].update(enabled=True, url=f"http://127.0.0.1:{api.socket.getsockname()[1]}",
+                                token="fixture", write=["light.desk"])
+            with self.server.layout_lock:
+                self.links.save(config)
+            self.wait("ha", lambda s: s["state"] == "Connected")
+            with self.server.layout_lock:
+                binding = {"action": "ha.toggle", "target": "light.desk"}
+                with self.assertRaises(ValueError):
+                    self.links.links["ha"].submit(dict(binding, target="light.hall"))
+                button = {"id": "test", "module": "button", "x": 0, "y": 0, "width": 128, "height": 128,
+                          "events": {"tap": binding}, "settings": {"style": "Switch"}}
+                self.server.accept_layout(json.dumps({"windows": [button]}))
+                self.assertEqual(self.server.layout.windows[0].content, "on")
+                self.server.interact("touch", {"scene": "Default", "etag": self.server.etag,
+                                                "event": {"gesture": "tap", "x": .5, "y": .5}})
+            self.assertTrue(sent.wait(3))
+            finish.set()
+            self.assertEqual(received, [{"type": "call_service", "id": 3, "domain": "light",
+                                         "service": "toggle", "target": {"entity_id": "light.desk"}}])
 
     def test_ha_snapshot_changes_and_disconnect(self):
         trigger, finish = threading.Event(), threading.Event()
@@ -144,6 +183,18 @@ class ConnectionTests(unittest.TestCase):
         with self.server.layout_lock:
             self.server.save_rules([])
         self.assertNotIn(key, self.server.engine.readings)
+
+        config["mqtt"].update(watch=["room/set"], write=["room/set"])
+        with self.server.layout_lock:
+            self.links.save(config)
+        self.wait("mqtt", lambda s: s["state"] == "Connected")
+        with self.server.layout_lock:
+            link = self.links.links["mqtt"]
+            command = {"action": "mqtt.publish", "target": "room/set", "payload": "ON"}
+            with self.assertRaises(ValueError):
+                link.submit(dict(command, target="other/set"))
+            link.submit(command)
+        self.wait("mqtt", lambda s: s["values"]["mqtt.room/set"] == "ON")
 
     def test_expired_mqtt_messages_leave_no_stale_state(self):
         from unittest.mock import patch

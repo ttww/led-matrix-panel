@@ -28,6 +28,8 @@ PAGES = {
     "/overlays.js": ("overlays.js", "text/javascript"),
     "/topics.js": ("topics.js", "text/javascript"),
     "/automations.js": ("automations.js", "text/javascript"),
+    "/controls.js": ("controls.js", "text/javascript"),
+    "/kiosk.js": ("kiosk.js", "text/javascript"),
     "/editor.js": ("editor.js", "text/javascript"),
 }
 

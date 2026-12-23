@@ -4,7 +4,7 @@ import math
 
 from PIL import Image, ImageDraw
 
-from .layer_types import paint_background, rgba_color
+from .layer_types import composite, paint_background, rgba_color
 
 ICONS = {
     "Door": ("01111100", "01000100", "01000100", "01000100", "01010100", "01000100", "01000100", "11111110"),
@@ -49,7 +49,8 @@ def draw_overlay(tile, window, settings, context, draw_text):
         *rgb, alpha = rgba_color(settings["background"])
         paint_background(tile, tuple(rgb), alpha)
         tile.paste(text, (inset, 0))
-        draw = ImageDraw.Draw(tile, "RGBA")
+        details = Image.new("RGBA", tile.size) if tile.mode == "RGBA" else tile
+        draw = ImageDraw.Draw(details, "RGBA")
         if inset:
             top = (tile.height - height) // 2
             if fx["animation"] == "Bounce":
@@ -59,7 +60,7 @@ def draw_overlay(tile, window, settings, context, draw_text):
                 image = Image.frombytes("RGBA", (16, 16), bytes.fromhex(pixels[offset:offset + 2048]))
                 image = image.resize((width, height), Image.Resampling.NEAREST)
                 mask = image.getchannel("A").point(lambda v: v * color[3] // 255)
-                tile.paste(image, (2 * scale, top), mask)
+                composite(tile, image, (2 * scale, top), mask)
             else:
                 for y, row in enumerate(icon):
                     for x, bit in enumerate(row):
@@ -87,6 +88,8 @@ def draw_overlay(tile, window, settings, context, draw_text):
                 draw.rectangle((x, y, right - 1, bottom - 1), fill=(*color[:3], color[3] // 4))
                 if fill:
                     draw.rectangle((x, y, x + fill - 1, bottom - 1), fill=color)
+        if details is not tile:
+            tile.alpha_composite(details)
     amount = 1.0
     if fx["animation"] == "Blink" and elapsed % 1 >= .6:
         amount = 0
@@ -104,4 +107,7 @@ def draw_overlay(tile, window, settings, context, draw_text):
         else:
             amount *= progress
     if amount < 1:
-        tile.paste(Image.blend(original, tile, amount))
+        if tile.mode == "RGBA":
+            tile.putalpha(tile.getchannel("A").point(lambda value: round(value * amount)))
+        else:
+            tile.paste(Image.blend(original, tile, amount))

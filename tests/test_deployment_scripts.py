@@ -138,14 +138,15 @@ class DeploymentScriptsTest(unittest.TestCase):
                          b"font bytes")
         for name in ("start.sh", "setup.sh"):
             self.assertTrue(os.access(self.remote / name, os.X_OK), name)
-        for name in ("README.md", "LICENSE", "deploy/systemd/led-matrix.service", "deploy/systemd/HOWTO.md"):
+        for name in ("README.md", "LICENSE", "deploy/systemd/led-matrix.service", "deploy/systemd/HOWTO.md",
+                     "deploy/kiosk.sh", "deploy/room.json"):
             self.assertTrue((self.remote / name).is_file(), name)
         for name in ("__main__.py", "__init__.py", "README.md", "COPYING"):
             self.assertTrue((self.remote / "src/rgb_frame_driver" / name).is_file(), name)
         self.assertTrue((self.remote / "src/led_matrix/new.py").exists())
         for path in (ROOT / "src/led_matrix/sayings").glob("*.txt"):
             self.assertEqual((self.remote / path.relative_to(ROOT)).read_bytes(), path.read_bytes())
-        for name in ("index.html", "editor.css", "editor.js", "gallery.js"):
+        for name in ("index.html", "editor.css", "editor.js", "gallery.js", "preview.html", "controls.js", "kiosk.js"):
             self.assertTrue((self.remote / "src/led_matrix/web" / name).is_file())
         self.assertTrue((self.remote / "esp32-inputs/platformio.ini").exists())
         self.assertTrue((self.remote / "esp32-inputs/src/main.cpp").exists())

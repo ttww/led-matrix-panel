@@ -2,7 +2,7 @@
 
 from PIL import Image, ImageDraw, ImageOps
 
-from ..layer_types import BACKGROUND, Field, Module
+from ..layer_types import composite, BACKGROUND, Field, Module
 from ..layout import Window
 from ..photo_cache import PhotoCache
 from ..typography import font
@@ -53,8 +53,7 @@ def prefetch(path, size, mode, resample, zoom=100, *, cache=None):
 def draw_photo(tile, path, mode, zoom, resample, *, cache=None):
     try:
         picture = (cache or pictures).get(path, tile.size, mode, zoom, resample)
-        tile.paste(picture, ((tile.width - picture.width) // 2,
-                             (tile.height - picture.height) // 2), picture.getchannel("A"))
+        composite(tile, picture, ((tile.width - picture.width) // 2, (tile.height - picture.height) // 2))
         return True
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         ImageDraw.Draw(tile).text((1, 1), "Photo unavailable", fill="orange", font=font(10))

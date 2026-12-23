@@ -655,14 +655,15 @@
   const caption = $("ruleCaption"), back = $("ruleBack");
   let generation = 0, pending;
   function paint(image) {
-    canvas.width = canvas.height = image.naturalWidth;
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
     canvas.style.imageRendering = canvas.width > 128 ? "auto" : "pixelated";
     canvas.getContext("2d").drawImage(image, 0, 0);
     canvas.hidden = false;
   }
   function showLive() {
     if (!dialog.open || simulation.open) return;
-    if (!$("previewEnabled").checked || !live.naturalWidth) {
+    if (!$("previewEnabled").checked || !live.dataset.ready) {
       canvas.hidden = true;
       caption.textContent = $("previewEnabled").checked ? "Waiting for panel…" : "Live preview disabled";
       return;

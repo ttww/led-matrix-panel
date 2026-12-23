@@ -12,12 +12,14 @@ from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Lock, Thread
-from urllib.parse import unquote
+from threading import Event, Lock, RLock, Thread
+from urllib.parse import parse_qs, unquote
 from uuid import uuid4
 
 from PIL import Image
 
+from .alarms import Alarms
+from .touch import hit, targets
 from .automations import Engine, scalar, validate
 from .overlays import bind_overlay, overlay_window, validate_overlay
 from .connections import Connections, validate_sources
@@ -31,23 +33,33 @@ from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
 from .photo_cache import PhotoCache
 from .registry import MODULES
-from .render import active_display, blank_frame, render
+from .render import PanelCache, active_display, blank_frame, render
+from .web_layers import SceneTooLarge, StreamCache, WebLayers
 from .sounds import MAX_WAV, Sounds
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
 from .system_stats import SystemMonitor
 from .weather import WeatherCache
 
 ASSET = re.compile(r"assets/[0-9a-f]{64}")
-PREVIEW = b"""<!doctype html><title>LED Matrix</title>
-<style>body{background:#161616;display:grid;place-items:center;height:100vh;margin:0}
-img{width:90vmin;image-rendering:pixelated}</style>
-<img alt="Matrix">
-<script src="/preview.js"></script>
-<script>watchPreview(document.querySelector('img'), '/frame.png?live')</script>"""
+PREVIEW = (WEB / "preview.html").read_bytes()
 
 
 MANUAL_SECONDS = 300
 FRAME_INTERVAL = 1 / FRAME_RATE
+
+
+def requested_size(path):
+    params = parse_qs(path.partition("?")[2], keep_blank_values=True, max_num_fields=16)
+    if not {"width", "height"} & params.keys():
+        return None
+    size = []
+    for key in ("width", "height"):
+        values = params.get(key, [])
+        if (len(values) != 1 or not re.fullmatch("[0-9]{3,4}", values[0])
+                or not SIZE <= int(values[0]) <= 2048):
+            raise ValueError("Supply width and height in pixels (128 to 2048 each).")
+        size.append(int(values[0]))
+    return tuple(size)
 
 
 def next_tick(deadline, now):
@@ -68,10 +80,13 @@ class PreviewCache:
         self.data = None
         self.etag = None
 
-    def png(self, source):
+    def png(self, source, size=None):
         with self.lock:
-            if source is not self.source:
-                image = source() if callable(source) else source
+            if source is not self.source or (size and size != self.pixels[0]):
+                if size is not None:
+                    image = source(output_size=size)
+                else:
+                    image = source() if callable(source) else source
                 # Metadata such as lux can change without affecting the RGB output.
                 pixels = (image.size, image.tobytes())
                 if pixels != self.pixels:
@@ -85,25 +100,31 @@ class PreviewCache:
 
 
 def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                   system_stats=None, photo_cache=None):
-    frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
-                    layer_states=states, ambient_lux=lux, system_stats=system_stats, photo_cache=photo_cache)
-             if power else blank_frame(layout))
+                   system_stats=None, photo_cache=None, output_size=None):
+    states = {key: value.copy() if isinstance(value, dict) else value for key, value in states.items()}
+    if power:
+        frame = render(layout, now, elapsed, directory, weather.get, forecast.get,
+                       layer_states=states, ambient_lux=lux, system_stats=system_stats,
+                       photo_cache=photo_cache, output_size=output_size)
+    else:
+        frame = Image.new("RGB", output_size) if output_size else blank_frame(layout)
     if feedback:
         draw_feedback(frame, feedback)
     return frame
 
 
 def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                system_stats=None, photo_cache=None):
+                system_stats=None, photo_cache=None, receiver=None, revision=None):
     """Return a native frame and an optional deferred high-resolution render."""
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
-                    layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats, photo_cache=photo_cache)
+                    layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats, photo_cache=photo_cache,
+                    panel_cache=receiver.panel_cache if receiver is not None else None)
              if power else Image.new("RGB", (SIZE, SIZE)))
     if feedback:
         draw_feedback(frame, feedback)
     display = active_display(layout)
-    if not display or int(display.settings.get("preview_resolution", SIZE)) == SIZE:
+    enlarged = display and int(display.settings.get("preview_resolution", SIZE)) != SIZE
+    if not enlarged and receiver is None:
         return frame, None
 
     # Only the panel thread advances simulations and polls weather providers.
@@ -111,23 +132,31 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
                 for key, value in states.items()}
     current = weather.snapshot() if weather else {}
     daily = forecast.snapshot() if forecast else {}
-    return frame, partial(render_preview, layout, now, elapsed, directory, current,
-                          daily, snapshot, lux, power, feedback, system_stats, photo_cache)
+    preview = partial(render_preview, layout, now, elapsed, directory, current,
+                      daily, snapshot, lux, power, feedback, system_stats, photo_cache)
+    if receiver is not None:
+        receiver.custom_preview = preview
+        receiver.web_source = partial(receiver.web_layers.collect, layout, now, elapsed, directory,
+                                      current, daily, snapshot, power, feedback, system_stats, photo_cache,
+                                      frame.info.get("brightness", {}).get("current", 100), revision or receiver.etag)
+    return frame, preview if enlarged else None
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, status, data=b"", mime="text/plain", etag=None):
+    def reply(self, status, data=b"", mime="text/plain", etag=None, *, kiosk_hit=None):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        if self.path.partition("?")[0] == "/editor":
+        if self.path.partition("?")[0] in ("/editor", "/kiosk"):
             self.send_header("X-Frame-Options", "DENY")
         if etag is not None:
             self.send_header("ETag", etag)
+        if kiosk_hit is not None:
+            self.send_header("X-Kiosk-Hit", "1" if kiosk_hit else "0")
         if status != 304:
             self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -136,12 +165,38 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.partition("?")[0]
-        if path == "/":
+        try:
+            size = requested_size(self.path)
+        except ValueError as exc:
+            self.reply(400, str(exc).encode())
+            return
+        if path in ("/", "/kiosk"):
             self.reply(200, PREVIEW, "text/html")
         elif path == "/preview.js":
             self.reply(200, (WEB / "preview.js").read_bytes(), "text/javascript")
+        elif path == "/layers":
+            if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403)
+                return
+            stream = self.headers.get("X-Layer-Stream")
+            if stream in ("preview", "kiosk"):
+                self.stream_layers(size, stream == "kiosk")
+                return
+            known = set(self.headers.get("X-Layer-Cache", "").split(","))
+            try:
+                data, tag = self.server.web_source(size, known, self.headers.get("If-None-Match"))
+            except SceneTooLarge:
+                self.reply(413, b"Layer pixel budget exceeded. Use /frame.png.")
+                return
+            if data is None:
+                self.reply(304, etag=tag)
+            else:
+                self.reply(200, data, "application/octet-stream", tag)
         elif path == "/frame.png":
-            data, tag = self.server.preview_cache.png(self.server.preview or self.server.frame)
+            if size:
+                data, tag = self.server.custom_cache.png(self.server.custom_preview, size)
+            else:
+                data, tag = self.server.preview_cache.png(self.server.preview or self.server.frame)
             if self.headers.get("If-None-Match") == tag:
                 self.reply(304, etag=tag)
             else:
@@ -151,6 +206,47 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
 
 class Handler(PreviewHandler):
+    def stream_layers(self, size, kiosk):
+        """One ordered byte stream per viewer. A reconnect always starts with a full scene."""
+        cache = StreamCache()
+        tag = status = None
+        next_status = heartbeat = 0
+        unchanged = 0
+        try:
+            while not self.server.closing.is_set():
+                start = time.monotonic()
+                if kiosk and start >= next_status:
+                    status = self.server.kiosk_status()
+                    next_status = start + .8
+                data, current = self.server.web_source(size, None, tag, stream=cache, status=status)
+                if tag is None:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/vnd.ledi.layers")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                tag = current
+                if data is not None or start >= heartbeat:
+                    packet = data or b""
+                    self.wfile.write(len(packet).to_bytes(4, "big"))
+                    if packet:
+                        self.wfile.write(packet)
+                    heartbeat = start + 5
+                unchanged = unchanged + 1 if data is None else 0
+                small = size[0] <= 256 if size else self.server.preview is None
+                interval = .25 if unchanged >= 5 else .04 if small and unchanged < 3 else .1
+                self.server.closing.wait(max(0, start + interval - time.monotonic()))
+        except SceneTooLarge:
+            if tag is None:
+                self.reply(413, b"Layer pixel budget exceeded. Use /frame.png.")
+            # If already streaming, closing triggers a new request and the same 413 fallback.
+        except (ConnectionError, TimeoutError):
+            pass
+
+
     def do_GET(self):
         path = self.path.partition("?")[0]
         if path.startswith("/thumbnail/"):
@@ -170,10 +266,22 @@ class Handler(PreviewHandler):
             except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
                 self.reply(404)
         elif path in PAGES:
+            if path == "/editor":
+                try:
+                    requested_size(self.path)
+                except ValueError as exc:
+                    self.reply(400, str(exc).encode())
+                    return
             filename, mime = PAGES[path]
             self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
         elif path == "/image-cache":
             self.image_cache_request("status")
+        elif path in ("/alarms", "/kiosk/status"):
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            payload = self.server.kiosk_status(include_library=path == "/alarms")
+            self.reply(200, json.dumps(payload).encode(), "application/json", payload.get("revision"))
         elif path == "/sounds":
             if not self.control_allowed():
                 self.reply(403)
@@ -250,6 +358,8 @@ class Handler(PreviewHandler):
                 if op == "rename" and not isinstance(data.get("name"), str):
                     raise ValueError("Expected a sound name")
                 with self.server.layout_lock:
+                    if op == "delete" and any(a["sound"] == data.get("id") for a in self.server.alarms.items):
+                        raise ValueError("Remove this sound from alarms first")
                     audio.edit(data.get("id"), data.get("name", "") if op == "rename" else None, self.server.rules)
             else:
                 self.reply(404)
@@ -282,7 +392,22 @@ class Handler(PreviewHandler):
 
     def do_POST(self):
         prefix, _, action = self.path.rpartition("/")
-        if prefix == "/image-cache" and action != "status":
+        if self.path in ("/kiosk/touch", "/kiosk/stop", "/kiosk/snooze"):
+            if not self.control_allowed() or self.headers.get("Sec-Fetch-Site") == "cross-site":
+                self.reply(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 < size <= 2048:
+                    self.reply(413)
+                    return
+                data = json.loads(self.rfile.read(size))
+                with self.server.layout_lock:
+                    handled = self.server.interact(action, data)
+                self.reply(204, kiosk_hit=handled)
+            except (ValueError, RecursionError) as exc:
+                self.reply(400, str(exc).encode(errors="replace"))
+        elif prefix == "/image-cache" and action != "status":
             self.image_cache_request(action)
         elif prefix == "/sounds":
             self.sound_request(action)
@@ -407,7 +532,7 @@ class Handler(PreviewHandler):
         status, response = self.server.hardware.request(action, profile)
         self.reply(status, json.dumps(response).encode(), "application/json")
 
-    def automation_request(self, simulate=False, connections=False, test=False):
+    def automation_request(self, simulate=False, connections=False, test=False, alarms=False):
         if not self.control_allowed():
             self.reply(403)
             return
@@ -420,6 +545,14 @@ class Handler(PreviewHandler):
             with self.server.layout_lock:
                 if simulate:
                     result, preview = self.server.simulate(data)
+                elif alarms:
+                    clock = self.server.alarms
+                    if self.headers.get("If-Match") != clock.etag:
+                        self.reply(412, b"Alarms changed elsewhere. Reopen Alarms.")
+                        return
+                    clock.save(data)
+                    self.server.effective()
+                    etag = clock.etag
                 elif connections:
                     links = self.server.connections
                     if self.headers.get("If-Match", links.etag) != links.etag:
@@ -461,8 +594,8 @@ class Handler(PreviewHandler):
 
     def do_PUT(self):
         name = self.path[1:]
-        if name in ("automations", "connections"):
-            self.automation_request(connections=name == "connections")
+        if name in ("automations", "connections", "alarms"):
+            self.automation_request(connections=name == "connections", alarms=name == "alarms")
             return
         if name == "hardware":
             self.hardware_request("apply")
@@ -496,7 +629,7 @@ class Handler(PreviewHandler):
                     self.server.accept_layout(data, save=self.headers.get("X-Save-Layout") == "1",
                                               manual=unquote(manual) if manual is not None else None)
                     if self.headers.get("X-Select-Set") == "1":
-                        self.server.manual_scene = None
+                        self.server.manual_scene = self.server.kiosk_scene = None
                     etag = self.server.etag
             else:
                 if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
@@ -516,7 +649,8 @@ class Receiver(ThreadingHTTPServer):
                  initial_path=None, initial_directory=None, hardware=None, input_options=None):
         self.directory = directory
         self.hardware = hardware
-        self.layout_lock = Lock()
+        self.layout_lock = RLock()
+        self.closing = Event()
         self.power = True
         self.lux = None
         self.system_monitor = SystemMonitor()
@@ -541,10 +675,11 @@ class Receiver(ThreadingHTTPServer):
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.scenes, self.frame_directory = scenes, frame_directory
         self.saved = (scenes, frame_directory)
-        self.manual_scene = None
+        self.manual_scene = self.kiosk_scene = None
         self.history = deque(maxlen=100)
         self.active_rules = {}
         self.sounds = Sounds(directory)
+        self.alarms = Alarms(directory, self.sounds)
         self.sound_dirty = False
         self.manual_until = 0
         self.cycle_seconds = (input_options or {}).get("cycle_seconds", 60)
@@ -567,17 +702,21 @@ class Receiver(ThreadingHTTPServer):
         self.engine.update("power", self.power, time.monotonic())
         self.engine.update("lux", self.lux, time.monotonic())
         self.weather_cache = self.forecast_cache = None
+        self.panel_cache = PanelCache()
+        self.web_layers = WebLayers()
         self.preview_cache = PreviewCache()
+        self.custom_cache = PreviewCache()
         self.photo_cache = PhotoCache(resize_photo, directory / "cache/images")
+        self.connections = Connections(self)
         self.frame, self.preview = render_tick(self.layout, datetime.now().astimezone(), 0,
                                                frame_directory, {}, {}, {}, None, True, None,
-                                               photo_cache=self.photo_cache)
+                                               photo_cache=self.photo_cache, receiver=self)
         super().__init__((bind, port), Handler)
         self.local_only = self.server_address[0].startswith("127.")
-        self.connections = Connections(self)
         self.connections.refresh()
 
     def server_close(self):
+        self.closing.set()
         if hasattr(self, "photo_cache"):
             self.photo_cache.close()
         if hasattr(self, "sounds"):
@@ -586,7 +725,30 @@ class Receiver(ThreadingHTTPServer):
             self.connections.close()
         super().server_close()
 
-    def select_manual(self, name):
+    def kiosk_status(self, include_library=False):
+        with self.layout_lock:
+            result = self.effective()
+            alarms = self.alarms
+            payload = alarms.status()
+            payload["scene"] = result.scene
+            payload["etag"] = self.etag
+            if include_library:
+                payload.update(alarms=alarms.items, revision=alarms.etag,
+                               library=self.sounds.library())
+            elif not payload["ring"]:
+                display = active_display(result.layout)
+                if not self.power:
+                    payload["taps"] = [(0, 0, 1, 1)]
+                elif not display or display.settings.get("pattern", "layout") == "layout":
+                    payload["taps"] = [box for box, _ in targets(result.layout, "tap")]
+            if payload["ring"]:
+                audio = self.sounds
+                muted = audio.config["mute"] or not audio.config["volume"]
+                payload["audio"] = "Master volume muted" if muted else audio.error
+            return payload
+
+    def select_manual(self, name, touch=False):
+        self.kiosk_scene = name if touch else None
         self.manual_scene = name
         now = time.monotonic()
         self.manual_until = now + MANUAL_SECONDS
@@ -656,7 +818,7 @@ class Receiver(ThreadingHTTPServer):
                 self.select_manual(names[(names.index(self.manual_scene) + 1) % len(names)])
         manual = self.manual_scene if self.cycle_due is not None or tick < self.manual_until else None
         now = datetime.now().astimezone()
-        result = self.engine.resolve(self.scenes, now, tick, manual)
+        result = self.engine.resolve(self.scenes, now, tick, manual, self.kiosk_scene)
         active = {r["name"]: (self.engine.tests if r.get("test") else self.engine.until).get(r["name"])
                   for r in result.status["active"]}
         if self.engine.draft:
@@ -695,7 +857,61 @@ class Receiver(ThreadingHTTPServer):
                 settings.update(mode="manual", brightness=self.brightness_override)
             windows[windows.index(display)] = replace(display, settings=settings)
             result.layout = Layout(windows)
+        self.alarms.update(now, self.connections.links)
+        windows = None
+        for index, window in enumerate(result.layout.windows):
+            if not window.visible or window.module not in ("alarm", "button"):
+                continue
+            if window.module == "alarm":
+                status = self.alarms.status()
+                value = "Ringing" if status["ring"] else status["next"]
+            else:
+                tap = window.events.get("tap", {})
+                ha = self.connections.links.get("ha")
+                value = None
+                if tap.get("action", "").startswith("ha.") and ha:
+                    value = ha.entities.get(tap["target"], {}).get("value")
+            if windows is None:
+                windows = list(result.layout.windows)
+            windows[index] = replace(window, content=value if isinstance(value, str) else "")
+        if windows is not None:
+            result.layout = Layout(windows)
         return result
+
+    def interact(self, action, data):
+        if not isinstance(data, dict):
+            raise ValueError("Invalid kiosk request")
+        result = self.effective()
+        now = datetime.now().astimezone()
+        if action in ("stop", "snooze"):
+            ring = self.alarms.status()["ring"]
+            if not ring or data.get("id") != ring["id"]:
+                raise ValueError("Alarm has changed")
+            self.alarms.command(action, now, self.connections.links)
+            return True
+        if self.alarms.ringing:
+            raise ValueError("Alarm is ringing")
+        if data.get("scene") != result.scene or data.get("etag") != self.etag:
+            raise ValueError("Display changed. Try again.")
+        binding = hit(result.layout, data.get("event"))
+        if not self.power:
+            self.press("power", "touch")
+            return True
+        display = active_display(result.layout)
+        if display and display.settings.get("pattern", "layout") != "layout":
+            return False
+        if not binding:
+            return False
+        command = binding["action"]
+        if command == "skip":
+            self.alarms.command(command, now, self.connections.links)
+        elif command.startswith(("ha.", "mqtt.")):
+            self.connections.links[command.split(".")[0]].submit(binding)
+        else:
+            if command == "scene" and binding["target"] not in self.scenes.layouts:
+                raise ValueError("Unknown scene")
+            self.press("scene:" + binding["target"] if command == "scene" else command, "touch")
+        return True
 
     def update_state(self, source, value, *, ttl=None, snapshot=False):
         """Adapters deliver snapshots on connect and transitions thereafter."""
@@ -778,7 +994,7 @@ class Receiver(ThreadingHTTPServer):
                 else:
                     return
                 if target in self.scenes.layouts:
-                    self.select_manual(target)
+                    self.select_manual(target, touch=source == "touch")
                     message = target
                 else:
                     message = "No scene"
@@ -825,7 +1041,7 @@ class Receiver(ThreadingHTTPServer):
             self.saved = (candidate, self.directory)
         if changed:
             if candidate.active != self.scenes.active or self.manual_scene not in candidate.layouts:
-                self.manual_scene = None
+                self.manual_scene = self.kiosk_scene = None
             self.engine.draft = None
             self.engine.cached = None
             self.scenes, self.frame_directory = candidate, self.directory
@@ -858,7 +1074,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     current = (server.scenes, server.frame_directory)
                     result = server.effective()
                     scene, layout = result.scene, result.layout
-                    power, lux = server.power, server.lux
+                    power, lux, revision = server.power, server.lux, server.etag
                     feedback = server.feedback if now < server.feedback_until else None
                 if published != current:
                     published = current
@@ -877,7 +1093,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     previous_scene = scene
                 frame, preview = render_tick(layout, datetime.now().astimezone(), now-start,
                                              current[1], weather, forecast, layer_states, lux, power, feedback,
-                                             server.system_monitor.snapshot, server.photo_cache)
+                                             server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision)
                 server.frame, server.preview = frame, preview
                 if frame_output is not None:
                     frame_output(frame, layout)

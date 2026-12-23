@@ -38,6 +38,8 @@ def settings_for(module, overrides):
                 rgba_color(value)
             elif len(ImageColor.getrgb(value)) != 3:
                 raise ValueError(f"{field.label}: expected an RGB color")
+        if key == "label" and (len(value) > 48 or not value.isprintable()):
+            raise ValueError("Use a single line of up to 48 characters")
         if key == "location":
             coordinates(value)
         values[key] = value.copy() if isinstance(value, list) else value

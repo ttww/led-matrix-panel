@@ -3,6 +3,7 @@
 from .modules.analog_styles import ANALOG
 from .modules.art import ART
 from .modules.clock import CLOCK
+from .modules.controls import ALARM, BUTTON
 from .modules.date_layer import DATE
 from .modules.display import DISPLAY
 from .modules.eyes import EYES
@@ -19,13 +20,15 @@ from .modules.weather_layers import FORECAST, WEATHER
 MODULES = {
     module.window.module: module
     for module in (CLOCK, WEATHER, DATE, FORECAST, ANALOG,
-                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, GALLERY, MANDELBROT, SYSTEM_STATS)
+                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, GALLERY, MANDELBROT, SYSTEM_STATS, BUTTON, ALARM)
 }
 
 LEGACY = {"art": ART, "photo": PHOTO}
 RENDER_MODULES = {**MODULES, **LEGACY}
 
 LAYER_NAMES = {
+    "alarm": "Alarm",
+    "button": "Button / Switch",
     "analog": "Clock-Analog",
     "gallery": "Gallery",
     "clock": "Clock-Digital",

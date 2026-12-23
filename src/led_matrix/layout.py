@@ -22,6 +22,8 @@ class Window:
     content: str = ""
 
     settings: dict = field(default_factory=dict)
+    events: dict = field(default_factory=dict)
+    opacity: int = 100
 
     def move(self, x, y):
         self.x = max(0, min(x, SIZE - self.width))
@@ -51,6 +53,7 @@ class Layout:
         from .modules.gallery import migrate_gallery
         from .registry import LEGACY
         from .settings import settings_for
+        from .touch import validate_events
 
         if not isinstance(data, dict) or not isinstance(data.get("windows"), list):
             raise ValueError("Expected a windows array")
@@ -72,6 +75,9 @@ class Layout:
                     or min(w.x, w.y) < 0 or min(w.width, w.height) < 1
                     or w.x + w.width > SIZE or w.y + w.height > SIZE):
                 raise ValueError(f"Window outside the display: {w.id}")
+            if type(w.opacity) is not int or not 0 <= w.opacity <= 100:
+                raise ValueError("Layer opacity must be between 0 and 100")
+            validate_events(w.events)
             validated = settings_for(w.module, w.settings)
             if w.module == "ticker" and "language" in w.settings:
                 w.settings = dict(w.settings, languages=validated["languages"])

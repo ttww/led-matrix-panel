@@ -131,12 +131,12 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
     elif pattern == "test":
         frame = Image.new("RGB", frame.size)
         draw = ImageDraw.Draw(frame)
-        half = frame.width // 2
+        half, rows = frame.width // 2, frame.height // 2
         for index, color in enumerate(("red", "green", "blue", "white")):
-            x, y = index % 2 * half, index // 2 * half
-            draw.rectangle((x, y, x+half-1, y+half-1), outline=color)
+            x, y = index % 2 * half, index // 2 * rows
+            draw.rectangle((x, y, x+half-1, y+rows-1), outline=color)
             draw.rectangle((x+3, y+3, x+10, y+10), fill=color)
-            draw.text((x+half//2, y+half//2), str(index+1), anchor="mm", fill=color)
+            draw.text((x+half//2, y+rows//2), str(index+1), anchor="mm", fill=color)
     level = target = settings["brightness"]
     mode = source = settings["mode"]
     lux = None

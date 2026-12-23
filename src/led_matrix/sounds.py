@@ -394,6 +394,9 @@ class Sounds:
                         level = gain(self.config, action, datetime.now())
                         if not level:
                             raise ValueError("Playback muted by the volume or quiet hours")
+                        if action.get("fade"):
+                            progress = (time.monotonic() - job.due) / action["fade"]
+                            level *= min(1, .1 + .9 * max(0, progress))
                         samples = array("h", data[offset:offset+8820])
                         chunk = array("h", (int(x * level) for x in samples)).tobytes()
                         offset += len(chunk)

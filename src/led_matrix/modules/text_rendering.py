@@ -2,6 +2,7 @@
 
 from PIL import Image
 
+from ..layer_types import paint_mask
 from ..typography import downsample, font, text_draw
 
 
@@ -37,4 +38,4 @@ def draw_text(tile, xy, text, size, path, anchor, settings, context):
     draw_label(draw, tuple(coord*samples for coord in xy), text, font(size*samples, path),
                round(255 * settings["opacity"] / 100), anchor,
                settings.get("show_separators", True))
-    tile.paste(settings["color"], (0, 0, *tile.size), downsample(mask, tile.size, context.resample))
+    paint_mask(tile, settings["color"], (0, 0), downsample(mask, tile.size, context.resample))

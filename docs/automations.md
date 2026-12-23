@@ -131,13 +131,16 @@ and ends the countdown. Active rules still apply. Power remains independent.
 ## MQTT and Home Assistant
 
 Open **Connections** on the receiver that runs the display. Enable either
-adapter independently and click **Save connections**. Both are read-only.
+adapter independently and click **Save connections**. Both default to read-only.
+For [room controls](operation.md#configure-a-room), enter exact publish topics or
+switchable `light`, `switch` and `input_boolean` entity IDs in the allowlists.
+A blank list disables outgoing commands for that adapter.
 Connection state, message count and latest monitored values appear in
 the dialog. A summary also appears below the preview.
 
 Use a trusted private network. The editor uses HTTP without authentication.
 Anyone with access can change connections and select sources. Use dedicated
-credentials with limited read permissions. The receiver stores them in
+credentials limited to the required readings and commands. The receiver stores them in
 a local owner-only `connections.json` in its receiver directory. GET requests
 omit secrets. Leave a password or token blank to keep it. Re-enter it when
 changing the endpoint or use the clear option to remove it.
@@ -366,8 +369,7 @@ uses RGBA. Font size ranges from 1 to 64 and text opacity from 0 to 100.
 Select **Browse HA** in a rule or **Connections → Browse entities**.
 Search the current snapshot by entity ID, friendly name or attribute.
 Expand an entity and choose **State** or a scalar attribute. **Refresh**
-reads the latest snapshot. Browsing uses the receiver's existing read-only
-connection. Only saved sources feed the rules and message counters.
+reads the latest snapshot. Browsing reads from the existing connection. Only saved sources feed the rules and message counters.
 People with access to the editor can see the entity list and readings
 available to the configured Home Assistant account. Use a restricted
 account and keep the receiver on a trusted network.

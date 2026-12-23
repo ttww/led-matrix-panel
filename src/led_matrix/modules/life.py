@@ -5,7 +5,7 @@ import random
 
 from PIL import Image, ImageFilter, ImageOps
 
-from ..layer_types import BACKGROUND, Field, Module, color_field, rgba_color
+from ..layer_types import composite, BACKGROUND, Field, Module, color_field, rgba_color
 from ..layout import SIZE, Window
 
 
@@ -117,13 +117,15 @@ class Life:
         layer.paste(rgba_color(settings["color"]), mask=self.alive.point(LIVE_MASK))
         if cell_size > 1:
             layer = layer.resize((self.size[0]*cell_size, self.size[1]*cell_size), Image.Resampling.NEAREST)
-        tile.paste(layer, (offset_x, offset_y), layer)
+        composite(tile, layer, (offset_x, offset_y))
 
 def life(tile, window, settings, context):
     elapsed = context.elapsed
     states = context.states
     cell_size = min(settings["cell_size"], *tile.size)
-    size = tile.width // cell_size, tile.height // cell_size
+    # All browser sizes show the same generation as the logical panel.
+    logical_cell = min(settings["cell_size"] // context.scale, window.width, window.height)
+    size = max(1, window.width // logical_cell), max(1, window.height // logical_cell)
     state = states.get(window.id) if states is not None else None
     if state is None or state.size != size or elapsed < state.last_frame:
         state = Life(size, elapsed, settings["step_ms"], settings["seed_interval"])
@@ -131,7 +133,14 @@ def life(tile, window, settings, context):
             states[window.id] = state
     if state.last_frame != elapsed:
         state.advance(elapsed, settings)
-    state.draw(tile, elapsed, {**settings, "cell_size": cell_size})
+    grid = (window.width * context.scale, window.height * context.scale)
+    if grid == tile.size:
+        state.draw(tile, elapsed, {**settings, "cell_size": cell_size})
+    else:
+        layer = Image.new("RGBA", grid)
+        state.draw(layer, elapsed, {**settings, "cell_size": min(settings["cell_size"], *grid)})
+        layer = layer.resize(tile.size, Image.Resampling.NEAREST)
+        composite(tile, layer)
 
 
 LIFE = Module(

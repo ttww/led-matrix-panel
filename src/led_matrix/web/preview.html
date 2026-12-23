@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room display</title>
+<style>
+  body { margin:0; background:black; color:#f1f8ff; font: 4vmin system-ui; display:grid;
+    place-items:center; height:100dvh; overflow:hidden; user-select:none }
+  main { width:90vmin; aspect-ratio:1; position:relative }
+  canvas { width:100%; height:100%; display:block; image-rendering:pixelated; touch-action:none }
+  .kiosk canvas.clickable, .kiosk button { cursor:pointer }
+  .kiosk.hide-mouse, .kiosk.hide-mouse * { cursor:none }
+  .touch-mark { position:fixed; z-index:2; pointer-events:none; display:grid; place-items:center;
+    width:36px; height:36px; border-radius:50%; transform:translate(-50%, -50%);
+    color:#051a11; background:#49ed94; border:2px solid #ecfff6; box-shadow:0 2px 12px #000b;
+    font:700 24px/1 system-ui; animation:touch-fade 620ms ease-out forwards }
+  .touch-mark.miss { color:#330808; background:#ff6767; border-color:#fff1f1 }
+  @keyframes touch-fade { 0%, 45% { opacity:1 } 100% { opacity:0 } }
+  #sun { position:absolute; inset:0; background:radial-gradient(ellipse at bottom, #fff5cb, #f89142); pointer-events:none; opacity:0 }
+  #ring { position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:5vmin;
+    background:linear-gradient(160deg, #112c35, #10171e); text-align:center }
+  #ring[hidden], #notice:empty { display:none }
+  strong { font:600 16vmin system-ui; letter-spacing:-.05em }
+  #name { max-width:90%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  button { font:600 4.5vmin system-ui; background:#76eed0; color:#092220; border:0;
+    padding:4vmin; border-radius:3vmin; touch-action:manipulation }
+  #stop { background:#394650; color:white; margin-left:3vmin }
+  #notice { position:fixed; bottom:2vh; background:#502419; padding:2vmin; border-radius:2vmin; pointer-events:none }
+</style>
+<main>
+  <canvas role="img" aria-label="Room display"></canvas>
+  <div id="sun"></div>
+  <div id="ring" hidden>
+    <div id="name"></div><strong></strong>
+    <div><button id="snooze">Snooze</button><button id="stop">Stop</button></div>
+  </div>
+</main>
+<div id="notice" role="status"></div>
+<script src="/preview.js"></script>
+<script>
+  const frame = document.querySelector("canvas"), kiosk = location.pathname === "/kiosk";
+  const ratio = previewQuery ? previewWidth / previewHeight : 1;
+  const screenBox = document.querySelector("main");
+  if (kiosk || previewQuery) {
+    screenBox.style.aspectRatio = String(ratio);
+    screenBox.style.width = "min(100vw, " + (100 * ratio) + "dvh)";
+  }
+  watchPreview(frame, "/frame.png" + (previewQuery || "?live"), online => {
+    frame.setAttribute("aria-label", online ? "Room display" : "Offline");
+    document.body.style.background = online ? "black" : "#381917";
+    if (!online) document.querySelector("#notice").textContent = "Display offline";
+    else if (document.querySelector("#notice").textContent === "Display offline") document.querySelector("#notice").textContent = "";
+  });
+</script>
+<script src="/kiosk.js"></script>
+</html>

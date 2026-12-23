@@ -7,7 +7,7 @@ from math import ceil, lcm
 from PIL import Image
 
 from ..image_cache import ImageCache
-from ..layer_types import FRAME_RATE, TEXT, Field, Module, color_field, paint_background, rgba_color
+from ..layer_types import paint_mask, FRAME_RATE, TEXT, Field, Module, color_field, paint_background, rgba_color
 from ..layout import Window
 from ..overlay_effects import draw_overlay
 from ..shuffle import shuffle_schedule, shuffled_item
@@ -111,7 +111,7 @@ def draw_ticker(tile, x, text, size, path, settings, context):
         if not ink or (not settings["background_fade"] and
                        (left + ink[0] >= tile.width or left + ink[2] <= 0)):
             return False
-    tile.paste(settings["color"], (left, 0, left + mask.width, tile.height), mask)
+    paint_mask(tile, settings["color"], (left, 0), mask)
 
 
 def background_factor(elapsed, remaining, seconds):
@@ -123,7 +123,7 @@ def background_factor(elapsed, remaining, seconds):
     return fraction * fraction * (3 - 2 * fraction)
 
 
-def saying_position(window, settings, context, size, path):
+def saying_position(window, settings, context, size, path, tile_width):
     languages = tuple(settings["languages"])
     lines = lines_for(languages)
     panel_path = path
@@ -161,7 +161,7 @@ def saying_position(window, settings, context, size, path):
     if remaining <= 0:
         return None, 0, 0
     line = line_for_slot(lines, slot)
-    width = window.width * context.scale
+    width = tile_width
     span = width + rendered_width(line, size, path, context.samples)
     # The first line is already a few pixels on screen when the layer opens.
     elapsed = min(offset, max(0, tick - (state["opened"] if state else 0)))
@@ -196,7 +196,7 @@ def ticker_text(tile, window, settings, context):
         # Use the bundled face for accented characters across languages.
         if path is None:
             path = font_path({"font_preset": "Barlow Condensed"}, context.directory)
-        text, x, fade = saying_position(window, settings, context, size, path)
+        text, x, fade = saying_position(window, settings, context, size, path, tile.width)
         if text is None:
             return False
     else:

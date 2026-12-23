@@ -1,9 +1,10 @@
-"""Read-only MQTT and Home Assistant state sources for the receiver."""
+"""MQTT and Home Assistant state sources and opt-in room controls."""
 
 import json
 import re
 import time
 from datetime import datetime
+from queue import Empty, Full, Queue
 from threading import Event, Lock, Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -13,11 +14,12 @@ from websockets.sync.client import connect
 
 from .automations import require, scalar
 from .layout import write_layout
+from .touch import valid_target
 
 DEFAULTS = {
     "mqtt": {"enabled": False, "host": "", "port": 1883, "tls": False, "timeout": 0,
-             "username": "", "password": "", "watch": []},
-    "ha": {"enabled": False, "url": "", "token": "", "watch": []},
+             "username": "", "password": "", "watch": [], "write": []},
+    "ha": {"enabled": False, "url": "", "token": "", "watch": [], "write": []},
 }
 SECRETS = {"mqtt": "password", "ha": "token"}
 
@@ -76,6 +78,8 @@ def configuration(data, previous):
         require(all(type(cfg[k]) is type(v) for k, v in defaults.items()), "Invalid connection settings")
         require(all(isinstance(key, str) for key in cfg["watch"]), "Expected a list of source names")
         subscriptions([], kind, cfg["watch"])
+        require(all(valid_target(kind, value) for value in cfg["write"]),
+                "Allow only specific MQTT topics or light, switch and input_boolean entities")
         secret = SECRETS[kind]
         identity = ("host", "port", "tls", "username") if kind == "mqtt" else ("url",)
         old = previous[kind]
@@ -115,6 +119,7 @@ class Link:
         self.config, self.targets = config, targets
         self.stop = Event()
         self.entities = {}
+        self.commands = Queue(maxsize=8)
         self.status = {"state": "Disabled", "messages": 0, "last": None, "error": None,
                        "values": {key: None for group in targets.values() for key in group}}
 
@@ -128,6 +133,7 @@ class Link:
 
     def clear(self):
         self.entities.clear()
+        self.commands = Queue(maxsize=8)
         for key in self.status["values"]:
             self.server.engine.readings.pop(key, None)
             self.status["values"][key] = None
@@ -164,6 +170,26 @@ class Link:
                 self.report("Retrying", reason)
                 self.stop.wait(delay)
                 delay = min(60, delay * 2)
+
+    def submit(self, binding):
+        """Called under the layout lock. Never block rendering on network I/O."""
+        if binding["target"] not in self.config["write"]:
+            raise ValueError("Target not allowed in Connections")
+        if self.stop.is_set() or self.status["state"] != "Connected":
+            raise ValueError("Connection unavailable")
+        try:
+            self.commands.put_nowait((time.monotonic() + 2, binding))
+        except Full:
+            raise ValueError("Too many pending commands") from None
+
+    def pending(self):
+        while not self.stop.is_set():
+            try:
+                expiry, binding = self.commands.get_nowait()
+            except Empty:
+                return
+            if time.monotonic() <= expiry:
+                yield binding
 
     def mqtt_session(self):
         cfg = self.config
@@ -202,7 +228,11 @@ class Link:
             client.connect(cfg["host"], cfg["port"], keepalive=30)
             deadline = time.monotonic() + 12
             while not self.stop.is_set():
-                if client.loop(timeout=0.5) != mqtt.MQTT_ERR_SUCCESS:
+                for binding in self.pending():
+                    result = client.publish(binding["target"], binding["payload"], qos=0, retain=False)
+                    if result.rc != mqtt.MQTT_ERR_SUCCESS:
+                        raise ConnectionError
+                if client.loop(timeout=0.1 if cfg["write"] else 0.5) != mqtt.MQTT_ERR_SUCCESS:
                     raise ConnectionError
                 if self.status["state"] != "Connected" and time.monotonic() > deadline:
                     raise TimeoutError
@@ -260,13 +290,20 @@ class Link:
             if not json.loads(ws.recv(timeout=8)).get("success"):
                 raise PermissionError
             ws.send(json.dumps({"id": 2, "type": "get_states"}))
+            command_id = 2
             ready = False
             deadline = time.monotonic() + 15
             while not self.stop.is_set():
                 if not ready and time.monotonic() > deadline:
                     raise TimeoutError
+                for binding in self.pending():
+                    command_id += 1
+                    target = binding["target"]
+                    ws.send(json.dumps({"id": command_id, "type": "call_service",
+                                        "domain": target.split(".")[0], "service": binding["action"].split(".")[1],
+                                        "target": {"entity_id": target}}))
                 try:
-                    data = json.loads(ws.recv(timeout=0.5))
+                    data = json.loads(ws.recv(timeout=0.1 if self.config["write"] else 0.5))
                 except TimeoutError:
                     continue
                 if data.get("type") == "result" and data.get("id") == 2:
@@ -284,6 +321,8 @@ class Link:
                     self.receive(values, snapshot=True, count=False)
                     self.report("Connected")
                     ready = True
+                elif ready and data.get("type") == "result":
+                    self.report("Connected", None if data.get("success") else "Home Assistant command failed")
                 elif ready and data.get("type") == "event":
                     event = data["event"]["data"]
                     entity = event["entity_id"]

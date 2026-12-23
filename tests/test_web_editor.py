@@ -48,11 +48,69 @@ class WebEditorTests(unittest.TestCase):
         sock.makefile.return_value = stream
         response = HTTPResponse(sock, method=method)
         response.begin()
+        self.kiosk_hit = response.getheader("X-Kiosk-Hit")
         content = response.read()
         self.assertEqual(response.status, status, content[:200])
         if response.getheader("Content-Type") == "application/json":
             content = json.loads(content)
         return response.getheader("ETag"), content
+
+    def test_per_request_dimensions(self):
+        for path in ("/", "/kiosk", "/editor", "/frame.png"):
+            self.request("GET", path + "?width=800&height=480")
+            for query in ("width=800", "width=-1&height=480", "width=800&height=9999",
+                          "height=abc&width=800", "width=800&width=900&height=480"):
+                self.request("GET", path + "?" + query, status=400)
+        for size in [(800, 480), (480, 800), (801, 477)]:
+            url = "/frame.png?live&width=%d&height=%d" % size
+            tag, raw = self.request("GET", url)
+            self.assertEqual(Image.open(io.BytesIO(raw)).size, size)
+            self.request("GET", url, headers={"If-None-Match": tag}, status=304)
+            self.assertEqual(Image.open(io.BytesIO(self.request("GET", "/frame.png")[1])).size, (128, 128))
+
+    def test_touch_requires_current_scene_and_configured_actions(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        _, state = self.request("GET", "/kiosk/status")
+        event = {"x": .5, "y": .4, "gesture": "tap"}
+        request = dict(scene=state["scene"], etag=state["etag"], event=event)
+        self.assertIn([8/128, 21/128, 120/128, 78/128], state["taps"])
+        self.assertNotIn("light.bedroom", json.dumps(state))
+        self.request("POST", "/kiosk/touch", dict(request, event=dict(event, y=.1)), status=204)
+        self.assertEqual(self.kiosk_hit, "0")
+        self.request("POST", "/kiosk/touch", dict(request, event=dict(event, gesture="hold")), status=204)
+        self.assertEqual(self.kiosk_hit, "0")
+        self.request("POST", "/kiosk/touch", request, {"Origin": "http://other"}, 403)
+        self.request("POST", "/kiosk/touch", dict(request, event=dict(event, action="next")), status=400)
+        self.request("POST", "/kiosk/touch", dict(request, event=dict(event, x=.8, y=.8)), status=400)
+        self.assertIsNone(self.kiosk_hit)
+        self.request("POST", "/kiosk/touch", request, status=204)
+        self.assertEqual(self.kiosk_hit, "1")
+        self.server.manual_until = 0
+        self.assertEqual(self.server.scene, "Night")
+        self.request("POST", "/kiosk/touch", request, status=400)
+        self.assertEqual(self.server.scenes.active, "Bedside")
+
+    def test_kiosk_feedback_on_wake_and_test_pattern(self):
+        display = {"id": "display", "module": "display", "x": 0, "y": 0, "width": 128, "height": 128,
+                   "settings": {"pattern": "test"}}
+        self.request("PUT", "/layout", {"windows": [display]}, status=204)
+        self.request("POST", "/inputs/power", status=204)
+        _, state = self.request("GET", "/kiosk/status")
+        self.assertEqual(state["taps"], [[0, 0, 1, 1]])
+        data = dict(scene=state["scene"], etag=state["etag"], event=dict(x=.4, y=.2, gesture="tap"))
+        self.request("POST", "/kiosk/touch", data, status=204)
+        self.assertEqual(self.kiosk_hit, "1")
+        self.assertFalse(self.request("GET", "/kiosk/status")[1].get("taps"))
+        self.request("POST", "/kiosk/touch", data, status=204)
+        self.assertEqual(self.kiosk_hit, "0")
+
+    def test_alarm_api_conflicts(self):
+        state = self.request("GET", "/alarms")[1]
+        self.assertEqual(state["alarms"], [])
+        headers = {"If-Match": state["revision"]}
+        self.request("PUT", "/alarms", [], headers, 204)
+        self.request("PUT", "/alarms", [], headers, 412)
+        self.request("POST", "/kiosk/stop", {"id": "missing"}, status=400)
 
     def test_image_cache_controls(self):
         self.assertEqual(self.request("GET", "/image-cache")[1]["ram"]["entries"], 0)
@@ -123,6 +181,37 @@ class WebEditorTests(unittest.TestCase):
                          {"title": "Orthanc", "style": None, "theme": "Fantasy"})
         self.request("POST", "/inputs/power", status=204)
         self.assertIsNone(self.request("GET", "/inputs")[1]["gallery"])
+
+    def test_layer_revalidation(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        url = "/layers?width=800&height=480"
+        tag, body = self.request("GET", url)
+        line, _, data = body.partition(b"\n")
+        meta = json.loads(line)
+        self.assertEqual((meta["width"], meta["height"]), (800, 480))
+        self.assertEqual(meta["revision"], self.server.etag)
+        self.assertEqual(len(meta["layers"]), 4)
+        self.assertEqual(len(data), sum(layer["length"] for layer in meta["layers"]))
+        headers = {"X-Layer-Cache": ",".join(layer["token"] for layer in meta["layers"])}
+        self.assertEqual(self.request("GET", url, headers=headers)[1].partition(b"\n")[2], b"")
+        headers["If-None-Match"] = tag
+        self.assertEqual(self.request("GET", url, headers=headers, status=304), (tag, b""))
+        self.request("GET", "/layers?width=800", status=400)
+        self.request("GET", "/layers", headers={"Origin": "http://example.org"}, status=403)
+
+    def test_layer_stream_protocol(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        for mode in ("kiosk", "preview"):
+            with patch.object(self.server.closing, "is_set", side_effect=[False, False, True]), \
+                    patch.object(self.server.closing, "wait"):
+                _, wire = self.request("GET", "/layers", headers={"X-Layer-Stream": mode})
+            self.assertEqual(int.from_bytes(wire[:4], "big"), len(wire) - 4)
+            line, _, pngs = wire[4:].partition(b"\n")
+            meta = json.loads(line)
+            self.assertEqual("kiosk" in meta, mode == "kiosk")
+            self.assertEqual(meta["drop"], [])
+            self.assertTrue(pngs)
+            self.assertEqual(len(pngs), sum(x["length"] for x in meta["layers"]))
 
     def test_preview_revalidation(self):
         self.request("GET", "/preview.js")

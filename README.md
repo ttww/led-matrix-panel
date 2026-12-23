@@ -74,6 +74,7 @@ a new environment.
 | Command | Result |
 | --- | --- |
 | `./start.sh` | Local web editor and preview, with saved sets in `.receiver/web` |
+| `./start.sh room` | [Touchscreen alarm clock](docs/operation.md#touchscreen-alarm-clock) with a separate profile in `.receiver/room` |
 | `./start.sh web --port 9000` | Web editor on a different port |
 | `./start.sh png --png preview.png` | Render one PNG and exit |
 | `./start.sh matrix` | Pi hardware and web editor on the LAN, with manual state in `.receiver` |
@@ -84,6 +85,17 @@ Run the scripts as your regular user. Matrix mode requires the
 the hardware supervisor. If systemd already runs the panel, use
 `sudo systemctl restart led-matrix.service` instead. Additional application
 options follow the mode, for example `./start.sh web --layout examples/weather-dashboard.json`.
+
+Try the room display with `./start.sh room`. Open the
+[800 × 480 kiosk](http://127.0.0.1:8765/kiosk?width=800&height=480) and
+[matching editor](http://127.0.0.1:8765/editor?width=800&height=480).
+Tap the clock to switch between the bedside and night sets.
+Change `width` and `height` in either URL to test other screens.
+The editor and kiosk share a [layered web preview](docs/operation.md#layered-preview).
+Move and resize layers locally, then release to update the receiver.
+
+To open the touchscreen kiosk from `ledi` on a separate Pi running Raspberry Pi OS
+Lite, follow the [desktop-free kiosk setup](deploy/wecki-kiosk/HOWTO.md).
 
 ## License
 

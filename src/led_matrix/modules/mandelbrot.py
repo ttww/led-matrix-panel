@@ -5,7 +5,7 @@ from math import cos, log2, tau
 
 from PIL import Image
 
-from ..layer_types import BACKGROUND, Field, Module
+from ..layer_types import composite, BACKGROUND, Field, Module
 from ..layout import SIZE, Window
 
 
@@ -78,7 +78,7 @@ def mandelbrot(tile, window, settings, context):
     if colors.size != tile.size:
         colors = colors.convert("RGB").resize(tile.size, Image.Resampling.BILINEAR)
         mask = mask.resize(tile.size, Image.Resampling.BILINEAR)
-    tile.paste(colors, (0, 0), mask)
+    composite(tile, colors, mask=mask)
 
 
 MANDELBROT = Module(

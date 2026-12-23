@@ -54,7 +54,22 @@ function pause() {
   $("retry").hidden = true;
 }
 
+let draftVisible = false;
+function previewDraft() {
+  draftVisible = true;
+  $("frame").previewDraft?.(windows(), size);
+}
+
+function finishPreviewDraft() {
+  const frame = $("frame");
+  if (draftVisible && !drag && !dirty && !writing && !error && !conflict && frame.revision === etag) {
+    draftVisible = false;
+    frame.previewDraft?.(null);
+  }
+}
+
 function change() {
+  previewDraft();
   dirty = true;
   saved = false;
   if (conflict) return;
@@ -71,7 +86,7 @@ function flushChanges() {
 // Serialize writes and keep only the latest draft while a request is in flight.
 async function send() {
   timer = null;
-  if (!dirty || writing || conflict) return;
+  if (!dirty || writing || conflict || drag) return;
   dirty = false;
   writing = true;
   const persist = savePending;
@@ -113,6 +128,8 @@ async function send() {
     }
   } finally {
     writing = false;
+    // The stream can deliver the matching scene before the PUT completes.
+    finishPreviewDraft();
     if (flushPending) {
       flushPending = false;
       send();
@@ -126,7 +143,7 @@ $("save").onclick = () => {
   flushChanges();
 };
 window.addEventListener("keydown", e => {
-  if ($("rulesDialog").open || $("linksDialog").open || $("topicsDialog").open) return;
+  if ($("alarmDialog").open || $("rulesDialog").open || $("linksDialog").open || $("topicsDialog").open) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     $("save").click();
@@ -177,6 +194,13 @@ function nameSet(copy) {
   if (!copy) {
     if (active === baseSet) baseSet = name;
     sets.delete(active);
+    for (const set of sets.values()) {
+      for (const w of set.windows) {
+        for (const binding of Object.values(w.events || {})) {
+          if (binding.action === "scene" && binding.target === active) binding.target = name;
+        }
+      }
+    }
   }
   manualPending = name !== baseSet;
   showSet(name);
@@ -257,6 +281,12 @@ function outline() {
 }
 
 const stage = $("stage");
+if (previewQuery) {
+  stage.style.aspectRatio = previewWidth + "/" + previewHeight;
+  stage.style.width = "min(calc(100% - 32px), max(320px, 100vh - 374px) * " + (previewWidth / previewHeight) + ")";
+  $("fullScreen").href = "/" + previewQuery;
+}
+$("openKiosk").href = "/kiosk" + previewQuery;
 
 stage.onpointerdown = e => {
   if (e.button !== 0 || !e.isPrimary || drag) return;
@@ -288,7 +318,7 @@ function positionDrag(e) {
   if (w.x === oldX && w.y === oldY && w.width === width && w.height === height) return;
   if (w === selected) outline();
   drag.changed = true;
-  change();
+  previewDraft();
 }
 
 stage.onpointermove = e => {
@@ -308,7 +338,8 @@ function finishDrag(e) {
   if (last) positionDrag(last);
   const changed = drag.changed;
   drag = null;
-  if (changed) flushChanges();
+  if (changed) change();
+  if (changed || dirty) flushChanges();
 }
 stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = finishDrag;
 
@@ -431,6 +462,15 @@ function properties() {
   }
   const fields = $("fields");
   fields.replaceChildren();
+  if (w.module !== "display" && "opacity" in w) {
+    const group = element("div", {className: "field"});
+    group.append(element("label", {textContent: "Layer opacity"}));
+    slider(group, "Layer opacity", w.opacity ?? 100, [0, 100], "%", value => {
+      w.opacity = value;
+      change();
+    });
+    fields.append(group);
+  }
   luxEditor = null;
   const luxMode = w.module === "display" && w.settings.mode === "lux";
   const style = w.settings.style ?? m.fields.style?.default;
@@ -510,6 +550,7 @@ function properties() {
       title.append(input);
     }
   }
+  if (w.module !== "display") touchFields(fields, w);
 }
 
 $("hardware").onclick = async () => {
@@ -590,7 +631,7 @@ function readings(state) {
   if (automation.queued?.length) owners.unshift("Queued · " + automation.queued.join(", "));
   $("rulesLive").textContent = [$("running").textContent || "No rules active", ...owners].join("\n");
   const seconds = Math.ceil(state.manual_seconds || 0);
-  $("manual").textContent = seconds ? `Back to ${automation.automatic_set} in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
+  $("manual").textContent = seconds && state.scene !== automation.automatic_set ? `Back to ${automation.automatic_set} in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "";
   const slide = state.gallery;
   $("galleryCaption").hidden = !slide;
   if (slide) {
@@ -669,9 +710,10 @@ async function start() {
     stage.hidden = $("live").hidden = $("resolution").hidden = !toggle.checked;
     $("live").classList.remove("on");
     if (!toggle.checked) return;
-    stopPreview = watchPreview(frame, "/frame.png?live", live => {
+    stopPreview = watchPreview(frame, "/frame.png" + (previewQuery || "?live"), live => {
       $("live").classList.toggle("on", live);
-      if (live) $("resolution").textContent = frame.naturalWidth + " × " + frame.naturalHeight;
+      if (live) $("resolution").textContent = frame.width + " × " + frame.height;
+      if (live) finishPreviewDraft();
     });
   }
   try { toggle.checked = localStorage.getItem("previewEnabled") !== "false"; } catch {}
@@ -682,4 +724,6 @@ async function start() {
   updatePreview();
   poll();
 }
-start().catch(e => { status("Cannot open editor", true); notice(e.message); });
+document.addEventListener("DOMContentLoaded", () => {
+  start().catch(e => { status("Cannot open editor", true); notice(e.message); });
+});

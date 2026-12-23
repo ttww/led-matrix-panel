@@ -32,6 +32,11 @@ echo "$@" >> calls
         subprocess.run([self.root / "start.sh", *args], env=self.env, cwd=self.root.parent, check=True)
         return (self.root / "calls").read_text().splitlines()
 
+    def test_room_uses_isolated_receiver_directory(self):
+        calls = self.launch("room", "--port", "18765")
+        self.assertEqual(calls[-1], "-m led_matrix --output receiver --layout deploy/room.json "
+                                     "--receiver-dir .receiver/room --port 18765")
+
     def test_setup_reuse_and_dependency_changes(self):
         calls = self.launch()
         self.assertEqual(calls[0], "-m venv .venv")

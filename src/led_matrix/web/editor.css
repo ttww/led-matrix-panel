@@ -343,3 +343,24 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 #cacheError { color: #ffab91; overflow-wrap: anywhere }
 #cacheDialog .bar:last-child { border-top: 1px solid var(--line); border-bottom: none; flex-wrap: wrap }
 #cacheClear { margin-left: auto }
+
+.touch summary { cursor:pointer; font-weight:600; color:var(--accent); margin-bottom:8px }
+.touch > div { display:grid; grid-template-columns: minmax(85px, 1fr) 1.6fr; align-items:center; margin-top:8px }
+.touch > div > div { grid-column:1 / -1; display:grid; gap:5px }
+.touch input, .touch > div > div select { margin-top:5px }
+#alarmDialog { width:min(780px, 96vw) }
+#alarmForm { display:flex; flex-direction:column; max-height:90dvh }
+#alarmForm > small, #alarmInfo { padding:10px 16px }
+#alarmInfo { color:#ffcb88 }
+#alarmRows { overflow:auto; padding:0 12px }
+.alarmRow { padding:14px; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px;
+  align-items:end; margin-bottom:12px; background:#141a1d }
+.alarmRow label { display:grid; gap:6px; min-width:0 }
+.alarmRow label:has(input[type=checkbox]) { align-self:center; justify-items:center; cursor:pointer }
+.alarmDays { display:flex; justify-content:space-around; gap:5px; grid-column:span 3 }
+.alarmRow label:has(input[type=date]) { grid-column:span 3 }
+.alarmRow label:last-child { grid-column:span 3 }
+@media (max-width:620px) {
+  .alarmRow { grid-template-columns:repeat(2, minmax(0, 1fr)) }
+  .alarmDays, .alarmRow label:has(input[type=date]), .alarmRow label:last-child { grid-column:1 / -1 }
+}

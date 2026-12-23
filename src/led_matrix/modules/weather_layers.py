@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from ..layer_types import Field, LOCATION, Module, TEXT, color_field
+from ..layer_types import composite, Field, LOCATION, Module, TEXT, color_field
 from ..layout import Window
 from .text_rendering import draw_text
 from ..typography import FONT_LEGACY, downsample, font, font_path
@@ -103,7 +103,7 @@ def paste_icon(tile, code, box, settings, context, face=False):
         return
     renderer = smooth_weather_icon if smooth_preview(settings, context) else pixel_weather_icon
     icon = renderer(code, side, face)
-    tile.paste(icon, ((left + right - side) // 2, (top + bottom - side) // 2), icon)
+    composite(tile, icon, ((left + right - side) // 2, (top + bottom - side) // 2))
 
 
 def dashboard(tile, temperature, code, today, settings, context):
@@ -276,7 +276,7 @@ def condition_tile(tile, label, code, settings, context):
             icon = smooth_weather_icon(code, side, False)
         else:
             icon = weather_icon(side, context.samples, code, context.resample)
-        tile.paste(icon, (0, (tile.height-side)//2), icon)
+        composite(tile, icon, (0, (tile.height-side)//2))
     path = font_path(settings, context.directory)
     size = settings["size"] or max(1, min(tile.height, (tile.width-side)//3))
     if not settings["size"]:

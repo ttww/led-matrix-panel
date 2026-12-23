@@ -8,7 +8,14 @@ routes on the same port as layout sync.
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /` | None | `200` HTML browser preview |
+| `GET /kiosk` | Optional width and height | `200` interactive room display |
+| `GET /kiosk/status` | None | `200` current scene, layout tag, upcoming alarm, sunrise fraction and active alarm |
+| `POST /kiosk/touch` | Current `scene`, `etag` and `event` containing normalized `x`, `y` in [0, 1) and a gesture | `204` processed using receiver bindings |
+| `POST /kiosk/snooze`, `POST /kiosk/stop` | JSON with `id` from the active `ring` | `204` alarm snoozed or dismissed |
+| `GET /alarms` | None | `200` alarms, sound library, status and configuration revision |
+| `PUT /alarms` | Alarm array, current revision in `If-Match` | `204` saved or `412` for a stale revision |
 | `GET /preview.js` | None | `200` browser preview script |
+| `GET /layers` | Optional `If-None-Match` and `X-Layer-Cache` | `200` scene manifest and changed PNGs, or `304` for an unchanged scene |
 | `GET /frame.png` | Optional `If-None-Match` with the last PNG tag | `200` PNG with an `ETag`, or `304` for unchanged pixels |
 | `GET /editor` | None | `200` browser layout editor |
 | `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
@@ -47,10 +54,16 @@ routes on the same port as layout sync.
 | `GET /inputs` | None | `200` JSON input state and recent button events |
 | `POST /inputs/<button>` | No body. Button is `previous`, `next` or `power` | `204` |
 
-The server sends `Cache-Control: no-store`. The built-in browser page
-polls `/frame.png` every 40 ms for changing previews up to 256 × 256 and
-every 100 ms for larger or idle previews. Requests never overlap. A failed
-request is retried after one second. The PNG uses the selected preview size (default 128 × 128). Larger previews
+Append `?width=800&height=480` to `/`, `/editor`, `/kiosk`, `/layers` or `/frame.png` to
+override the saved preview resolution for one request. Supply both dimensions
+exactly once as integers from 128 to 2048 pixels. Invalid sizes return `400`.
+Omit both parameters to use the Display layer setting.
+
+The server sends `Cache-Control: no-store`. The built-in pages keep one layer
+stream open and cache decoded images in browser memory. The receiver checks for
+changes every 40 ms for small previews and every 100 ms for larger previews,
+slowing to 250 ms when idle. With `driver=frame`, the browser polls `/frame.png`
+at the same intervals. Failed requests retry after one second. The PNG uses the selected preview size (default 128 × 128). Larger previews
 render on demand from the latest scene and animation state. The panel always
 renders independently at 128 × 128 before physical rotation or scaling. The API has no login or API key. For writes and reads
 of layout, module, thumbnail, hardware and input data, the server permits requests with
@@ -58,6 +71,40 @@ no `Origin` header or a single `Origin` matching `http://` plus the request's
 `Host`, including the port. Other origins receive `403`.
 On receivers bound to loopback, those requests require a `Host` of
 `localhost` or `127.0.0.1`, optionally with the port.
+
+### Layer updates
+
+`GET /layers` returns `application/octet-stream`. Read one UTF-8 JSON line
+ending in LF, then read the PNG bytes for each entry in `layers`, back to
+front. Each entry supplies an `id`, a `role`, pixel coordinates `x` and `y`,
+`width`, `height`, `opacity` in percent, a content `token` and a byte `length`.
+A zero length refers to an existing tile with that token. Reuse tiles from
+the same response or advertise available tokens as a comma-separated
+`X-Layer-Cache` request header. Each browser maintains its own cache.
+
+The manifest includes the canvas `width` and `height`, the layout ETag in
+`revision`, and `filters` (saturation, contrast and brightness percentages).
+Composite onto black, apply filters, then draw any `feedback` entry. A test
+`pattern` replaces normal widgets. Use the response ETag for `If-None-Match`
+only after decoding the complete scene. Omit both headers for a fresh copy.
+Layer requests use the same origin checks as the editor. Above 16,777,216
+total layer pixels, the endpoint returns `413` and the browser switches to
+`/frame.png` for the rest of the session.
+
+### Continuous previews
+
+Send `X-Layer-Stream: preview` or `X-Layer-Stream: kiosk` to `GET /layers`.
+The response uses `application/vnd.ledi.layers`. Each packet starts with an
+unsigned four-byte big-endian size followed by that many bytes in the above
+manifest and PNG format. A zero length is an idle heartbeat every five seconds.
+Read packets in order. A new connection always begins with a complete scene.
+
+Retain decoded images by token across packets. Remove images listed in
+`drop`. The receiver tracks up to 32 previous tiles or 16 MiB of decoded
+history per connection in addition to the current scene. The `kiosk` variant
+also includes a `kiosk` field on initial load and when the status returned by
+`/kiosk/status` changes. Keep the last status when this field is absent.
+Reconnect with an empty cache if a packet is incomplete or decoding fails.
 
 ## Edit the running layout
 
@@ -110,6 +157,7 @@ own `windows` array. A snapshot with only `windows` supplies one scene named
 | `x`, `y` | Integer | Top-left coordinates, at least zero |
 | `width`, `height` | Integer | At least one pixel. The layer must fit within 128 × 128 |
 | `visible` | Boolean | Optional, defaults to `true` |
+| `opacity` | Integer | Whole widget opacity, 0 to 100 percent, default 100 |
 | `content` | String | Optional, defaults to empty. Ticker text or legacy photo asset path |
 | `settings` | Object | Optional. Per-module settings with defaults for omitted fields |
 
@@ -133,7 +181,40 @@ the accepted layout to `<receiver-dir>/layout.json` after two seconds without
 layout changes or on graceful shutdown. The default receiver directory is
 `.receiver/` unless you pass `--receiver-dir`.
 
+## Kiosk bindings
+
+The kiosk accepts `mouse=0` to hide the pointer and `feedback=0` to hide
+gesture markers. Both default to enabled. The optional `taps` array from
+`GET /kiosk/status` contains normalized [left, top, right, bottom] rectangles
+for the pointer cursor. The receiver checks the effective layout again on
+each gesture. A `204` response includes `X-Kiosk-Hit: 1` for an accepted
+action or `X-Kiosk-Hit: 0` for a miss. Rejected actions return an HTTP error.
+
+Each window may contain an `events` object keyed by `tap`, `double`, `hold`,
+`left`, `right`, `up` and `down`. The client sends gesture coordinates only.
+The receiver chooses the binding in the effective layout. The actions
+`previous`, `next`, `power`, `brighter`, `dimmer`, `auto_brightness` and `skip`
+(skip next alarm) have no target. Use `scene` with a set name, `ha.toggle`,
+`ha.turn_on` or `ha.turn_off` with an entity ID and `mqtt.publish` with an
+exact topic and a payload. For example, a layer can include this field.
+
+```json
+{
+  "events": {
+    "tap": {"action": "ha.toggle", "target": "light.bedroom"},
+    "hold": {"action": "mqtt.publish", "target": "room/light/set", "payload": "OFF"},
+    "left": {"action": "next"}
+  }
+}
+```
+
 ## Connections
+
+Each adapter has a `write` array of allowed outgoing targets, empty by default.
+Only exact MQTT topics and HA light, switch or input_boolean entities are
+supported. MQTT publishes use QoS 0 without retention. A successful kiosk
+response means the receiver accepted the command. Verify the resulting state
+through HA or MQTT. Anyone with editor access can change the allowlists.
 
 MQTT `timeout` is optional and measured in seconds. Zero disables expiry.
 The `stale` list in connection status identifies expired readings.

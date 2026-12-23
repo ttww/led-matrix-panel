@@ -12,6 +12,7 @@
   <script defer src="/lux.js"></script>
   <script defer src="/connections.js"></script>
   <script defer src="/editor.js"></script>
+  <script defer src="/controls.js"></script>
   <script defer src="/topics.js"></script>
   <script defer src="/overlays.js"></script>
   <script defer src="/sounds.js"></script>
@@ -27,6 +28,7 @@
   <button id="retry" hidden>Retry</button>
   <button id="save" disabled title="Save all sets and make the displayed set the default (Ctrl/⌘ + S)">Save</button>
   <button id="reload">Reload</button>
+  <button id="alarms">Alarms</button>
   <button id="sounds">Sounds</button>
   <button id="connections">Connections</button>
   <button id="automations" disabled>Automations</button>
@@ -44,10 +46,11 @@
     <div class="bar">
       <h2><label class="preview-switch"><input id="previewEnabled" type="checkbox" role="switch" checked>Live preview</label><i id="live"></i></h2>
       <span class="mono" id="resolution"></span>
-      <a href="/" target="_blank" rel="noopener">Full screen ↗</a>
+      <a id="openKiosk" href="/kiosk" target="_blank" rel="noopener">Kiosk ↗</a>
+      <a id="fullScreen" href="/" target="_blank" rel="noopener">Full screen ↗</a>
     </div>
     <div id="stage">
-      <img id="frame" draggable="false" alt="Receiver frame">
+      <canvas id="frame" role="img" aria-label="Receiver frame"></canvas>
       <div id="selection" hidden><span id="move"></span><span id="resize"></span></div>
     </div>
     <div id="galleryCaption" hidden>
@@ -100,6 +103,21 @@
     <div class="order"><button type="button" id="reset">Clear overrides</button><button class="primary" id="apply">Apply changes</button></div>
   </form>
 </dialog>
+<datalist id="haTargets"></datalist>
+<datalist id="mqttTargets"></datalist>
+<dialog id="alarmDialog" aria-labelledby="alarmTitle">
+  <form id="alarmForm">
+    <div class="bar"><h2 id="alarmTitle">Receiver alarms</h2><button id="closeAlarms" type="button">Close</button></div>
+    <small>Alarms run in all sets using the receiver's local time. They bypass quiet hours but respect master volume and mute.
+      Test audio in Sounds. Use Kiosk for Snooze and Stop.</small>
+    <div id="alarmRows"></div>
+    <div id="alarmInfo" role="status"></div>
+    <div class="order">
+      <button id="addAlarm" type="button">+ Add alarm</button>
+      <button class="primary" type="submit">Save alarms</button>
+    </div>
+  </form>
+</dialog>
 <datalist id="sourceKeys"></datalist>
 <dialog id="linksDialog" aria-labelledby="linksTitle">
   <div class="bar"><h2 id="linksTitle">Connections</h2><button id="linksClose">Close</button></div>
@@ -120,6 +138,7 @@
         <label>Password<input type="password" id="mqttSecret" autocomplete="new-password"></label>
         <label class="check"><input type="checkbox" id="mqttClear"> Clear password</label>
       </div>
+      <label>Allow publishing · exact topics, one per line<textarea id="mqttWrite" placeholder="bedroom/light/set"></textarea></label>
       <label>Extra topics · one per line<textarea id="mqttWatch" placeholder="home/projector/power"></textarea></label>
       <button id="watchBrowse">Browse MQTT topics</button>
       <div id="mqttValues"></div>
@@ -132,6 +151,7 @@
         <label>Long-lived access token<input type="password" id="haSecret" autocomplete="new-password"></label>
         <label class="check"><input type="checkbox" id="haClear"> Clear token</label>
       </div>
+      <label>Allow switching · exact entities, one per line<textarea id="haWrite" placeholder="light.bedroom"></textarea></label>
       <label>Extra entities · one per line<textarea id="haWatch" placeholder="light.living_room"></textarea></label>
       <button id="watchEntities">Browse entities</button>
       <div id="haValues"></div>

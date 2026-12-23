@@ -6,7 +6,7 @@ from PIL import Image
 
 from .date_layer import calendar, calendar_text
 from .digital_styles import GLYPHS, digital_face
-from ..layer_types import CALENDAR, Field, Module, color_field, rgba_color
+from ..layer_types import composite, paint_mask, CALENDAR, Field, Module, color_field, rgba_color
 from ..layout import Window
 from .text_rendering import draw_label
 from ..typography import FONT_LEGACY, downsample, font, font_path, text_draw
@@ -75,7 +75,7 @@ def clock(tile, window, settings, context):
             if opacity != 100:
                 mask = mask.point(lambda value: round(value * opacity / 100))
             y = (tile.height - mask.height) // 2
-            tile.paste(tuple(rgb), (0, y, tile.width, y+mask.height), mask)
+            paint_mask(tile, tuple(rgb), (0, y), mask)
         return
     padding = min(settings["padding"], (min(window.width, window.height) - 1) // 2) * context.scale
     width = tile.width - 2 * padding
@@ -94,7 +94,7 @@ def clock(tile, window, settings, context):
     alpha = face.getchannel("A")
     if settings["opacity"] != 100:
         alpha = alpha.point(lambda value: round(value * settings["opacity"] / 100))
-    tile.paste(face, (padding, (tile.height-face.height)//2), alpha)
+    composite(tile, face, (padding, (tile.height-face.height)//2), alpha)
 
 
 CLOCK = Module(

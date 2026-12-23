@@ -151,7 +151,7 @@ def watch_inputs(options, press, lux):
 
 def draw_feedback(frame, message):
     draw = ImageDraw.Draw(frame)
-    scale = max(1, frame.width // SIZE)
+    scale = max(1, min(frame.size) // SIZE)
     typeface = font(12 * scale)
     width = frame.width - 16 * scale
     if draw.textlength(message, font=typeface) > width:

@@ -439,9 +439,9 @@ class Engine:
         self.cached = None
         self.starts.pop(rule["name"], None)
 
-    def resolve(self, scenes, now, tick, manual=None):
+    def resolve(self, scenes, now, tick, manual=None, fallback=None):
         states = self.values(tick)
-        selected = scenes.active
+        selected = fallback or scenes.active
         active, actions, bindings, sounds = [], [], [], []
         owners = {}
         if self.draft and tick >= self.draft[1]:

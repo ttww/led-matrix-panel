@@ -1,0 +1,42 @@
+{
+  "active_set": "Bedside",
+  "windows": [
+    {
+      "id": "time", "module": "clock", "x": 8, "y": 21, "width": 112, "height": 57,
+      "settings": {"style": "Flip", "blink_separators": "off", "color": "#e6f4f6", "upper_color": "#24343e", "lower_color": "#18252e"},
+      "events": {"tap": {"action": "next"}, "up": {"action": "brighter"}, "down": {"action": "dimmer"}}
+    },
+    {
+      "id": "calendar", "module": "date", "x": 5, "y": 5, "width": 118, "height": 12,
+      "settings": {"format": "%A, %d. %B", "font_preset": "Barlow Condensed", "color": "#91b6c8"}
+    },
+    {
+      "id": "alarm", "module": "alarm", "x": 6, "y": 89, "width": 57, "height": 29,
+      "settings": {"label": "Alarm", "accent": "#619caf", "background": "#0d1b23"}
+    },
+    {
+      "id": "button", "module": "button", "x": 67, "y": 89, "width": 55, "height": 29,
+      "settings": {"style": "Switch", "label": "Licht"},
+      "events": {"tap": {"action": "ha.toggle", "target": "light.bedroom"}}
+    }
+  ],
+  "sets": {
+    "Night": {
+      "windows": [
+        {
+          "id": "time", "module": "clock", "x": 9, "y": 23, "width": 110, "height": 61,
+          "settings": {"style": "Segment", "color": "#ff8750", "blink_separators": "off", "dim": 75},
+          "events": {"tap": {"action": "previous"}, "up": {"action": "brighter"}, "down": {"action": "dimmer"}}
+        },
+        {
+          "id": "alarm", "module": "alarm", "x": 29, "y": 95, "width": 70, "height": 15,
+          "settings": {"label": "Alarm", "accent": "#000000", "background": "#000000", "color": "#f58d62"}
+        },
+        {
+          "id": "display", "module": "display", "x": 0, "y": 0, "width": 128, "height": 128,
+          "settings": {"brightness": 25}
+        }
+      ]
+    }
+  }
+}
