@@ -6,12 +6,12 @@ import re
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
+from typing import Optional
 
-from .layout import Layout, SIZE, Window
+from .layout import Layout
 from .layout_sets import valid_name
 from .overlays import bind_overlay, geometry, number, overlay_window, validate_overlay
 from .registry import MODULES
-from .render import active_display
 from .settings import settings_for
 from .sounds import validate_sound
 from .solar import latest_sun_event, sun_matches, validate_sun
@@ -230,6 +230,7 @@ class Result:
     layout: Layout
     status: dict
     sounds: tuple = ()
+    brightness: Optional[int] = None
 
 
 def compose(scenes, scene, actions, owners):
@@ -238,23 +239,13 @@ def compose(scenes, scene, actions, owners):
     overlays = {}
     readings = {}
     for owner, action in actions:
-        if "brightness" in action:
-            owners["Brightness"] = owner
-            w = active_display(Layout(list(layers.values())))
-            if w is None:
-                key = "@brightness"
-                while key in layers:
-                    key += "_"
-                w = Window(key, "display", 0, 0, SIZE, SIZE)
-            layers[w.id] = replace(w, settings=dict(w.settings, mode="manual", brightness=action["brightness"]))
-        elif action.get("set") == scene:
+        if action.get("set") == scene:
             w = layers[action["layer"]]
             for key in ("visible", "content"):
                 if key in action:
                     owners[f"{w.id} · {key}"] = owner
             for key in action.get("settings", {}):
-                label = "Brightness" if w.module == "display" and key == "brightness" else f"{w.id} · {key}"
-                owners[label] = owner
+                owners[f"{w.id} · {key}"] = owner
             layers[w.id] = replace(w, visible=action.get("visible", w.visible),
                                    content=action.get("content", w.content),
                                    settings={**w.settings, **action.get("settings", {})})
@@ -441,6 +432,7 @@ class Engine:
 
     def resolve(self, scenes, now, tick, manual=None, fallback=None):
         states = self.values(tick)
+        brightness = None
         selected = fallback or scenes.active
         active, actions, bindings, sounds = [], [], [], []
         owners = {}
@@ -478,6 +470,9 @@ class Engine:
             for index, action in enumerate(rule["actions"]):
                 if "sound" in action or "stop_sound" in action:
                     sounds.append(((name, index), action))
+                elif "brightness" in action:
+                    brightness = action["brightness"]
+                    owners["Brightness"] = name
                 elif "select_set" in action:
                     selected = action["select_set"]
                     owners["Set"] = rule["name"]
@@ -517,4 +512,4 @@ class Engine:
             layout = compose(scenes, scene, actions, owners) if actions else scenes.layouts[scene]
             self.cached = scenes, key, layout, owners
         return Result(scene, self.cached[2], {"automatic_set": selected, "active": active,
-                                              "sources": self.cached[3], "queued": list(self.waiting)}, tuple(sounds))
+                                              "sources": self.cached[3], "queued": list(self.waiting)}, tuple(sounds), brightness)

@@ -9,8 +9,8 @@ from led_matrix.alarms import Alarms
 from led_matrix.displays import combined
 from led_matrix.inputs import draw_feedback
 from led_matrix.layout import DragLayout, Layout
-from led_matrix.modules.display import brightness_level, output_frame
-from led_matrix.render import active_display, prepare_layers
+from led_matrix.modules.display import brightness_level, output_frame, read_lux
+from led_matrix.render import display_settings, prepare_layers
 from led_matrix.settings import settings_for
 from led_matrix.sounds import Sounds
 from led_matrix.typography import font, font_path
@@ -104,6 +104,27 @@ class Scene:
     def draw(self, now, elapsed, force=False, scroll_seconds=None):
         self.scrolling = False
         self.regions = None
+        if "device" in self.config:
+            settings = settings_for("display", combined(self.config.get("output", {}), self.config["device"]))
+            lux = read_lux(self.directory.parent / settings["lux_file"], int(now.timestamp()))
+            if "override" in self.state:
+                level = target = self.state["override"]
+                source = "automation"
+            elif self.config.get("follow") and not self.config["room"]:
+                level = target = self.state["brightness"]
+                source = "matrix"
+            else:
+                level, info = brightness_level(settings, now, self.directory.parent, lux,
+                                               elapsed=elapsed, state=self.light_state)
+                source, target = info["source"], info["target"]
+            settings.update(mode="manual", brightness=round(level, 1), factor=100)
+            if not self.state["power"]:
+                level = target = 0
+                source = "off"
+            self.telemetry = dict(brightness=round(level, 1), target=target, brightness_source=source, lux=lux)
+        else:
+            settings = settings_for("display", display_settings(self.layout))
+            settings.update(mode="manual", brightness=self.state["brightness"])
         if self.config["room"]:
             self.alarms.update(now, {})
             info = self.alarms.status()
@@ -116,19 +137,6 @@ class Scene:
                     return None
                 self.previous = self.ring
                 return self.alarm_frame()
-        if "device" in self.config:
-            settings = settings_for("display", combined(self.config.get("output", {}), self.config["device"]))
-            if self.config.get("follow") and not self.config["room"]:
-                level, info = self.state["brightness"], {"lux": None}
-            else:
-                level, info = brightness_level(settings, now, self.directory.parent,
-                                                elapsed=elapsed, state=self.light_state)
-            self.telemetry = dict(brightness=round(level, 1), lux=info["lux"])
-            settings.update(mode="manual", brightness=round(level, 1), factor=100)
-        else:
-            display = active_display(self.layout)
-            settings = settings_for("display", display.settings if display else {})
-            settings.update(mode="manual", brightness=self.state["brightness"])
         feedback = self.state["feedback"]
         sunrise = self.alarms.sunrise if self.config["room"] else 0
         tiles = {}

@@ -42,8 +42,9 @@ class NativeTests(unittest.TestCase):
     def packet(self):
         p = (48.52, 9.06)
         self.server.frame = (self.layout, "Bedside", '"one"', self.root, self.now, 1, {p: (7, 3)},
-                             {p: [(date(2026, 12, 21), 1, 8, 3)]}, True, 100, {}, None)
-        return json.loads(json.dumps(self.server.messages(self.size), default=str))
+                             {p: [(date(2026, 12, 21), 1, 8, 3)]}, 100, {})
+        record = {"settings": {}, "follow": True, "power": True}
+        return json.loads(json.dumps(self.server.messages(self.size, record, True), default=str))
 
     def apply(self, config, state):
         layout = prepare(config, self.root, self.link.host)

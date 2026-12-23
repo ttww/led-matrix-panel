@@ -10,7 +10,7 @@ from PIL import Image
 
 from .inputs import draw_feedback
 from .modules.display import output_frame
-from .render import active_display, prepare_layers
+from .render import display_settings, prepare_layers
 from .settings import settings_for
 
 
@@ -76,8 +76,7 @@ class WebLayers:
 
     def collect(self, layout, now, elapsed, directory, weather, forecast, snapshot, power,
                 feedback, system_stats, photo_cache, brightness, revision, size, known, etag, *, stream=None, status=None):
-        window = active_display(layout)
-        display = settings_for("display", window.settings if window else {})
+        display = settings_for("display", display_settings(layout))
         size = size or (int(display["preview_resolution"]),) * 2
         layers, images = [], []
         filters = [display["saturation"], display["contrast"], brightness] if power else [100] * 3

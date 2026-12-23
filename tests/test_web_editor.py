@@ -158,8 +158,9 @@ class WebEditorTests(unittest.TestCase):
         schema = self.request("GET", "/modules")[1]
         self.assertEqual(schema["modules"].keys(), MODULES.keys())
         self.assertEqual(schema["hardware"], [])
-        self.assertNotIn("lux_file", schema["modules"]["display"]["fields"])
-        self.assertEqual(schema["modules"]["display"]["fields"]["lux_curve"]["default"], [])
+        self.assertNotIn("display", schema["modules"])
+        self.assertNotIn("lux_file", schema["display"])
+        self.assertEqual(schema["display"]["lux_curve"]["default"], [])
         self.assertIn("dim", schema["modules"]["clock"]["styles"]["Segment"])
         self.assertIn("Amber", schema["modules"]["analog"]["palettes"])
         self.server.hardware = Mock()
@@ -395,7 +396,8 @@ class WebEditorTests(unittest.TestCase):
         result = self.request("POST", "/automations/simulate", {
             "time": "2026-12-25T20:00", "states": {"lux": 5}, "rules": [rule]})[1]
         self.assertEqual(result["scene"], "Art")
-        self.assertEqual(result["windows"][0]["settings"]["brightness"], 15)
+        self.assertEqual(result["brightness"], 15)
+        self.assertEqual(result["windows"], [])
         self.assertEqual(self.server.scene, "Home")
         new, _ = self.request("PUT", "/automations", [rule], {"If-Match": revision}, 204)
         self.request("PUT", "/automations", [], {"If-Match": revision}, 412)

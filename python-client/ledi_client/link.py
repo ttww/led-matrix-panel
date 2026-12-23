@@ -111,7 +111,8 @@ class Link:
 
     def publish(self, config, layout, state):
         if "device" in config:
-            device = {"device": config["device"], "follow": config.get("follow", False)}
+            device = {"device": config["device"], "follow": config.get("follow", False),
+                      "power": state.get("power", True)}
             if device != self.device:
                 write_layout(self.device_path, device)
                 self.device = device
@@ -119,7 +120,9 @@ class Link:
         self.scene = config, layout, state, current, daily
         # Do not log every status update, brightness sample or animation frame to SD.
         if "drag" not in state and self.saved != config:
-            write_layout(self.path, {"config": config, "state": state})
+            offline = dict(state, feedback=None)
+            offline.pop("override", None)
+            write_layout(self.path, {"config": config, "state": offline})
             self.saved = config
 
     def start(self):
@@ -128,7 +131,9 @@ class Link:
                 snapshot = json.loads(self.path.read_text())
                 config = snapshot["config"]
                 if self.device:
-                    config.update(self.device)
+                    config.update(device=self.device["device"], follow=self.device.get("follow", False))
+                    snapshot["state"]["power"] = self.device.get("power", True)
+                snapshot["state"]["feedback"] = None
                 self.saved = config
                 self.publish(config, Layout.from_dict(config, MODULES), snapshot["state"])
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -153,7 +158,8 @@ class Link:
         report = 0
         while not self.closed.is_set():
             if config and "device" in config and self.telemetry and time.monotonic() >= report:
-                ws.send(json.dumps(dict(type="DISPLAY", **self.telemetry)))
+                sample, self.telemetry = self.telemetry, None
+                ws.send(json.dumps(dict(type="DISPLAY", **sample)))
                 report = time.monotonic() + 1
             if time.monotonic() - last > 25:
                 raise TimeoutError("Heartbeat missing")
@@ -191,10 +197,11 @@ class Link:
                 print(f"Offline, retrying: {exc}", flush=True)
             finally:
                 self.connected = False
-                if self.scene and "drag" in self.scene[2]:
+                if self.scene and ("drag" in self.scene[2] or self.scene[2].get("feedback")):
                     config, layout, state, current, daily = self.scene
                     state = state.copy()
-                    del state["drag"]
+                    state.pop("drag", None)
+                    state["feedback"] = None
                     self.scene = config, layout, state, current, daily
                 # Never replay a light toggle after reconnecting.
                 while not self.outgoing.empty():

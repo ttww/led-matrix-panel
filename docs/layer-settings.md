@@ -254,7 +254,9 @@ Test patterns bypass the three scene multipliers.
 `GET /displays` returns the local ID and a `devices` map. The matrix uses
 `@matrix`. A native client registers its ID and physical dimensions on connect.
 To change one device, send `PUT /displays` with its `id`, current `revision`,
-`settings` and `follow` flag. A stale revision returns HTTP 412.
+`settings`, `power` and `follow`. Both flags are booleans. Power defaults to
+on and belongs to the device in both modes. Following matrix brightness is
+optional and applies only in Mirror mode. A stale revision returns HTTP 412.
 The following table describes device settings. A custom `lux_file` is stored
 at the record root on the receiver and is never part of the HTTP API.
 
@@ -268,7 +270,7 @@ at the record root on the receiver and is never part of the HTTP API.
 | `saturation` | `100` | Integer 0–200 %, applies to layout output |
 | `minimum` | `10` | Integer 0–100 % |
 | `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
-| `lux_file` | `"ambient-lux.txt"` | Receiver-local path. Omit from HTTP requests |
+| `lux_file` | `"ambient-lux.txt"` | Matrix sensor path relative to the receiver directory, or absolute. Omit from HTTP requests |
 | `full_lux` | `500` | Integer 1–100000 lx |
 | `lux_curve` | `[]` | Array of `[lux, percent]` pairs in strictly increasing lux order. Lux accepts decimal values from 0 to 1000000. Percent is an integer from 0 to 100. |
 | `lux_smoothing` | `5` | Integer 0–60 seconds to approach 95% of a change. Zero disables smoothing. |

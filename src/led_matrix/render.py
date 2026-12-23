@@ -226,19 +226,16 @@ def paste_layer(frame, layer):
         frame.paste(tile, layer.position, Image.new("L", tile.size, round(opacity * 255 / 100)))
 
 
-def active_display(layout):
+def display_settings(layout):
     base = layout.base if isinstance(layout, DragLayout) else layout
     if hasattr(base, "calibration"):
-        return Window("@output", "display", 0, 0, SIZE, SIZE, settings=base.calibration)
-    window = next((w for w in reversed(layout.windows) if w.visible and w.module == "display"), None)
-    if window is None and layout.output:
-        return Window("@output", "display", 0, 0, SIZE, SIZE, settings=layout.output)
-    return window
+        return base.calibration
+    # Standalone renderers can still read layouts from before device profiles.
+    return next((w.settings for w in reversed(base.windows) if w.visible and w.module == "display"), base.output)
 
 
 def blank_frame(layout):
-    display = active_display(layout)
-    side = int(display.settings.get("preview_resolution", SIZE)) if display else SIZE
+    side = int(display_settings(layout).get("preview_resolution", SIZE))
     return Image.new("RGB", (side, side))
 
 
@@ -247,20 +244,19 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
            photo_cache=None, output_size=None, panel_cache=None):
     if layer_states is None:
         layer_states = life_states  # Compatibility with older render callers.
-    display_window = active_display(layout)
-    display = settings_for("display", display_window.settings if display_window else {})
+    display = settings_for("display", display_settings(layout))
     side = SIZE if native else int(display["preview_resolution"])
     width, height = output_size or (side, side)
     display_state = None
     if layer_states is not None:
-        ids = {w.id for w in layout.windows if MODULES[w.module].stateful and w.module != "display"}
-        if display_window and display["mode"] == "lux":
-            key = ("display", display_window.id)
+        ids = {w.id for w in layout.windows if w.module != "display" and MODULES[w.module].stateful}
+        if display["mode"] == "lux":
+            key = ("display",)
             ids.add(key)
             display_state = layer_states.setdefault(key, {})
         for removed in layer_states.keys() - ids:
             del layer_states[removed]
-    if display_window and display["pattern"] != "layout":
+    if display["pattern"] != "layout":
         frame = Image.new("RGB", (width, height))
         return output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state)
     frame_info = {}
@@ -272,8 +268,7 @@ def render(layout, now, elapsed, directory, weather_at=None, forecast_at=None, *
         frame = backdrop.copy() if backdrop is not None else Image.new("RGB", (width, height))
         for layer in layers:
             paste_layer(frame, layer)
-    if display_window:
-        frame = output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state)
+    frame = output_frame(frame, now, directory, display, ambient_lux, elapsed=elapsed, state=display_state)
     # Display adjustments can replace the image and discard its metadata.
     frame.info.update(frame_info)
     return frame

@@ -229,6 +229,7 @@ def run(url, name, size, fps, root):
             result = touch_marker(press, link.result, tick, gestures.start is not None)
             if update:
                 image = scene.draw(datetime.now().astimezone(), max(0, tick-link.origin), result != last_result, scroll)
+                link.telemetry = scene.telemetry
             else:
                 image = Image.new("RGB", size)
                 draw_feedback(image, "Connecting to LEDI...")
@@ -240,7 +241,6 @@ def run(url, name, size, fps, root):
             if image is not None:
                 if result:
                     draw_touch_result(image, result)
-                link.telemetry = scene.telemetry
                 if scene.rotation:
                     image = image.rotate(-scene.rotation, expand=True)
                 present(pg, screen, image, None if scene.rotation else scene.regions)

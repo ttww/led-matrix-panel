@@ -1,4 +1,4 @@
-"""Global display controls, applied after composing all layers."""
+"""Device and scene output controls, applied after composing all layers."""
 
 import math
 from calendar import isleap
@@ -7,8 +7,8 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageEnhance
 
-from ..layer_types import Field, LOCATION, Module
-from ..layout import SIZE, Window
+from ..layer_types import Field, LOCATION
+from ..layout import SIZE
 from ..typography import DOWNSCALE_FILTERS
 from ..weather import coordinates
 
@@ -48,7 +48,7 @@ def read_lux(path, second):
         if path.is_file():
             with path.open(encoding="ascii") as source:
                 value = float(source.read(64))
-            if math.isfinite(value) and value >= 0:
+            if 0 <= value <= 1_000_000:
                 return value
     except (OSError, ValueError):
         pass
@@ -152,7 +152,8 @@ def brightness_level(settings, now, directory, ambient_lux=None, *, elapsed=0, s
         if mode == "lux":
             lux = ambient_lux
             if lux is None:
-                lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
+                if settings["lux_file"]:
+                    lux = read_lux(directory / settings["lux_file"], int(now.timestamp()))
                 source = "file" if lux is not None else "solar"
         target, level = auto_brightness(settings, lux, now, elapsed=elapsed, state=state)
     factor = settings.get("factor", 100) / 100 if settings["pattern"] == "layout" else 1
@@ -163,25 +164,20 @@ def brightness_level(settings, now, directory, ambient_lux=None, *, elapsed=0, s
 RESOLUTIONS = tuple(str(SIZE * factor) for factor in range(1, 9)) + ("2048",)
 
 
-DISPLAY = Module(
-    Window("display", "display", 0, 0, SIZE, SIZE, visible=False),
-    {
-        "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),
-        "lux_curve": Field("Lux curve", []),
-        "brightness": Field("Brightness / maximum", 100, bounds=(0, 100), unit="%"),
-        "minimum": Field("Automatic minimum", 10, bounds=(0, 100), unit="%"),
-        "full_lux": Field("Illuminance for maximum brightness", 500, bounds=(1, 100000), unit="lx"),
-        "lux_smoothing": Field("Lux smoothing", 5, bounds=(0, 60), unit="s"),
-        "location": LOCATION, "lux_file": Field("Lux sensor file", "ambient-lux.txt"),
-        "preview_resolution": Field("Preview resolution", str(SIZE), RESOLUTIONS),
-        "render_resolution": Field("Smoothing target (px)", "256", RESOLUTIONS),
-        "downscale_filter": Field("Downscale filter", "LANCZOS", tuple(DOWNSCALE_FILTERS)),
-        "pattern": Field("Output", "layout", ("layout", "test", *SOLID_TEST_COLORS)),
-        "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
-        "factor": Field("Scene brightness", 100, bounds=(0, 100), unit="%"),
-        "contrast": Field("Contrast", 100, bounds=(0, 200), unit="%"),
-        "saturation": Field("Color saturation", 100, bounds=(0, 200), unit="%"),
-    },
-    None,
-    stateful=True,
-)
+DISPLAY_FIELDS = {
+    "mode": Field("Brightness source", "manual", ("manual", "solar", "lux")),
+    "lux_curve": Field("Lux curve", []),
+    "brightness": Field("Brightness / maximum", 100, bounds=(0, 100), unit="%"),
+    "minimum": Field("Automatic minimum", 10, bounds=(0, 100), unit="%"),
+    "full_lux": Field("Illuminance for maximum brightness", 500, bounds=(1, 100000), unit="lx"),
+    "lux_smoothing": Field("Lux smoothing", 5, bounds=(0, 60), unit="s"),
+    "location": LOCATION, "lux_file": Field("Lux sensor file", "ambient-lux.txt"),
+    "preview_resolution": Field("Preview resolution", str(SIZE), RESOLUTIONS),
+    "render_resolution": Field("Smoothing target (px)", "256", RESOLUTIONS),
+    "downscale_filter": Field("Downscale filter", "LANCZOS", tuple(DOWNSCALE_FILTERS)),
+    "pattern": Field("Output", "layout", ("layout", "test", *SOLID_TEST_COLORS)),
+    "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
+    "factor": Field("Scene brightness", 100, bounds=(0, 100), unit="%"),
+    "contrast": Field("Contrast", 100, bounds=(0, 200), unit="%"),
+    "saturation": Field("Color saturation", 100, bounds=(0, 200), unit="%"),
+}

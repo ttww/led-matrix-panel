@@ -3,7 +3,7 @@
 import os
 import pwd
 
-from .render import active_display
+from .render import display_settings
 
 
 def matrix_user(run_as=None):
@@ -28,5 +28,5 @@ def matrix_user(run_as=None):
 
 
 def panel_rotation(layout):
-    display = active_display(layout)
-    return display.settings.get("rotation", "0") if display else "0"
+    display = display_settings(layout)
+    return display.get("rotation", "0")

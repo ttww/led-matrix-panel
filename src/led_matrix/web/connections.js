@@ -14,9 +14,10 @@ function showConnections(links, state) {
   if (state) {
     liveValues.clear();
     liveValues.set("lux", state.lux);
+    liveValues.set("brightness", state.brightness.current);
     liveValues.set("power", state.power);
   }
-  const keys = ["lux", "power"];
+  const keys = ["lux", "brightness", "power"];
   const summary = [];
   for (const [kind, link] of Object.entries(links)) {
     const title = kind === "ha" ? "HA" : "MQTT";

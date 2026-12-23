@@ -5,7 +5,6 @@ from .modules.art import ART
 from .modules.clock import CLOCK
 from .modules.controls import ALARM, BUTTON
 from .modules.date_layer import DATE
-from .modules.display import DISPLAY
 from .modules.eyes import EYES
 from .modules.gallery import GALLERY
 from .modules.life import LIFE
@@ -20,7 +19,7 @@ from .modules.weather_layers import FORECAST, WEATHER
 MODULES = {
     module.window.module: module
     for module in (CLOCK, WEATHER, DATE, FORECAST, ANALOG,
-                   EYES, TESSERACT, LIFE, DISPLAY, TICKER, SEASONAL, GALLERY, MANDELBROT, SYSTEM_STATS, BUTTON, ALARM)
+                   EYES, TESSERACT, LIFE, TICKER, SEASONAL, GALLERY, MANDELBROT, SYSTEM_STATS, BUTTON, ALARM)
 }
 
 LEGACY = {"art": ART, "photo": PHOTO}
@@ -33,7 +32,6 @@ LAYER_NAMES = {
     "gallery": "Gallery",
     "clock": "Clock-Digital",
     "date": "Date",
-    "display": "Display",
     "eyes": "Eyes",
     "forecast": "Forecast",
     "life": "Game of Life",

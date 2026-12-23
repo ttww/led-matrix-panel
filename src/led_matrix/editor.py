@@ -11,6 +11,7 @@ from PIL import Image, ImageFont
 from .hardware_control import FIELDS
 from .layout import SIZE
 from .modules.art import image_title
+from .modules.display import DISPLAY_FIELDS
 from .modules.gallery import BUNDLED, GROUPS
 from .modules.sayings import LANGUAGES
 from .registry import LAYER_NAMES, MODULES
@@ -40,8 +41,6 @@ def editor_schema(hardware):
     for name, module in MODULES.items():
         fields = {}
         for key, field in module.fields.items():
-            if key == "lux_file":
-                continue
             fields[key] = {**asdict(field), "alpha": module.supports_alpha(key)}
         palettes = {}
         if module.editor_color:
@@ -67,7 +66,8 @@ def editor_schema(hardware):
         from .matrix_service import BOOLEAN_OPTIONS, NUMBER_OPTIONS
         options = [dict(key=key, label=label, hint=hint, bounds=NUMBER_OPTIONS.get(key),
                         boolean=key in BOOLEAN_OPTIONS) for key, label, _, hint in FIELDS]
-    return {"size": SIZE, "modules": modules, "hardware": options, "max_asset": MAX_ASSET}
+    display = {key: asdict(field) for key, field in DISPLAY_FIELDS.items() if key != "lux_file"}
+    return {"size": SIZE, "modules": modules, "display": display, "hardware": options, "max_asset": MAX_ASSET}
 
 
 def store_asset(directory, data, kind=None):

@@ -7,7 +7,7 @@
   let devices, draft, original, curve, timer, selectedId, pending, writing, failed;
   let generation = 0, opened = 0;
   const title = id => id === "@matrix" ? "LED matrix" : id;
-  const definitions = () => schema.modules.display.fields;
+  const definitions = () => schema.display;
   // Keep the controls responsive and coalesce slider events while a write is in flight.
   function changed() {
     failed = false;
@@ -21,8 +21,8 @@
     while (pending) {
       await new Promise(resolve => setTimeout(resolve, 100));
       pending = false;
-      const {settings, follow, revision} = draft;
-      const update = {id: selectedId, settings: clone(settings), follow, revision};
+      const {settings, follow, power, revision} = draft;
+      const update = {id: selectedId, settings: clone(settings), follow, power, revision};
       try {
         const response = await request("/displays", {method: "PUT", headers: {"Content-Type": "application/json"},
           body: JSON.stringify(update)});
@@ -77,6 +77,11 @@
     fields.replaceChildren();
     curve = null;
     const heading = textContent => fields.append(element("h2", {textContent}));
+    const power = element("input", {type: "checkbox", checked: draft.power});
+    power.onchange = () => { draft.power = power.checked; changed(); };
+    const label = element("label", {className: "toggle"});
+    label.append(power, "Display on");
+    fields.append(label);
     heading("Brightness");
     if (list.value !== "@matrix") {
       const follow = element("input", {type: "checkbox", checked: draft.follow});
@@ -105,6 +110,10 @@
     if (!status) return;
     info.append(element("div", {textContent: status.scene}),
       element("div", {textContent: status.brightness + "%" + (status.lux == null ? "" : " · " + status.lux + " lx")}));
+    if (status.brightness_source) {
+      const target = status.target == null ? "" : " · Target " + status.target + "%";
+      info.append(element("div", {textContent: status.brightness_source + target}));
+    }
     const url = new URL("/display.png", location.href);
     url.port = status.port;
     url.searchParams.set("id", selectedId);
@@ -149,6 +158,7 @@
   revert.onclick = () => {
     draft.settings = clone(original.settings);
     draft.follow = original.follow;
+    draft.power = original.power;
     build();
     changed();
     revert.disabled = true;

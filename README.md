@@ -492,8 +492,9 @@ copy referenced photos alongside the layout when moving it to another device.
   device to see its current source, physical size, light level, brightness
   and a scaled preview of its output. Changes apply live and save automatically.
   **Revert** restores the profile from when you selected the device.
-  Both receiver editors share the
-  same profile for a given physical client ID.
+  **Display on** controls only the selected device. Its power state survives
+  restarts and switching between Mirror and Room. A touch on a dark screen
+  wakes just that device. Both editors share the profile for a given client ID.
 - **Scene output** controls rendering and the look of one layout set.
   Brightness, contrast and saturation multiply the device values. A 25% scene
   on a 60% display gives 15% brightness. Color adjustments cap at 200%.
@@ -518,8 +519,11 @@ copy referenced photos alongside the layout when moving it to another device.
   start with 90° clockwise and verify it on the hardware.
   Manual sets a fixed percentage. Solar estimates daylight from the UTC instant
   and coordinates, rising from minimum at −6° solar elevation to maximum at 20°.
-  **Lux** uses the live ESP32 reading, then the configured lux file (checked
-  once per second), then solar if neither is available. The default logarithmic
+  **Lux** uses the display's own sensor. The matrix prefers the ESP32 and
+  falls back to `ambient-lux.txt` in the receiver directory. Native clients
+  read their own local file. Missing readings use the solar estimate for
+  brightness. The editor and rules see a missing lux value in that case.
+  Each display reports light levels even in manual mode. The default logarithmic
   curve runs from the automatic minimum at zero lux to the maximum at the
   full-lux threshold.
   To calibrate a device, open **Displays**, choose **lux** under
@@ -568,7 +572,10 @@ Pillow RGB image.
 ## Matrix inputs
 
 The controls below the preview can test scene and power buttons and show physical
-presses and light readings. **Hardware…** shows the configured ESP32 serial port.
+presses and light readings. The matrix owns the ESP32, IR remote and lux
+sensor. Power, brightness and button feedback stay on the originating
+display. Mirror clients still see shared scene changes. **Hardware…** shows
+the configured ESP32 serial port.
 Set the input pins in [platformio.ini](esp32-inputs/platformio.ini) and follow
 the [PlatformIO installation and flashing instructions for ledi](esp32-inputs/README.md#build-and-flash-on-ledi).
 

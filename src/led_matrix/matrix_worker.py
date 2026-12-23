@@ -24,10 +24,10 @@ FRAME_BYTES = HEADER.size + SIZE * SIZE * 3
 def publish_frame(fd, buffer, notify, frame, layout):
     # The driver channel always carries one native RGB24 frame.
     if frame.size != (SIZE, SIZE):
-        from .render import active_display
+        from .render import display_settings
         from .typography import DOWNSCALE_FILTERS
-        display = active_display(layout)
-        method = display.settings.get("downscale_filter", "LANCZOS") if display else "LANCZOS"
+        display = display_settings(layout)
+        method = display.get("downscale_filter", "LANCZOS")
         frame = frame.resize((SIZE, SIZE), DOWNSCALE_FILTERS[method])
     pixels = frame.tobytes()
     turns = int(panel_rotation(layout)) // 90

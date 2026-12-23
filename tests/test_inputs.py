@@ -103,7 +103,7 @@ class InputTests(unittest.TestCase):
 
     def test_remote_controls(self):
         from led_matrix.receiver import Receiver
-        from led_matrix.render import active_display
+        from led_matrix.render import display_settings
 
         with tempfile.TemporaryDirectory() as tmp, Receiver(Path(tmp), 0, input_options={
                 "brightness_step": 7, "cycle_seconds": 10}) as server:
@@ -119,11 +119,11 @@ class InputTests(unittest.TestCase):
             self.assertEqual(server.scene, "B")
             server.press("scene:A", "ir")
             server.press("dimmer", "ir")
-            self.assertEqual(active_display(server.layout).settings["brightness"], 93)
+            self.assertEqual(display_settings(server.layout)["brightness"], 93)
             server.press("brighter", "ir")
-            self.assertEqual(active_display(server.layout).settings["brightness"], 100)
+            self.assertEqual(display_settings(server.layout)["brightness"], 100)
             server.press("auto_brightness", "ir")
-            self.assertEqual(active_display(server.layout).settings["mode"], "lux")
+            self.assertEqual(display_settings(server.layout)["mode"], "lux")
             with patch("led_matrix.receiver.time.monotonic", return_value=100) as tick:
                 server.press("cycle", "ir")
                 tick.return_value = 110

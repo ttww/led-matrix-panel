@@ -21,7 +21,7 @@ routes on the same port as layout sync.
 | `GET /displays` | None | `200` device profiles, registered sizes and live readings |
 | `PUT /displays` | Device ID, current revision and [profile settings](layer-settings.md#scene-output-and-display-profiles) | `204` with the new revision in `ETag` or `412` if stale |
 | `GET /display.png?id=wecki` | Device ID on its active receiver | `200` scaled preview of the saved output including rotation |
-| `GET /modules` | None | `200` JSON with module defaults, fields, palettes and available hardware options |
+| `GET /modules` | None | `200` JSON with layer modules, separate `display` fields and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
 | `GET /image-cache` | None | `200` Gallery cache statistics and preparation progress |
 | `POST /image-cache/warm` | None | `200` Start preparing the full artwork collection at 128 × 128, fit, 100%, Lanczos |
@@ -278,10 +278,16 @@ curl -X POST "$BASE/automations/simulate" -H 'Content-Type: application/json' \
 
 ## Test buttons and read input events
 
-The `brightness` object in `GET /inputs` reports the last frame's `source`
-(`lux`, `file`, `solar`, `manual`, `unscaled` or `off`), its input `lux` or
-`null`, and the `target` and `current` percentages before driver brightness.
-The top-level `lux` remains the latest live sensor reading.
+`GET /inputs` identifies the receiver's physical `display`. The top-level
+`lux` is its latest light reading in any brightness mode, or `null`.
+The `brightness` object includes the applied `current` percentage, `target`,
+`source` and `lux`. A Room receiver reads the client's reports in either mode.
+Missing client reports expire after six seconds. The source becomes `offline`
+and missing percentages are `null`. A powered-off display reports 0%.
+
+`GET /displays` includes the same live values per device in `status.lux`,
+`status.brightness`, `status.target` and `status.brightness_source`. The
+`status.source` field identifies Local, Mirror or Room. Expired status is `null`.
 
 All image cache operations return the same JSON structure. `ram` and `disk`
 each report `entries`, `bytes` and a byte `limit`. Foreground request counters
@@ -298,6 +304,9 @@ as `Photo 2` and both categories are `null`. The entire field is `null`
 when no slide is available, during test patterns or while power is off.
 
 `GET /inputs` returns the current `scene`, boolean `power`, and numeric `lux` (or `null` when unavailable).
+Power and button feedback refer to the receiver's local display. Use
+`PUT /displays` to change another device's power. Native touch events
+control the display identified by the WebSocket connection.
 `manual_seconds` counts down from 300 after each manual selection or scene
 button press. At zero, set rules can take priority unless `cycling` is true.
 Without an active set rule, `automations.automatic_set` is the last manual
@@ -318,7 +327,7 @@ Each field is numeric or `null` when unavailable.
 | `throttle_flags` | Integer bitmask from [`vcgencmd get_throttled`](https://www.raspberrypi.com/documentation/computers/os.html#get-throttled) |
 The legacy `motion` field is always `null`. The `events` array
 holds the 32 most recent presses, oldest first. Each event contains an increasing
-`id`, the `button` name, its `source` (`esp32`, `ir` or `editor`) and the short
+`id`, the `button` name, its `source` (`esp32`, `ir`, `touch` or `editor`) and the short
 `message` shown on the display. The outer `session` identifier changes after
 a receiver restart.
 

@@ -30,12 +30,13 @@ from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
 from .layout import SIZE, DragLayout, Layout, write_layout
 from .layout_sets import LayoutSets
+from .modules.display import read_lux
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
 from .photo_cache import PhotoCache
 from .registry import MODULES
 from .native import native_service
-from .render import PanelCache, active_display, blank_frame, render
+from .render import PanelCache, display_settings, blank_frame, render
 from .web_layers import SceneTooLarge, StreamCache, WebLayers
 from .sounds import MAX_WAV, Sounds
 from .sync import MAX_ASSET, MAX_LAYOUT, assets
@@ -120,14 +121,18 @@ def render_preview(layout, now, elapsed, directory, weather, forecast, states, l
 def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
                 system_stats=None, photo_cache=None, receiver=None, revision=None, scene=None):
     """Return a native frame and an optional deferred high-resolution render."""
+    native = getattr(receiver, "native", None)
     frame = (render(layout, now, elapsed, directory, weather.get, forecast.get,
                     layer_states=states, ambient_lux=lux, native=True, system_stats=system_stats, photo_cache=photo_cache,
                     panel_cache=receiver.panel_cache if receiver is not None else None)
-             if power else Image.new("RGB", (SIZE, SIZE)))
+             if power or native else Image.new("RGB", (SIZE, SIZE)))
+    brightness = frame.info.get("brightness", {}).get("current", 100)
+    if not power and native:
+        frame = Image.new("RGB", (SIZE, SIZE))
     if feedback:
         draw_feedback(frame, feedback)
-    display = active_display(layout)
-    enlarged = display and int(display.settings.get("preview_resolution", SIZE)) != SIZE
+    display = display_settings(layout)
+    enlarged = int(display.get("preview_resolution", SIZE)) != SIZE
     if not enlarged and receiver is None:
         return frame, None
 
@@ -137,16 +142,16 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
     current = weather.snapshot() if weather else {}
     daily = forecast.snapshot() if forecast else {}
     preview = partial(render_preview, layout, now, elapsed, directory, current,
-                      daily, snapshot, lux, power, feedback, system_stats, photo_cache)
+                      daily, snapshot, lux, power=power, feedback=feedback,
+                      system_stats=system_stats, photo_cache=photo_cache)
     if receiver is not None:
-        if getattr(receiver, "native", None):
+        if native:
             # Publish one snapshot. Disk, network and JSON work stay off the panel thread.
-            receiver.native.frame = (layout, scene, revision, directory, now, elapsed, current, daily, power,
-                                     frame.info.get("brightness", {}).get("current", 100), system_stats, feedback)
+            native.frame = (layout, scene, revision, directory, now, elapsed, current, daily, brightness, system_stats)
         receiver.custom_preview = preview
         receiver.web_source = partial(receiver.web_layers.collect, layout, now, elapsed, directory,
                                       current, daily, snapshot, power, feedback, system_stats, photo_cache,
-                                      frame.info.get("brightness", {}).get("current", 100), revision or receiver.etag)
+                                      brightness, revision or receiver.etag)
     return frame, preview if enlarged else None
 
 
@@ -322,12 +327,14 @@ class Handler(PreviewHandler):
             rotation = int(record["settings"].get("rotation", 0))
             device = record["settings"]
             following = record["follow"] and record["status"]["source"] == "Mirror"
-            if device.get("mode", "manual") != "manual" or following or name == LOCAL:
+            if (device.get("mode", "manual") != "manual" or following or name == LOCAL
+                    or record["status"].get("brightness_source") == "automation"):
                 level = record["status"]["brightness"]
                 if name == LOCAL:
                     level = self.server.frame.info.get("brightness", {}).get("current", level)
                 device = dict(device, mode="manual", brightness=round(level), factor=100)
-            image = self.server.custom_preview(output_size=size[::-1] if rotation % 180 else size, device=device)
+            image = self.server.custom_preview(output_size=size[::-1] if rotation % 180 else size, device=device,
+                                               power=record["power"], feedback=self.server.feedback_for(name))
             buffer = io.BytesIO()
             image.rotate(-rotation, expand=True).save(buffer, format="PNG", compress_level=1)
             self.reply(200, buffer.getvalue(), "image/png")
@@ -671,12 +678,13 @@ class Handler(PreviewHandler):
                     raise ValueError("Expected a display ID")
                 displays = self.server.displays
                 with self.server.layout_lock:
+                    previous = displays.read().get(change["id"])
                     revision = displays.update(change["id"], change=change)
                     if not revision:
                         self.reply(412, b"Display changed elsewhere. Reopen Displays to refresh.")
                         return
                     etag = f'"{revision}"'
-                    if change["id"] == displays.local:
+                    if change["id"] == displays.local and previous["settings"] != change["settings"]:
                         self.server.brightness_override = None
             elif name == "layout/preview":
                 with self.server.layout_lock:
@@ -717,16 +725,15 @@ class Receiver(ThreadingHTTPServer):
     def __init__(self, directory, port, bind="127.0.0.1",
                  initial_path=None, initial_directory=None, hardware=None, input_options=None):
         self.directory = directory
-        self.hardware = hardware
         self.layout_lock = RLock()
         self.closing = Event()
         self.drag_active = Event()
         self.native = None
-        self.power = True
-        self.lux = None
+        self.lux = self.esp_lux = None
+        self.remote_status = None
+        self.next_sample = 0
         self.system_monitor = SystemMonitor()
-        self.feedback = None
-        self.feedback_until = 0
+        self.feedback = {}
         self.session = uuid4().hex
         self.etag = f'"{uuid4().hex}"'
         self.startup = False
@@ -745,6 +752,8 @@ class Receiver(ThreadingHTTPServer):
         else:
             scenes, frame_directory = LayoutSets.single(Layout([])), directory
         self.displays = Displays(directory)
+        self.hardware = hardware if not self.displays.room else None
+        self.input_options = (input_options or {}) if not self.displays.room else {}
         seed = (initial_path.parent / "deploy/displays.json"
                 if self.startup and initial_path.name == "layout.json" else None)
         migrated = self.displays.initialize(scenes, seed=seed)
@@ -764,9 +773,9 @@ class Receiver(ThreadingHTTPServer):
         self.alarms = Alarms(directory, self.sounds)
         self.sound_dirty = False
         self.manual_until = 0
-        self.cycle_seconds = (input_options or {}).get("cycle_seconds", 60)
+        self.cycle_seconds = self.input_options.get("cycle_seconds", 60)
         self.cycle_due = None
-        self.brightness_step = (input_options or {}).get("brightness_step", 5)
+        self.brightness_step = self.input_options.get("brightness_step", 5)
         self.brightness_override = None
         self.rules_path = directory / "automations.json"
         self.rules_etag = f'"{uuid4().hex}"'
@@ -781,8 +790,8 @@ class Receiver(ThreadingHTTPServer):
             self.rules_error = str(exc)
             print(f"Automations inactive: {exc}", flush=True)
         self.engine = Engine([] if self.rules_error else self.rules)
+        self.power = self.displays.read()[self.displays.local]["power"]
         self.engine.update("power", self.power, time.monotonic())
-        self.engine.update("lux", self.lux, time.monotonic())
         self.weather_cache = self.forecast_cache = None
         self.panel_cache = PanelCache()
         self.web_layers = WebLayers()
@@ -790,9 +799,12 @@ class Receiver(ThreadingHTTPServer):
         self.custom_cache = PreviewCache()
         self.photo_cache = PhotoCache(resize_photo, directory / "cache/images")
         self.connections = Connections(self)
+        self.frame = None
         self.frame, self.preview = render_tick(self.layout, datetime.now().astimezone(), 0,
-                                               frame_directory, {}, {}, {}, None, True, None,
+                                               frame_directory, {}, {}, {}, self.lux, self.power, None,
                                                photo_cache=self.photo_cache, receiver=self)
+        if not self.displays.room:
+            self.engine.update("brightness", self.brightness_info()["current"], time.monotonic())
         super().__init__((bind, port), Handler)
         self.local_only = self.server_address[0].startswith("127.")
         self.connections.refresh()
@@ -818,10 +830,10 @@ class Receiver(ThreadingHTTPServer):
                 payload.update(alarms=alarms.items, revision=alarms.etag,
                                library=self.sounds.library())
             elif not payload["ring"]:
-                display = active_display(result.layout)
+                display = display_settings(result.layout)
                 if not self.power:
                     payload["taps"] = [(0, 0, 1, 1)]
-                elif not display or display.settings.get("pattern", "layout") == "layout":
+                elif display.get("pattern", "layout") == "layout":
                     payload["taps"] = [box for box, _ in targets(result.layout, "tap")]
             if payload["ring"]:
                 audio = self.sounds
@@ -882,11 +894,12 @@ class Receiver(ThreadingHTTPServer):
             lux = engine.values(0).get("lux")
             if lux is not None and (type(lux) not in (int, float) or not 0 <= lux <= 1_000_000):
                 raise ValueError("Enter a numeric lux reading between 0 and 1000000")
-            preview = partial(render, resolved_layout(result.layout, self.displays.settings()),
+            preview = partial(render, self.displays.output_layout(result.layout, result.brightness),
                               now, 0, self.frame_directory, weather.get,
                               forecast.get, layer_states={}, ambient_lux=lux,
                               native=True, system_stats=self.system_monitor.snapshot)
         return {**result.status, "scene": result.scene, "time": now.isoformat(timespec="seconds"),
+                "brightness": result.brightness,
                 "sounds": [a.get("sound", "Stop") for _, a in result.sounds],
                 "overlays": [w.content for w in result.layout.windows if w.id.startswith("@reading:")],
                 "windows": [vars(w) for w in result.layout.windows]}, preview
@@ -900,8 +913,47 @@ class Receiver(ThreadingHTTPServer):
         DragLayout(self.scenes.layouts[scene], widget)
         self.drag = time.monotonic() + 2, scene, widget
 
+    def brightness_info(self):
+        if not self.power:
+            return dict(source="off", lux=self.lux, target=0, current=0)
+        if self.displays.room:
+            sample = self.remote_status
+            if not sample:
+                return dict(source="offline", lux=None, target=None, current=None)
+            return dict(source=sample.get("brightness_source") or "client", lux=self.lux,
+                        target=sample.get("target"), current=sample["brightness"])
+        return self.frame.info.get("brightness", dict(source="unscaled", lux=None, target=100, current=100))
+
+    def sample_inputs(self, tick):
+        """Feed only the local physical display's readings to this receiver's rules."""
+        if self.displays.room:
+            status = self.displays.status(self.displays.local)
+            unchanged = self.next_sample and status == self.remote_status
+            self.next_sample = tick + .25
+            if unchanged:
+                return
+            self.remote_status = status
+            self.lux = status["lux"] if status else None
+        else:
+            self.next_sample = tick + 1
+            self.lux = self.esp_lux
+            if self.lux is None:
+                self.lux = read_lux(self.displays.lux_file(), int(time.time()))
+        self.engine.update("lux", self.lux, tick)
+        if self.displays.room or self.frame is not None:
+            self.engine.update("brightness", self.brightness_info()["current"], tick)
+
     def effective(self):
         tick = time.monotonic()
+        power = self.displays.read()[self.displays.local]["power"]
+        if power != self.power:
+            self.next_sample = 0
+            self.power = power
+            self.engine.update("power", power, tick)
+            if power and self.cycle_due is not None:
+                self.cycle_due = tick + self.cycle_seconds
+        if tick >= self.next_sample:
+            self.sample_inputs(tick)
         if self.cycle_due is not None:
             if self.manual_scene is None:
                 self.select_manual(self.scenes.active)
@@ -936,7 +988,8 @@ class Receiver(ThreadingHTTPServer):
                     continue
                 self.history.append({"time": now.isoformat(timespec="seconds"), "name": name, "event": event})
             self.active_rules = active
-        result.layout = resolved_layout(result.layout, self.displays.settings(), self.brightness_override)
+        override = self.brightness_override if self.brightness_override is not None else result.brightness
+        result.layout = self.displays.output_layout(result.layout, override)
         self.alarms.update(now, self.connections.links)
         windows = None
         for index, window in enumerate(result.layout.windows):
@@ -980,27 +1033,17 @@ class Receiver(ThreadingHTTPServer):
         if data.get("scene") != result.scene or data.get("etag") != self.etag:
             raise ValueError("Display changed. Try again.")
         binding = hit(result.layout, data.get("event"))
-        if not self.power:
-            self.press("power", "touch")
+        device = device or self.displays.local
+        record = self.displays.read(True)[device]
+        if not record["power"]:
+            self.press("power", "touch", device=device)
             return True
-        settings = self.displays.read()[device]["settings"] if device else active_display(result.layout).settings
+        settings = record["settings"]
         if settings.get("pattern", "layout") != "layout":
             return False
         if not binding:
             return False
         command = binding["action"]
-        if device and command in ("brighter", "dimmer", "auto_brightness"):
-            record = self.displays.read()[device]
-            settings = record["settings"].copy()
-            if command == "auto_brightness":
-                settings["mode"] = "lux"
-            else:
-                current = settings.get("brightness", 100)
-                if settings.get("mode", "manual") != "manual" and level is not None:
-                    current = round(level)
-                delta = self.brightness_step if command == "brighter" else -self.brightness_step
-                settings.update(mode="manual", brightness=max(1, min(100, current + delta)))
-            return bool(self.displays.update(device, change=dict(record, settings=settings, follow=False)))
         if command == "skip":
             self.alarms.command(command, now, self.connections.links)
         elif command.startswith(("ha.", "mqtt.")):
@@ -1008,7 +1051,8 @@ class Receiver(ThreadingHTTPServer):
         else:
             if command == "scene" and binding["target"] not in self.scenes.layouts:
                 raise ValueError("Unknown scene")
-            self.press("scene:" + binding["target"] if command == "scene" else command, "touch")
+            action = "scene:" + binding["target"] if command == "scene" else command
+            return self.press(action, "touch", device=device, level=level)
         return True
 
     def update_state(self, source, value, *, ttl=None, snapshot=False):
@@ -1036,15 +1080,12 @@ class Receiver(ThreadingHTTPServer):
         with self.layout_lock:
             result = self.effective()
             info = self.frame.info
-            brightness = info.get("brightness", {
-                "source": "unscaled", "lux": None, "target": 100, "current": 100})
-            if not self.power:
-                brightness = {"source": "off", "lux": None, "target": 0, "current": 0}
+            brightness = self.brightness_info()
             stamp = time.time()
             return {"clock": [datetime.fromtimestamp(stamp + offset).isoformat(timespec="seconds")
                               for offset in (0, 60)],
                     "connections": self.connections.status(),
-                    "display_location": self.displays.settings().get("location"),
+                    "display": self.displays.local, "display_location": self.displays.settings().get("location"),
                     "brightness": brightness, "session": self.session, "etag": self.etag,
                     "gallery": info.get("gallery") if self.power else None,
                     "manual_seconds": max(0, self.manual_until - time.monotonic()) if self.manual_scene else 0,
@@ -1053,15 +1094,41 @@ class Receiver(ThreadingHTTPServer):
                     "motion": None, "lux": self.lux, "system": self.system_monitor.snapshot,
                     "events": list(self.events)}
 
-    def press(self, action, source):
+    def feedback_for(self, device):
+        message, until = self.feedback.get(device, (None, 0))
+        return message if time.monotonic() < until else None
+
+    def notify(self, device, action, source, message):
+        self.feedback[device] = message, time.monotonic() + FEEDBACK_SECONDS
+        if device == self.displays.local:
+            self.serial += 1
+            self.events.append({"id": self.serial, "button": action, "source": source, "message": message})
+
+    def press(self, action, source, *, device=None, level=None):
         with self.layout_lock:
+            device = device or self.displays.local
+            if source in ("ir", "esp32") and (self.displays.room or device != LOCAL):
+                return False
             if action == "power":
-                self.power = not self.power
-                if self.power and self.cycle_due is not None:
-                    self.cycle_due = time.monotonic() + self.cycle_seconds
-                self.engine.update("power", self.power, time.monotonic())
+                self.displays.update(device, toggle=True)
                 self.effective()
-                message = "Display on" if self.power else "Display off"
+                message = "Display on" if self.displays.read()[device]["power"] else "Display off"
+            elif device != LOCAL and action in ("brighter", "dimmer", "auto_brightness"):
+                record = self.displays.read()[device]
+                settings = record["settings"].copy()
+                if action == "auto_brightness":
+                    settings["mode"] = "lux"
+                    message = "Auto brightness"
+                else:
+                    current = settings.get("brightness", 100)
+                    following = record["follow"] and not self.displays.room
+                    if level is not None and (following or settings.get("mode", "manual") != "manual"):
+                        current = round(level)
+                    delta = 5 if action == "brighter" else -5
+                    settings.update(mode="manual", brightness=max(1, min(100, current + delta)))
+                    message = f"Brightness {settings['brightness']}%"
+                if not self.displays.update(device, change=dict(record, settings=settings, follow=False)):
+                    return False
             elif action in ("brighter", "dimmer"):
                 level = self.brightness_override
                 if level is None or level == "lux":
@@ -1091,7 +1158,7 @@ class Receiver(ThreadingHTTPServer):
                 elif action.startswith("scene:"):
                     target = action[6:]
                 else:
-                    return
+                    return False
                 if target in self.scenes.layouts:
                     self.select_manual(target)
                     message = target
@@ -1099,15 +1166,15 @@ class Receiver(ThreadingHTTPServer):
                     message = "No scene"
             if source == "ir":
                 self.sounds.ir_click()
-            self.feedback = message
-            self.feedback_until = time.monotonic() + FEEDBACK_SECONDS
-            self.serial += 1
-            self.events.append({"id": self.serial, "button": action, "source": source, "message": message})
+            self.notify(device, action, source, message)
+            return True
 
     def set_lux(self, value):
         with self.layout_lock:
-            self.lux = value
-            self.engine.update("lux", value, time.monotonic())
+            if self.displays.room:
+                return
+            self.esp_lux = value
+            self.next_sample = 0
             self.effective()
 
     def get_request(self):
@@ -1162,7 +1229,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
     forecast = WeatherCache(daily=True)
     layer_states = {}
     with Receiver(directory, port, bind, initial_path, initial_directory, hardware, input_options) as server, \
-            watch_inputs(input_options or {}, server.press, server.set_lux), server.system_monitor.watch(), native_service(server, bind):
+            watch_inputs(server.input_options, server.press, server.set_lux), server.system_monitor.watch(), native_service(server, bind):
         print(f"Preview: http://{bind}:{server.server_port}/", flush=True)
         print(f"Editor: http://{bind}:{server.server_port}/editor", flush=True)
         server.weather_cache, server.forecast_cache = weather, forecast
@@ -1178,8 +1245,9 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     current = (server.scenes, server.frame_directory)
                     result = server.effective()
                     scene, layout = result.scene, result.layout
-                    power, lux, revision = server.power, server.lux, server.etag
-                    feedback = server.feedback if now < server.feedback_until else None
+                    power, revision = server.power, server.etag
+                    lux = server.lux if server.displays.room else server.esp_lux
+                    feedback = server.feedback_for(server.displays.local)
                 if published != current:
                     published = current
                     changed = now
@@ -1200,9 +1268,9 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                                              server.system_monitor.snapshot, server.photo_cache, receiver=server, revision=revision, scene=scene)
                 server.frame, server.preview = frame, preview
                 if now >= next_report and not server.displays.room:
-                    info = frame.info.get("brightness", {})
-                    server.displays.report(LOCAL, "Local", scene, info.get("current", 100) if power else 0,
-                                           lux if lux is not None else info.get("lux"), server.server_port)
+                    info = server.brightness_info()
+                    server.displays.report(LOCAL, "Local", scene, info["current"], server.lux,
+                                           server.server_port, target=info["target"], brightness_source=info["source"])
                     next_report = now + 1
                 # Wake idle browser streams only once the first drag frame is available.
                 if isinstance(layout, DragLayout) != server.drag_active.is_set():

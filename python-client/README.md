@@ -61,8 +61,9 @@ and both receivers running. Each source has separate local storage. A room
 alarm plays on wecki only while its room profile is running. Switch into
 room mode before relying on a wake-up alarm.
 
-**Mirror** follows scene selection, power, clock, weather,
-buttons and automation overlays. Touch actions address the matrix receiver.
+**Mirror** follows scene selection, clock, weather, button states and automation
+overlays. Power, wake-up gestures and control feedback belong to each display.
+A scene change from the touchscreen changes the shared scene.
 The layout is rasterized again at the actual touchscreen resolution.
 Independent random simulations such as Game of Life can differ in detail.
 
@@ -82,12 +83,19 @@ The two services share `/var/lib/led-matrix-pi/receiver/displays.json` through
 same user and have write access to the parent directory. Use a unique
 `CLIENT_ID` for each screen and keep it unchanged when switching sources.
 The profile is cached by ID under `/var/lib/ledi-client`. Only the scene,
-assets and alarms use separate caches per endpoint.
+assets and alarms use separate caches per endpoint. **Display on** applies
+across both modes and survives restarts. Transient messages are never replayed
+from the offline cache.
 
 Rotation applies clockwise after drawing. Quarter turns swap the logical
 dimensions, including artwork selection. Touches are transformed back
-before gesture detection. Lux mode reads a local numeric value from
-`/var/lib/ledi-client/ambient-lux.txt` once per second and falls back to solar.
+before gesture detection. The client reads a local numeric value from
+`/var/lib/ledi-client/ambient-lux.txt` once per second in every mode.
+Lux mode falls back to solar if the file is absent or invalid.
+A local I²C sensor reader can supply this file and should remove it when
+readings stop. The client sends its own lux, applied brightness, target and
+brightness source to LEDI even when the picture is static. The Room editor
+and rules use these readings in both modes. Reports expire after six seconds.
 Adjust brightness manually or choose **Follow matrix brightness in Mirror only**
 to use the already scaled matrix level. Room mode always uses the device
 settings. The Night scene applies 25% of that level. Brightness gestures
@@ -200,7 +208,7 @@ while the main thread continues to draw the last complete scene.
 | `HELLO` | Client → LEDI | Protocol version, display ID, physical width and height, device profile support |
 | `CONFIG` | LEDI → client | Active scene, output multipliers, device profile, layout revision, visible widgets, double-tap hit boxes, asset hashes and optional room schedule |
 | `STATE` | LEDI → client | Weather, power, brightness, controls, overlay effects and optional live editor geometry (`drag`) |
-| `DISPLAY` | Client → LEDI | Applied brightness and local lux for the device editor |
+| `DISPLAY` | Client → LEDI | Applied brightness, target, brightness source and local lux for the display and Room rules |
 | `HEARTBEAT` | LEDI → client | Receiver timestamp and animation phase, every ten seconds |
 | `EVENT` | Client → LEDI | Touch coordinates and gesture with scene and revision, or alarm commands |
 | `RESULT` | LEDI → client | A dot at the gesture's starting point turns green for an accepted action or red for a miss or rejection |

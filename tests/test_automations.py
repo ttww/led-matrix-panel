@@ -6,7 +6,8 @@ from pathlib import Path
 from led_matrix.automations import Engine, matches, validate
 from led_matrix.layout import Layout, Window
 from led_matrix.layout_sets import LayoutSets
-from led_matrix.render import active_display, render
+from led_matrix.render import display_settings, render
+from led_matrix.displays import resolved_layout
 
 
 def local(text):
@@ -85,13 +86,14 @@ class AutomationTests(unittest.TestCase):
             {"set": "A", "layer": "clock", "visible": False, "settings": {"format": "%M"}},
             {"brightness": 10}]}
         e = self.engine(a, b)
-        layout = e.resolve(self.scenes, self.now, 0).layout
+        result = e.resolve(self.scenes, self.now, 0)
+        layout = result.layout
         self.assertFalse(layout.windows[0].visible)
         self.assertEqual(layout.windows[0].settings["format"], "%H")
-        self.assertEqual(active_display(layout).settings["brightness"], 20)
-        self.assertEqual(len(layout.windows), 3)
+        self.assertEqual(result.brightness, 20)
+        self.assertEqual(len(layout.windows), 2)
         self.assertEqual(layout.windows[-1].content, "Hello")
-        self.assertEqual(len({w.id for w in layout.windows}), 3)
+        self.assertEqual(len({w.id for w in layout.windows}), 2)
         self.assertEqual(self.scenes, before)
         self.assertIs(e.resolve(self.scenes, local("2027-01-04"), 1).layout, self.scenes.layouts["A"])
 
@@ -100,10 +102,11 @@ class AutomationTests(unittest.TestCase):
         result = e.resolve(self.scenes, self.now, 0, "A")
         self.assertEqual(result.status["automatic_set"], "B")
         self.assertEqual(result.scene, "A")
-        self.assertEqual(active_display(result.layout).settings["brightness"], 10)
-        layout = e.resolve(self.scenes, self.now, 1).layout
+        self.assertEqual(result.brightness, 10)
+        result = e.resolve(self.scenes, self.now, 1)
+        layout = resolved_layout(result.layout, display_settings(result.layout), result.brightness)
         self.assertEqual(render(layout, self.now, 0, Path(".")).getpixel((0, 0)), (25, 25, 25))
-        self.assertEqual(active_display(self.scenes.layouts["B"]).settings["mode"], "lux")
+        self.assertEqual(display_settings(self.scenes.layouts["B"])["mode"], "lux")
 
     def test_reject_invalid_settings_and_triggers(self):
         for patch in [{"actions": [{"brightness": True}]}, {"actions": [{"overlay": "missing"}]},

@@ -6,6 +6,7 @@ import json
 import os
 import time
 from pathlib import Path
+from tempfile import gettempdir
 from threading import RLock
 from uuid import uuid4
 
@@ -50,33 +51,27 @@ def migrate(scenes):
 def resolved_layout(layout, device, override=None):
     """Adapt a device and scene to the renderer without modifying either saved object."""
     settings = combined(layout.output, device)
-    windows = []
-    for w in layout.windows:
-        if w.module != "display":
-            windows.append(w)
-        elif w.visible:  # Transient automation brightness
-            settings.update(w.settings)
-            if "brightness" in w.settings:
-                settings["factor"] = 100
     if override == "lux":
         settings["mode"] = "lux"
     elif override is not None:
         settings.update(mode="manual", brightness=override, factor=100)
-    return OutputLayout(windows, layout.output, settings)
+    return OutputLayout(layout.windows, layout.output, settings, override)
 
 
 class OutputLayout(Layout):
     """Runtime calibration is excluded from serialization and layer ordering."""
 
-    def __init__(self, windows, output, settings):
+    def __init__(self, windows, output, settings, override):
         super().__init__(windows, output)
         self.calibration = settings
+        self.override = override
 
 
 class Displays:
     """Atomic read-modify-write with a separate lock inode across receiver processes."""
 
     def __init__(self, directory):
+        self.directory = directory.absolute()
         self.path = Path(os.environ.get("LEDI_DISPLAYS_FILE") or directory / "displays.json")
         self.room = os.environ.get("LEDI_ROOM_ID") or None
         if self.room and (not valid_name(self.room) or self.room == LOCAL):
@@ -88,7 +83,7 @@ class Displays:
         self.records = {}
         # Runtime readings must never generate continuous SD card writes.
         runtime = Path("/dev/shm")
-        self.runtime = runtime if runtime.is_dir() else None
+        self.runtime = runtime if runtime.is_dir() else Path(gettempdir())
         self.live = {}
 
     def read(self, force=False):
@@ -103,24 +98,31 @@ class Displays:
                 stamp = stat.st_ino, stat.st_mtime_ns
                 if stamp != self.stamp:
                     self.records = json.loads(self.path.read_text(encoding="utf-8"))
+                    for record in self.records.values():
+                        record.setdefault("power", True)
                     self.stamp = stamp
             return self.records
 
-    def update(self, name, *, size=None, initial=None, change=None):
+    def update(self, name, *, size=None, initial=None, change=None, toggle=False):
         with self.lock, self.path.with_suffix(".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             records = self.read(True).copy()
             record = records.get(name, {}).copy()
-            if change is not None:
+            if toggle:
+                record.update(power=not record["power"], revision=uuid4().hex)
+            elif change is not None:
                 if not record or record["revision"] != change.get("revision"):
                     return False
                 settings = validate_device(change.get("settings"))
                 follow = change.get("follow", record["follow"])
                 if type(follow) is not bool or (follow and name == LOCAL):
                     raise ValueError("Invalid brightness link")
-                record.update(settings=settings, follow=follow, revision=uuid4().hex)
+                power = change.get("power", record["power"])
+                if type(power) is not bool:
+                    raise ValueError("Invalid display power")
+                record.update(settings=settings, follow=follow, power=power, revision=uuid4().hex)
             elif not record:
-                record.update(settings=validate_device(initial or {}), follow=False, revision=uuid4().hex)
+                record.update(settings=validate_device(initial or {}), follow=False, power=True, revision=uuid4().hex)
             if size:
                 record["size"] = list(size)
             if records.get(name) != record:
@@ -136,20 +138,26 @@ class Displays:
         self.update(self.local, size=None if self.room else (SIZE, SIZE), initial=panel)
         return clean
 
+    def lux_file(self):
+        # The matrix sensor file stays in the receiver directory when the scene changes.
+        return self.directory / self.read()[LOCAL].get("lux_file", "ambient-lux.txt")
+
     def settings(self):
-        record = self.read()[self.local]
-        settings = record["settings"].copy()
-        if "lux_file" in record:
-            settings["lux_file"] = record["lux_file"]
-        return settings
+        return self.read()[self.local]["settings"].copy()
+
+    def output_layout(self, layout, override):
+        settings = self.settings()
+        if settings.get("mode") == "lux" or override == "lux":
+            settings["lux_file"] = "" if self.room else str(self.lux_file())
+        return resolved_layout(layout, settings, override)
 
     def status_path(self, name):
         token = hashlib.sha256(f"{self.path.resolve()}\n{name}".encode()).hexdigest()
         return self.runtime / ("ledi-" + token)
 
-    def report(self, name, source, scene, level, lux, port, modern=True):
+    def report(self, name, source, scene, level, lux, port, modern=True, *, target=None, brightness_source=None):
         info = dict(source=source, scene=scene, brightness=level, lux=lux, port=port,
-                    updated=time.time(), modern=modern)
+                    updated=time.time(), modern=modern, target=target, brightness_source=brightness_source)
         self.live[name] = info
         if self.runtime:
             try:
@@ -158,17 +166,21 @@ class Displays:
                 # The renderer can keep running if shared memory is unavailable.
                 self.runtime = None
 
+    def status(self, name):
+        """Read the most recent sample, including reports sent to the other receiver."""
+        status = self.live.get(name)
+        if self.runtime:
+            try:
+                status = json.loads(self.status_path(name).read_text())
+            except (OSError, ValueError):
+                pass
+        if status and 0 <= time.time() - status["updated"] < 6:
+            return status
+        return None
+
     def public(self):
         result = {}
         for name, record in self.read(True).items():
-            status = self.live.get(name)
-            if self.runtime:
-                try:
-                    status = json.loads(self.status_path(name).read_text())
-                except (OSError, ValueError):
-                    pass
-            if status and not 0 <= time.time() - status["updated"] < 6:
-                status = None
             result[name] = {k: v for k, v in record.items() if k != "lux_file"}
-            result[name]["status"] = status
+            result[name]["status"] = self.status(name)
         return {"local": self.local, "devices": result}

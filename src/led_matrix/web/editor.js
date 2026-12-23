@@ -5,10 +5,9 @@ const clone = value => JSON.parse(JSON.stringify(value));
 let baseSet, manualPending = false;
 let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
-let ambientLux = null, displayLocation;
+let displayLocation;
 let uploads = 0, savePending = false, flushPending = false, saved = false;
 const windows = () => sets.get(active).windows;
-const stackedLayers = () => windows().filter(w => w.module !== "display");
 const definition = w => schema.modules[w.module];
 const label = w => {
   const m = definition(w);
@@ -163,7 +162,7 @@ function showSet(name) {
   options($("sets"), [...sets.keys()].sort((a, b) => a.localeCompare(b)), active);
   const list = windows();
   for (const m of Object.values(schema.modules)) {
-    if (m.window.module === "display" || list.some(w => w.module === m.window.module)) continue;
+    if (list.some(w => w.module === m.window.module)) continue;
     const w = clone(m.window);
     while (list.some(other => other.id === w.id)) w.id += "-new";
     w.visible = false;
@@ -174,7 +173,7 @@ function showSet(name) {
     clearTimeout(drag.timer);
   }
   drag = null;
-  select([...list].reverse().find(w => w.visible && w.module !== "display") || list[0]);
+  select([...list].reverse().find(w => w.visible) || list[0]);
 }
 
 $("sets").onchange = e => {
@@ -222,11 +221,11 @@ function select(w) {
 }
 
 function layers() {
-  const stack = stackedLayers();
-  $("up").disabled = selected.module === "display" || selected === stack.at(-1);
-  $("down").disabled = selected.module === "display" || selected === stack[0];
+  const stack = windows();
+  $("up").disabled = selected === stack.at(-1);
+  $("down").disabled = selected === stack[0];
   $("layers").replaceChildren();
-  for (const w of stack.reverse()) {
+  for (const w of [...stack].reverse()) {
     const row = element("div", {className: "layer" + (w === selected ? " active" : "")});
     const check = element("input", {type: "checkbox", checked: w.visible});
     check.setAttribute("aria-label", "Show " + label(w));
@@ -246,12 +245,9 @@ function layers() {
 }
 
 function moveLayer(step) {
-  const stack = stackedLayers(), index = stack.indexOf(selected);
-  const neighbor = stack[index + step];
-  if (index < 0 || !neighbor) return;
-  const list = windows(), from = list.indexOf(selected), to = list.indexOf(neighbor);
-  list[from] = neighbor;
-  list[to] = selected;
+  const list = windows(), from = list.indexOf(selected), to = from + step;
+  if (from < 0 || !list[to]) return;
+  [list[from], list[to]] = [list[to], list[from]];
   layers();
   change();
 }
@@ -275,7 +271,7 @@ function move(w, x, y) {
 }
 function outline() {
   const box = $("selection"), w = selected;
-  box.hidden = !w.visible || w.module === "display";
+  box.hidden = !w.visible;
   const percent = n => n * 100 / size + "%";
   Object.assign(box.style, {left: percent(w.x), top: percent(w.y),
     width: percent(w.width), height: percent(w.height)});
@@ -297,7 +293,7 @@ stage.onpointerdown = e => {
   const x = Math.floor((e.clientX - rect.left) * scaleX);
   const y = Math.floor((e.clientY - rect.top) * scaleY);
   if (e.target !== $("resize") && e.target !== $("move")) {
-    const hit = [...windows()].reverse().find(w => w.visible && w.module !== "display" &&
+    const hit = [...windows()].reverse().find(w => w.visible &&
       x >= w.x && y >= w.y && x < w.x + w.width && y < w.y + w.height);
     if (!hit) return;
     if (selected !== hit) select(hit);
@@ -486,7 +482,6 @@ function languageChoices(group, languages, selectedCodes, update) {
 function properties() {
   const w = selected, m = definition(w);
   $("title").textContent = m.label;
-  $("geometry").hidden = w.module === "display";
   $("geometry").replaceChildren();
   for (const [key, title] of Object.entries(geometry)) {
     const item = element("label", {textContent: title});
@@ -505,7 +500,7 @@ function properties() {
   }
   const fields = $("fields");
   fields.replaceChildren();
-  if (w.module !== "display" && "opacity" in w) {
+  if ("opacity" in w) {
     const group = element("div", {className: "field"});
     group.append(element("label", {textContent: "Layer opacity"}));
     slider(group, "Layer opacity", w.opacity ?? 100, [0, 100], "%", value => {
@@ -570,7 +565,7 @@ function properties() {
       title.append(input);
     }
   }
-  if (w.module !== "display") touchFields(fields, w);
+  touchFields(fields, w);
 }
 
 $("hardware").onclick = async () => {
@@ -661,10 +656,10 @@ function readings(state) {
   }
   displayLocation = state.display_location;
   const b = state.brightness;
-  ambientLux = state.lux ?? (b.source === "file" ? b.lux : null);
-  $("lux").textContent = ambientLux == null ? "—" : ambientLux + " lx";
-  $("brightness").textContent = b.current + "%";
-  $("target").textContent = b.target + "%";
+  $("lux").textContent = state.lux == null ? "—" : state.lux + " lx";
+  $("brightness").textContent = b.current == null ? "—" : b.current + "%";
+  $("target").textContent = b.target == null ? "—" : b.target + "%";
+  $("readingDisplay").textContent = state.display === "@matrix" ? "LED matrix" : state.display;
   $("source").textContent = b.source;
   systemReadings(state.system);
   $("power").setAttribute("aria-pressed", state.power);
@@ -689,7 +684,7 @@ async function poll() {
     }
   } catch (e) {
     $("galleryCaption").hidden = true;
-    ambientLux = null;
+    for (const id of ["lux", "brightness", "target", "source"]) $(id).textContent = "—";
     if (!conflict) status("Receiver offline", true);
   }
   setTimeout(poll, document.hidden ? 4000 : 800);

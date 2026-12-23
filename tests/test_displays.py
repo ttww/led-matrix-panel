@@ -1,6 +1,6 @@
 """Device settings belong to a physical panel across scenes, sessions and servers."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -89,11 +89,143 @@ class DisplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Layout.from_dict({"windows": [], "output": {"rotation": "90"}}, MODULES)
 
+    def test_power_and_feedback_stay_on_the_originating_display(self):
+        window = Window("time", "clock", 0, 0, 128, 128, events={
+            "tap": {"action": "power"}, "down": {"action": "dimmer"}})
+        Layout([window]).save(self.root / "layout.json")
+        with Receiver(self.root, 0, input_options={"brightness_step": 17}) as server:
+            displays = server.displays
+            displays.update("wecki", size=self.size)
+            displays.update("other", size=self.size)
+            server.press("power", "esp32")
+            self.assertFalse(server.power)
+            self.assertEqual(server.feedback_for(LOCAL), "Display off")
+            self.assertIsNone(server.feedback_for("wecki"))
+
+            def touch(gesture):
+                data = dict(scene=server.scene, etag=server.etag, event=dict(gesture=gesture, x=.5, y=.5))
+                self.assertTrue(server.interact("touch", data, device="wecki"))
+
+            touch("down")
+            self.assertFalse(server.power)
+            self.assertEqual(server.feedback_for("wecki"), "Brightness 95%")
+            self.assertEqual(server.feedback_for(LOCAL), "Display off")
+            self.assertEqual(len(server.events), 1)
+            self.assertIsNone(server.brightness_override)
+            touch("tap")
+            self.assertFalse(displays.read()["wecki"]["power"])
+            self.assertTrue(displays.read()["other"]["power"])
+            self.assertIsNone(server.feedback_for("other"))
+            touch("down")  # First touch only wakes the target.
+            self.assertTrue(displays.read()["wecki"]["power"])
+            self.assertEqual(displays.read()["wecki"]["settings"]["brightness"], 95)
+            self.assertFalse(server.power)
+            with patch("led_matrix.receiver.time.monotonic", return_value=float("inf")):
+                self.assertIsNone(server.feedback_for("wecki"))
+
+        with Receiver(self.root, 0) as server:
+            self.assertFalse(server.power)
+            self.assertIsNone(server.feedback_for(LOCAL))
+            self.assertTrue(server.displays.read()["wecki"]["power"])
+
+    def test_room_power_and_hardware_are_isolated(self):
+        with Receiver(self.root, 0) as matrix, patch.dict(os.environ, LEDI_ROOM_ID="wecki"):
+            with Receiver(self.root / "room", 0, hardware=object(), input_options={"esp32_port": "auto"}) as room:
+                self.assertIsNone(room.hardware)
+                self.assertEqual(room.input_options, {})
+                room.set_lux(800)
+                room.press("power", "ir")
+                room.press("dimmer", "esp32")
+                self.assertTrue(room.power)
+                self.assertIsNone(room.lux)
+                self.assertIsNone(room.brightness_override)
+                room.press("power", "editor")
+                self.assertFalse(room.power)
+                self.assertFalse(matrix.displays.read(True)["wecki"]["power"])
+                self.assertTrue(matrix.input_status()["power"])
+                matrix.displays.update("wecki", toggle=True)
+                room.displays.read(True)
+                self.assertTrue(room.input_status()["power"])
+                self.assertTrue(room.engine.values(0)["power"])
+
+    def test_room_reads_only_its_client_and_expires_stale_samples(self):
+        with Receiver(self.root, 0) as matrix, patch.dict(os.environ, LEDI_ROOM_ID="wecki"):
+            matrix.set_lux(800)
+            room_path = self.root / "room"
+            room_path.mkdir()
+            (room_path / "ambient-lux.txt").write_text("999")
+            with Receiver(room_path, 0) as room:
+                native = NativeServer(matrix, None)
+                profile = room.displays.read()["wecki"]
+                room.displays.update("wecki", change=dict(profile, settings={"mode": "lux"}))
+                room.save_rules([{"name": "Dark", "while": {"state": "lux", "op": "lt", "value": 10},
+                                  "actions": [{"brightness": 12}]}])
+                self.assertIsNone(room.input_status()["brightness"]["current"])
+                self.assertIsNone(room.effective().brightness)
+                self.assertIsNone(render(room.layout, self.now, 0, room_path).info["brightness"]["lux"])
+                matrix.displays.update("other", size=self.size)
+                native.report("other", "Mirror", "A", dict(brightness=99, lux=700))
+                sample = dict(brightness=22.5, target=30, brightness_source="lux", lux=0)
+                for source in ("Mirror", "Room"):
+                    native.report("wecki", source, "A", sample)
+                    room.next_sample = 0
+                    state = room.input_status()
+                    self.assertEqual(state["display"], "wecki")
+                    self.assertEqual(state["lux"], 0)
+                    self.assertEqual(state["brightness"], dict(current=22.5, target=30, source="lux", lux=0))
+                    self.assertEqual(room.engine.values(0)["brightness"], 22.5)
+                    self.assertEqual(room.effective().brightness, 12)
+                    self.assertEqual(matrix.input_status()["lux"], 800)
+                    self.assertEqual(matrix.engine.values(0)["lux"], 800)
+                for invalid in (dict(lux=True), dict(lux=-1), dict(target=120), dict(brightness=float("nan"))):
+                    native.report("wecki", "Mirror", "A", {**sample, **invalid})
+                live = room.displays.status("wecki")
+                self.assertEqual(live["source"], "Room")
+                self.assertNotIn("lux", room.displays.read()["wecki"])
+                with patch("led_matrix.displays.time.time", return_value=live["updated"] + 7):
+                    room.next_sample = 0
+                    state = room.input_status()
+                    self.assertIsNone(state["lux"])
+                    self.assertEqual(state["brightness"]["source"], "offline")
+                    self.assertIsNone(room.engine.values(0)["brightness"])
+                    self.assertIsNone(room.effective().brightness)
+                    self.assertIsNone(room.displays.status("wecki"))
+
+    def test_matrix_lux_file_is_available_in_manual_mode_and_esp32_wins(self):
+        (self.root / "ambient-lux.txt").write_text("4.5")
+        with Receiver(self.root, 0, initial_path=Path("deploy/room.json")) as server:
+            self.assertEqual(server.input_status()["lux"], 4.5)
+            server.press("auto_brightness", "ir")
+            image = render(server.layout, self.now, 0, server.frame_directory)
+            self.assertEqual(image.info["brightness"]["lux"], 4.5)
+            server.set_lux(0)
+            self.assertEqual(server.input_status()["lux"], 0)
+            server.set_lux(None)
+            self.assertEqual(server.engine.values(0)["lux"], 4.5)
+
+    def test_native_power_is_independent_even_when_following_brightness(self):
+        layout = resolved_layout(Layout([]), {"brightness": 80}, override=12)
+        server = NativeServer(SimpleNamespace(server_port=8765), None)
+        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, 12, {}
+        for modern in (False, True):
+            record = {"settings": {}, "follow": True, "power": False}
+            config, state, _ = server.messages(self.size, record, modern, "Display off")
+            self.assertEqual(config["windows"], [])
+            self.assertFalse(state["power"])
+            self.assertEqual(state["brightness"], 12)
+            self.assertEqual(state["feedback"], "Display off")
+            record.update(follow=False, power=True)
+            _, state, _ = server.messages(self.size, record, modern)
+            self.assertTrue(state["power"])
+            self.assertIsNone(state["feedback"])
+            self.assertNotIn("override", state)
+            self.assertEqual(state["brightness"], 100)
+
     def test_native_client_uses_own_lux_and_inverse_touch_on_rectangular_panel(self):
         layout = resolved_layout(Layout([], {"factor": 50}), {"pattern": "test red", "rotation": "270"})
         server = NativeServer(SimpleNamespace(server_port=8765), None)
-        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, True, 7, {}, None
-        record = {"settings": {"rotation": "90", "mode": "lux", "lux_curve": [[1, 40]]}, "follow": False}
+        server.frame = layout, "A", "1", self.root, self.now, 0, {}, {}, 7, {}
+        record = {"settings": {"rotation": "90", "mode": "lux", "lux_curve": [[1, 40]]}, "follow": False, "power": True}
         config, state, _ = server.messages(self.size, record, True)
         self.assertEqual(config["windows"], [])
         self.assertNotIn("test red", json.dumps(config))
@@ -104,12 +236,21 @@ class DisplayTests(unittest.TestCase):
         self.addCleanup(scene.audio.close)
         scene.apply((config, prepare(config, directory, "localhost"), state, {}, {}))
         self.assertEqual(scene.draw(self.now, 0).size, (480, 800))
-        self.assertEqual(scene.telemetry, {"brightness": 20, "lux": 1})
+        self.assertEqual(scene.telemetry, {"brightness": 20, "target": 20, "brightness_source": "lux", "lux": 1})
         record["follow"] = True
         config, state, _ = server.messages(self.size, record, True)
         scene.apply((config, prepare(config, directory, "localhost"), state, {}, {}))
         scene.draw(self.now, 1)
         self.assertEqual(scene.telemetry["brightness"], 7)
+        self.assertEqual(scene.telemetry["brightness_source"], "matrix")
+        self.assertEqual(scene.telemetry["lux"], 1)
+        (self.root / "ambient-lux.txt").write_text("0")
+        self.assertIsNone(scene.draw(self.now + timedelta(seconds=2), 2))
+        self.assertEqual(scene.telemetry["lux"], 0)
+        self.assertEqual(scene.telemetry["brightness"], 7)
+        (self.root / "ambient-lux.txt").write_text("nan")
+        scene.draw(self.now + timedelta(seconds=3), 3)
+        self.assertIsNone(scene.telemetry["lux"])
         for degrees in (0, 90, 180, 270):
             point = (33, 75)
             size = self.size[::-1] if degrees % 180 else self.size
@@ -126,9 +267,11 @@ class DisplayTests(unittest.TestCase):
 
         for mode, angle in [("room", "90"), ("mirror", "180")]:
             config = dict(device={"rotation": angle}, windows=[], scene=mode, room=mode == "room")
-            client(mode).publish(config, Layout([]), {"weather": []})
+            client(mode).publish(config, Layout([]), {"weather": [], "power": mode == "room", "feedback": "On"})
         with patch("ledi_client.link.Thread.start"):
             offline = client("room")
             offline.start()
         self.assertEqual(offline.scene[0]["device"]["rotation"], "180")
         self.assertEqual(offline.scene[0]["scene"], "room")
+        self.assertFalse(offline.scene[2]["power"])
+        self.assertIsNone(offline.scene[2]["feedback"])

@@ -96,7 +96,11 @@ Replace example set names and layer IDs with those in your layout.
   A new matching transition restarts the duration (1–86400 seconds).
 - **Conditions** support `all`, `any` and `not`. Optional `if` must hold
   when an event fires, or continuously for a `while` rule.
-- **State** keys include `lux` (live ESP32 reading) and `power` (boolean).
+- **State** keys include `lux`, `brightness` (applied percentage) and `power`
+  (boolean) for the receiver's display. Matrix rules use the matrix sensor.
+  Room rules use their client's own measurements even when it is mirroring.
+  Missing readings are unavailable. Use `lux` to control brightness to avoid
+  a rule reacting to its own brightness changes.
   Use `eq` (default), `ne`, or numeric `lt`, `le`, `gt`, `ge`. Values
   retain their JSON types. Missing, stale or incompatible readings are
   unknown, including under negation. A state event requires a known

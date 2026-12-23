@@ -3,7 +3,7 @@
 from PIL import ImageColor
 
 from .layer_types import rgba_color
-from .modules.display import validate_lux_curve
+from .modules.display import DISPLAY_FIELDS, validate_lux_curve
 from .modules.gallery import validate_gallery
 from .modules.sayings import LANGUAGES
 from .registry import RENDER_MODULES
@@ -11,8 +11,7 @@ from .weather import coordinates
 
 
 def settings_for(module, overrides):
-    definition = RENDER_MODULES[module]
-    fields = definition.fields
+    fields = DISPLAY_FIELDS if module == "display" else RENDER_MODULES[module].fields
     if module == "ticker" and isinstance(overrides, dict) and "language" in overrides:
         overrides = overrides.copy()
         legacy = overrides.pop("language")
@@ -34,7 +33,7 @@ def settings_for(module, overrides):
         if field.is_color:
             if value == "auto" and field.default == "auto":
                 pass
-            elif definition.supports_alpha(key):
+            elif RENDER_MODULES[module].supports_alpha(key):
                 rgba_color(value)
             elif len(ImageColor.getrgb(value)) != 3:
                 raise ValueError(f"{field.label}: expected an RGB color")

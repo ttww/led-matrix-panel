@@ -43,7 +43,7 @@ class Layout:
     def demo(cls):
         from .registry import MODULES
 
-        return cls([deepcopy(module.window) for key, module in MODULES.items() if key != "display"])
+        return cls([deepcopy(module.window) for module in MODULES.values()])
 
     @classmethod
     def load(cls, path, modules):
@@ -61,6 +61,7 @@ class Layout:
         allowed = set(modules)
         if "gallery" in allowed:
             allowed.update(LEGACY)
+            allowed.add("display")  # Read pre-profile layouts for migration.
         windows = []
         ids = set()
         for item in data["windows"]:
