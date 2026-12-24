@@ -50,8 +50,8 @@ SDL presentation and loading the next slide.
 
 Open the [editor](http://ledi.local:8765/editor) and select **wecki** under
 **Display**. The preview and **Scene** menu follow its current source.
-Choose **Switch to Room** for independent scenes, or **Switch to Mirror**
-for the shared matrix scenes. The same setting is available under
+Choose **Switch to Room** for independent scene selection, or **Switch to Mirror**
+to follow the matrix. Both use the same scene library. The same setting is available under
 **Displays → Content source**. A direct [Room bookmark](http://ledi.local:8766/editor)
 can also edit Room scenes while the panel is mirroring the matrix.
 The selection saves automatically. The live status shows the connected
@@ -72,7 +72,7 @@ A scene change from the touchscreen changes the shared scene.
 The layout is rasterized again at the actual touchscreen resolution.
 Independent random simulations such as Game of Life can differ in detail.
 
-**Room** has its own layout, alarm schedule, audio settings and Home Assistant
+**Room** has its own scene selection, alarm schedule, audio settings and Home Assistant
 connections. Tap the clock to switch between Bedside and Night. Configure the
 light entity under Connections and the button's touch events before using it.
 Configure alarms in the room editor. Set the alarm volume and check the master
@@ -84,8 +84,11 @@ previews and automation audio still belong to the receiver.
 
 Open **Displays** in either editor. Select `wecki`. Changes apply live and save automatically.
 The two services share `/var/lib/led-matrix-pi/receiver/displays.json` through
-`LEDI_DISPLAYS_FILE` on the room receiver. Both processes must run as the
-same user and have write access to the parent directory. Use a unique
+`LEDI_DISPLAYS_FILE` on the room receiver. The adjacent `layout.json` contains
+the scene library and display-specific `start_scenes`. Both editors share the
+same uploaded images and fonts in `assets/`. Selecting a scene leaves other
+independent displays unchanged. Editing a shared scene updates all its users.
+Both processes must run as the same user and have write access to the parent directory. Use a unique
 `CLIENT_ID` for each screen and keep it unchanged when switching sources.
 The profile is cached by ID under `/var/lib/ledi-client`. Only the scene,
 assets and alarms use separate caches per endpoint. **Display on** applies
@@ -153,8 +156,8 @@ ssh -t pi@ledi.local 'cd led-matrix-panel && sudo ./python-client/install-server
 The installer adds `LEDI_WS_PORT=8767` to the matrix service through a systemd
 drop-in. The separate `ledi-room.service` starts the existing receiver with
 HTTP port 8766, `LEDI_WS_PORT=8768`, `LEDI_ROOM_ID=wecki`, and state under
-`/var/lib/ledi-room`. Its initial layout comes from
-[room.json](../deploy/room.json). Each receiver registers its WebSocket
+`/var/lib/ledi-room`. The [room example](../deploy/room.json) is only a fallback
+when the shared library does not exist. Each receiver registers its WebSocket
 port in the shared profiles. The source selector appears for devices with a
 dedicated room receiver on the same host. Each HTTP port still has a web editor
 and browser kiosk. With no WebSocket port configured, existing receivers
@@ -231,11 +234,13 @@ scene's bindings. An unassigned widget has no tap action by default.
 
 ### Touch feedback timing
 
-Touching the screen wakes the display loop and draws a **white dot** at
-the contact point immediately, without waiting for LEDI. It turns **green**
-when the action is accepted or **red** on a miss, rejection or offline
-remote action. The result stays visible for 650 ms. Alarm controls work
-locally, including offline.
+Touching the screen draws a white contact marker immediately. An arrow
+tracks swipes anywhere on the display. Swipe left for the next scene,
+right for the previous scene, up for brighter and down for dimmer. A ring
+fills over 600 ms for a long press. On release the marker turns green with
+a check for success or red with a cross for a miss or rejection. The result
+stays visible for 650 ms. While an alarm rings, tap to snooze, hold to stop
+or tap the Stop button. Swipes are ignored. These controls work offline.
 
 The client sends a tap on release unless the contact falls inside a
 double-tap area. Only there does it wait up to 280 ms for a second touch

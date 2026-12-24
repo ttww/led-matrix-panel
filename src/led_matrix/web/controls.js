@@ -1,16 +1,17 @@
 "use strict";
 
-const gestures = {tap: "Tap", double: "Double tap", hold: "Long press", left: "Swipe left",
-  right: "Swipe right", up: "Swipe up", down: "Swipe down"};
-const actions = {"": "None", next: "Next set", previous: "Previous set", scene: "Select set",
+let alarmChoices = [];
+const gestures = {tap: "Tap", double: "Double tap", hold: "Long press"};
+const actions = {"": "None", next: "Next scene", previous: "Previous scene", scene: "Select scene",
   brighter: "Brighter", dimmer: "Dimmer", auto_brightness: "Automatic brightness",
-  power: "Display off", skip: "Skip next alarm", "ha.toggle": "HA · Toggle",
+  power: "Display off", toggle_alarm: "Toggle alarm", skip: "Skip next alarm",
+  snooze: "Snooze", stop: "Stop alarm", "ha.toggle": "HA · Toggle",
   "ha.turn_on": "HA · Turn on", "ha.turn_off": "HA · Turn off", "mqtt.publish": "MQTT · Publish"};
 
 function touchFields(fields, w) {
   w.events ??= {};
-  if (w.module === "alarm") {
-    fields.prepend(element("button", {textContent: "Edit receiver alarms", onclick: () => $("alarms").click()}));
+  if (w.module === "alarm" && editorId === receiverId) {
+    fields.prepend(element("button", {textContent: "Edit display alarms", onclick: () => $("alarms").click()}));
   }
   if (w.module === "button") {
     const row = element("div", {className: "bar"});
@@ -35,13 +36,26 @@ function touchFields(fields, w) {
   const section = element("details", {open: w.module === "button" || Object.keys(w.events).length > 0});
   section.className = "touch";
   section.append(element("summary", {textContent: "Touch events"}), element("small", {
-    textContent: "Test gestures in Kiosk. Allow HA entities and MQTT topics in Connections. Switches show the state of their HA tap target."
+    textContent: "Swipe anywhere · ← Next scene · → Previous scene · ↑ Brighter · ↓ Dimmer"
+  }));
+  section.append(element("small", {
+    textContent: "Allow HA entities and MQTT topics in Connections. Switches show the state of their HA tap target."
   }));
   fields.append(section);
   for (const [gesture, title] of Object.entries(gestures)) {
     const row = element("div"), select = element("select");
     select.setAttribute("aria-label", title);
-    for (const [key, text] of Object.entries(actions)) select.append(new Option(text, key));
+    for (const [key, text] of Object.entries(actions)) {
+      const option = new Option(text, key);
+      if (editorId !== receiverId && ["toggle_alarm", "skip", "snooze", "stop"].includes(key)) {
+        option.disabled = true;
+        option.text += " (Room only)";
+      } else if (key === "toggle_alarm" && !alarmChoices.length) {
+        option.disabled = true;
+        option.text += " (add an alarm first)";
+      }
+      select.append(option);
+    }
     select.value = w.events[gesture]?.action || "";
     const extra = element("div");
     row.append(element("span", {textContent: title}), select, extra);
@@ -60,6 +74,18 @@ function touchFields(fields, w) {
         if (creating) binding.target = scene.value;
         scene.onchange = () => { binding.target = scene.value; apply(); };
         extra.append(scene);
+      } else if (action === "toggle_alarm") {
+        const alarm = element("select");
+        alarm.setAttribute("aria-label", title + " alarm");
+        for (const a of alarmChoices) alarm.append(new Option(a.time + " · " + a.name, a.id));
+        if (creating) binding.target = alarm.value;
+        if (!alarmChoices.some(a => a.id === binding.target)) {
+          alarm.prepend(new Option("Unavailable on this display", binding.target));
+        }
+        alarm.value = binding.target;
+        alarm.disabled = !alarmChoices.length;
+        alarm.onchange = () => { binding.target = alarm.value; apply(); };
+        extra.append(alarm);
       } else if (action.startsWith("ha.") || action === "mqtt.publish") {
         const mqtt = action === "mqtt.publish";
         const target = element("input", {placeholder: mqtt ? "room/light/set" : "light.bedroom",
@@ -169,6 +195,8 @@ $("alarms").onclick = async () => {
       try {
         await request("/alarms", {method: "PUT", headers: {"If-Match": state.revision,
           "Content-Type": "application/json"}, body: JSON.stringify(items)});
+        alarmChoices = items;
+        properties();
         dialog.close();
       } catch (error) { info.textContent = error.message; }
     };

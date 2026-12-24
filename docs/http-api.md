@@ -57,6 +57,7 @@ routes on the same port as layout sync.
 | `POST /sounds/rename` | JSON with `id` and `name` | `204` |
 | `POST /sounds/delete` | JSON with `id` | `204` for an unused uploaded clip |
 | `GET /inputs` | None | `200` JSON input state and recent button events |
+| `POST /inputs/scene` | No body. Current `If-Match` and URL-encoded name in `X-Manual-Set` | `204` select on this receiver without rewriting the library, or `412` for a stale tag |
 | `POST /inputs/<button>` | No body. Button is `previous`, `next` or `power` | `204` |
 
 Append `?width=800&height=480` to `/`, `/editor`, `/kiosk`, `/layers` or `/frame.png` to
@@ -189,10 +190,16 @@ curl --fail-with-body --request PUT "$BASE/layout" \
 }'
 ```
 
-The receiver verifies the layout before replacing its running state. It writes
-the accepted layout to `<receiver-dir>/layout.json` after two seconds without
-layout changes or on graceful shutdown. The default receiver directory is
-`.receiver/` unless you pass `--receiver-dir`.
+Receivers using the same display registry share the adjacent `layout.json`
+and `assets/`. Each `GET /layout` projects the same library with that receiver's
+startup scene as `active_set`. The on-disk `start_scenes` map is managed by
+the server. The live selection is `GET /inputs` field `scene`, and `start_scene`
+reports the startup choice. A mirror uses the matrix receiver's selection.
+
+Shared writes are serialized and committed atomically. Each receiver checks
+for changes before accepting an edit and refreshes the running scene within
+a quarter second. A single-display receiver also supports deferred saves
+after two seconds without changes or on graceful shutdown.
 
 ## Kiosk bindings
 
@@ -203,9 +210,19 @@ for the pointer cursor. The receiver checks the effective layout again on
 each gesture. A `204` response includes `X-Kiosk-Hit: 1` for an accepted
 action or `X-Kiosk-Hit: 0` for a miss. Rejected actions return an HTTP error.
 
-Each window may contain an `events` object keyed by `tap`, `double`, `hold`,
-`left`, `right`, `up` and `down`. The client sends gesture coordinates only.
-The receiver chooses the binding in the effective layout. The actions
+Each window may contain an `events` object keyed by `tap`, `double` and
+`hold`. The receiver resolves `left` (next scene), `right` (previous scene),
+`up` (brighter) and `down` (dimmer) anywhere on the display. They cannot
+be assigned to widgets. Send the URL-encoded display ID in `X-Display` on
+kiosk status and action requests when targeting a mirror.
+
+Use `toggle_alarm` with the local alarm ID as `target` to persistently
+enable or disable that alarm. The `snooze` and `stop` actions take no
+target and require the current `ring.id` as `id` in the touch request.
+The standard ringing screen uses the direct alarm endpoints and ignores
+swipes. Alarm commands cannot control a mirror's source alarm.
+
+The actions
 `previous`, `next`, `power`, `brighter`, `dimmer`, `auto_brightness` and `skip`
 (skip next alarm) have no target. Use `scene` with a set name, `ha.toggle`,
 `ha.turn_on` or `ha.turn_off` with an entity ID and `mqtt.publish` with an

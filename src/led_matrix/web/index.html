@@ -40,9 +40,9 @@
   <div id="toolbar">
     <label for="editorDisplay">Display</label>
     <select id="editorDisplay"></select>
-    <label for="sets">Scene</label>
+    <label for="sets">Shared scenes</label>
     <select id="sets"></select>
-    <button id="copy">+ Copy</button>
+    <button id="copy" title="Copy this shared scene to edit it independently">+ Copy</button>
     <button id="rename">Rename</button>
     <button id="sceneOutput">Scene output</button>
     <div id="sceneSource" hidden>
@@ -128,7 +128,7 @@
 <datalist id="mqttTargets"></datalist>
 <dialog id="alarmDialog" aria-labelledby="alarmTitle">
   <form id="alarmForm">
-    <div class="bar"><h2 id="alarmTitle">Receiver alarms</h2><button id="closeAlarms" type="button">Close</button></div>
+    <div class="bar"><h2 id="alarmTitle">Display alarms</h2><button id="closeAlarms" type="button">Close</button></div>
     <small>Alarms run in all sets using the receiver's local time. They bypass quiet hours but respect master volume and mute.
       Test audio in Sounds. Use Kiosk for Snooze and Stop.</small>
     <div id="alarmRows"></div>

@@ -4,7 +4,7 @@
     {
       "id": "time", "module": "clock", "x": 8, "y": 21, "width": 112, "height": 57,
       "settings": {"style": "Flip", "blink_separators": "off", "color": "#e6f4f6", "upper_color": "#24343e", "lower_color": "#18252e"},
-      "events": {"tap": {"action": "next"}, "up": {"action": "brighter"}, "down": {"action": "dimmer"}}
+      "events": {"tap": {"action": "scene", "target": "Night"}}
     },
     {
       "id": "calendar", "module": "date", "x": 5, "y": 5, "width": 118, "height": 12,
@@ -26,7 +26,7 @@
         {
           "id": "time", "module": "clock", "x": 9, "y": 23, "width": 110, "height": 61,
           "settings": {"style": "Segment", "color": "#ff8750", "blink_separators": "off", "dim": 75},
-          "events": {"tap": {"action": "previous"}, "up": {"action": "brighter"}, "down": {"action": "dimmer"}}
+          "events": {"tap": {"action": "scene", "target": "Bedside"}}
         },
         {
           "id": "alarm", "module": "alarm", "x": 29, "y": 95, "width": 70, "height": 15,

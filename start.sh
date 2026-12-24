@@ -23,8 +23,8 @@ fi
 
 ./setup.sh
 case "$mode" in
-    web) export LEDI_DISPLAYS_FILE="${LEDI_DISPLAYS_FILE:-$PWD/.receiver/shared-displays.json}"; set -- --output receiver --layout layout.json --receiver-dir .receiver/web "$@" ;;
-    room) export LEDI_ROOM_ID=wecki LEDI_DISPLAYS_FILE="${LEDI_DISPLAYS_FILE:-$PWD/.receiver/shared-displays.json}"; set -- --output receiver --layout deploy/room.json --receiver-dir .receiver/room "$@" ;;
+    web) export LEDI_DISPLAYS_FILE="${LEDI_DISPLAYS_FILE:-$PWD/.receiver/web/displays.json}"; set -- --output receiver --layout layout.json --receiver-dir .receiver/web "$@" ;;
+    room) export LEDI_ROOM_ID=wecki LEDI_DISPLAYS_FILE="${LEDI_DISPLAYS_FILE:-$PWD/.receiver/web/displays.json}"; set -- --output receiver --layout deploy/room.json --receiver-dir .receiver/room "$@" ;;
     png) set -- --output png "$@" ;;
 esac
 exec .venv/bin/python -m led_matrix "$@"

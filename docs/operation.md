@@ -22,8 +22,10 @@ kiosk described below.
 
 Start a dedicated receiver with `./start.sh room` for local tests. On a Pi
 in a trusted LAN use `./start.sh room --bind 0.0.0.0` as a regular user.
-This loads [the room example](../deploy/room.json) on first start. Each Pi
-keeps its own sets, connections, sounds and alarms in `.receiver/room`.
+The local web and room receivers share the scene library, assets and display
+profiles in `.receiver/web`. The [room example](../deploy/room.json) is a
+fallback when there is no saved library. Room keeps its own selection,
+connections, sounds and alarms. Its private files live in `.receiver/room`.
 The HTTP editor has no login. Restrict access to trusted devices.
 
 In the Pi desktop session, run `./deploy/kiosk.sh 800 480` after the receiver
@@ -54,17 +56,23 @@ For example, try [the kiosk with a mouse](http://127.0.0.1:8765/kiosk?width=800&
 
 ### Configure a room
 
-1. Tap the clock to switch between **Bedside** and **Night**. Swipe up
-   or down on the clock to adjust brightness. Touch selection becomes the
-   session default, just like a selection in the editor or by remote.
+1. Tap the clock to switch between **Bedside** and **Night**. Swipe anywhere,
+   including empty space. Left selects the next scene, right the previous
+   scene. Up and down adjust brightness on the touched display. A mirror
+   shares its source's scene selection. Room has its own selection.
 2. Open **Alarms** in the editor. Add a weekly schedule or one date.
    Choose a sound, volume, fade-in time, snooze interval and optional sunrise.
    **Save alarms** applies the schedule across all sets. The Alarm layer
-   displays the next alarm. Hiding it leaves the schedule active.
+   displays the next alarm. Hiding it leaves the schedule active. Under
+   **Touch events**, choose **Toggle alarm** and pick a local alarm by
+   name and time. This saves its enabled state. **Skip next alarm** skips
+   one occurrence. A shared scene cannot toggle an alarm on another display.
 3. Check the Pi clock and time zone. Test the speaker with **Sounds**.
    The receiver plays audio through ALSA without a browser or HA connection.
    Alarms ignore quiet hours and respect master mute and volume. The kiosk
    displays the sunrise effect and **Snooze** and **Stop** controls.
+   While ringing, tap to snooze or hold for 600 ms and release to stop.
+   The Stop button also works with a single tap. Swipes are ignored.
    A ringing alarm times out after 30 minutes. Snoozes and dismissals survive
    a restart. A new alarm must be observed during its scheduled minute.
 4. To use the light button, enable Home Assistant under **Connections**.
@@ -72,8 +80,8 @@ For example, try [the kiosk with a mouse](http://127.0.0.1:8765/kiosk?width=800&
    in **Button / Switch → Touch events → Tap**. Switch style reads its
    HA tap target and displays a dash when unavailable. The same allowlist
    applies to the optional wake-up light. No targets are enabled by default.
-5. Duplicate the button for other lights, or assign tap, double tap,
-   long press and directional swipes to any visible widget. The frontmost
+5. Duplicate the button for other lights, or assign tap, double tap
+   and long press to any visible widget. The frontmost
    widget with a binding for the gesture receives it. A long press takes
    600 ms and fires on release. MQTT actions publish a non-retained payload
    to one allowed topic. An offline command is rejected.

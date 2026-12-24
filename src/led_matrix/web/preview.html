@@ -11,13 +11,22 @@
   .kiosk canvas.clickable, .kiosk button { cursor:pointer }
   .kiosk.hide-mouse, .kiosk.hide-mouse * { cursor:none }
   .touch-mark { position:fixed; z-index:2; pointer-events:none; display:grid; place-items:center;
-    width:36px; height:36px; border-radius:50%; transform:translate(-50%, -50%);
-    color:#051a11; background:#49ed94; border:2px solid #ecfff6; box-shadow:0 2px 12px #000b;
-    font:700 24px/1 system-ui; animation:touch-fade 620ms ease-out forwards }
-  .touch-mark.miss { color:#330808; background:#ff6767; border-color:#fff1f1 }
+    width:28px; height:28px; border-radius:50%; transform:translate(-50%, -50%);
+    --ink:white; color:#092220; background:var(--ink); border:2px solid #10171e;
+    font:700 21px/1 system-ui; filter:drop-shadow(0 1px 3px #000b) }
+  .touch-mark.hit, .touch-mark.miss { animation:touch-fade 620ms ease-out forwards }
+  .touch-mark.hit { --ink:#49ed94 }
+  .touch-mark.miss { --ink:#ff6767 }
+  .touch-mark.hold::before { content:""; position:absolute; inset:-13px; border-radius:50%;
+    background:conic-gradient(var(--ink) var(--progress, 0%), #182932 0);
+    mask:radial-gradient(circle, transparent 21px, black 22px) }
+  .touch-mark.swipe::after { content:""; position:absolute; left:50%; width:var(--length); height:26px;
+    transform-origin:left center; transform:rotate(var(--angle)); background:var(--ink);
+    clip-path:polygon(0 10px,calc(100% - 18px) 10px,calc(100% - 18px) 0,100% 50%,
+                      calc(100% - 18px) 100%,calc(100% - 18px) 16px,0 16px); z-index:-1 }
   @keyframes touch-fade { 0%, 45% { opacity:1 } 100% { opacity:0 } }
   #sun { position:absolute; inset:0; background:radial-gradient(ellipse at bottom, #fff5cb, #f89142); pointer-events:none; opacity:0 }
-  #ring { position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:5vmin;
+  #ring { touch-action:none; position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:5vmin;
     background:linear-gradient(160deg, #112c35, #10171e); text-align:center }
   #ring[hidden], #notice:empty { display:none }
   strong { font:600 16vmin system-ui; letter-spacing:-.05em }

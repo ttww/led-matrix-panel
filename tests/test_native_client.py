@@ -207,7 +207,7 @@ class NativeTests(unittest.TestCase):
         for result, point, color in zip(results, [(400, 120), (799, 479)], [(73, 237, 148), (255, 103, 103)]):
             image = Image.new("RGB", self.size)
             draw_touch_result(image, result)
-            self.assertEqual(image.getpixel(point), color)
+            self.assertEqual(image.getpixel((point[0]-9, point[1])), color)
             self.assertEqual(image.getpixel((20, 20)), (0, 0, 0))
 
     @patch("led_matrix.modules.ticker.draw_ticker")
@@ -290,6 +290,20 @@ class NativeTests(unittest.TestCase):
         self.assertIsNone(touch_marker(press, reply, 1.7, False))
         self.assertIsNone(touch_marker(press, None, 4, False))
 
+    def test_touch_arrow_follows_finger_and_hold_ring_fills(self):
+        image = Image.new("RGB", self.size)
+        origin = (250, 150)
+        marker = 0, {"accepted": True}, origin
+        for end in [(100, 150), (400, 150), (250, 50), (250, 300)]:
+            draw_touch_result(image, marker, end)
+            self.assertEqual(image.getpixel(end), (73, 237, 148))
+        image = Image.new("RGB", self.size)
+        draw_touch_result(image, marker, origin, .5)
+        self.assertEqual(image.getpixel((274, 150)), (73, 237, 148))
+        self.assertEqual(image.getpixel((226, 150)), (24, 41, 50))
+        draw_touch_result(image, marker, origin, 1)
+        self.assertEqual(image.getpixel((226, 150)), (73, 237, 148))
+
     def test_double_tap_areas_use_visible_layers_in_hit_order_without_actions(self):
         events = {"double": {"action": "ha.toggle", "target": "light.private"}}
         self.layout = Layout([
@@ -340,10 +354,16 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(self.scene.ring["name"], "Morning")
         with patch("ledi_client.display.datetime") as clock:
             clock.now.return_value = self.now
-            touch(self.scene, self.link, "tap", (100, 430))
-        self.assertFalse(self.scene.ring)
-        self.scene.draw(self.now + timedelta(minutes=9), 541)
-        self.assertEqual(self.scene.audio.enqueue.call_count, 2)
+            touch(self.scene, self.link, "left", (100, 430))
+            self.assertTrue(self.scene.ring)
+            touch(self.scene, self.link, "tap", (600, 20))
+            self.assertFalse(self.scene.ring)
+            clock.now.return_value = self.now + timedelta(minutes=9)
+            self.scene.draw(clock.now.return_value, 541)
+            self.assertEqual(self.scene.audio.enqueue.call_count, 2)
+            touch(self.scene, self.link, "hold", (100, 430))
+            self.assertFalse(self.scene.ring)
+            self.assertNotIn("snooze", self.scene.alarms.state["wake"])
 
     def test_gallery_matches_each_screen_and_crops_only_the_extra_sides(self):
         from led_matrix.modules.art import IMAGES_BY_TITLE

@@ -30,7 +30,7 @@ from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
 from .layout import SIZE, DragLayout, Layout, write_layout
-from .layout_sets import LayoutSets
+from .layout_sets import LayoutSets, SceneLibrary
 from .modules.display import read_lux
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
@@ -242,7 +242,7 @@ class Handler(PreviewHandler):
             while not self.server.closing.is_set():
                 start = time.monotonic()
                 if kiosk and start >= next_status:
-                    status = self.server.kiosk_status()
+                    status = self.server.kiosk_status(device=name)
                     next_status = start + .8
                 data, current = self.server.web_source(size, None, tag, stream=cache, status=status,
                                                        **self.server.preview_options(name))
@@ -294,7 +294,7 @@ class Handler(PreviewHandler):
                 return
             name = path[len("/thumbnail/"):]
             if ASSET.fullmatch(name):
-                source = self.server.directory / name
+                source = self.server.library_dir / name
             elif re.fullmatch(r"[0-9]{1,6}", name) and int(name) < len(BUNDLED[ALL]):
                 source = BUNDLED[ALL][int(name)]
             else:
@@ -319,7 +319,11 @@ class Handler(PreviewHandler):
             if not self.control_allowed():
                 self.reply(403)
                 return
-            payload = self.server.kiosk_status(include_library=path == "/alarms")
+            device = unquote(self.headers.get("X-Display", "")) if path == "/kiosk/status" else None
+            if device and device not in self.server.displays.read():
+                self.reply(404)
+                return
+            payload = self.server.kiosk_status(include_library=path == "/alarms", device=device)
             self.reply(200, json.dumps(payload).encode(), "application/json", payload.get("revision"))
         elif path == "/sounds":
             if not self.control_allowed():
@@ -385,6 +389,7 @@ class Handler(PreviewHandler):
             else:
                 try:
                     with self.server.layout_lock:
+                        self.server.refresh_library()
                         payload = self.server.snapshot()
                         etag = self.server.etag
                 except (OSError, ValueError):
@@ -467,7 +472,12 @@ class Handler(PreviewHandler):
                     return
                 data = json.loads(self.rfile.read(size))
                 with self.server.layout_lock:
-                    handled = self.server.interact(action, data)
+                    device = unquote(self.headers.get("X-Display", "")) or self.server.displays.local
+                    if device not in self.server.displays.read():
+                        self.reply(404)
+                        return
+                    level = (self.server.displays.status(device) or {}).get("brightness")
+                    handled = self.server.interact(action, data, device=device, level=level)
                 self.reply(204, kiosk_hit=handled)
             except (ValueError, RecursionError) as exc:
                 self.reply(400, str(exc).encode(errors="replace"))
@@ -509,7 +519,7 @@ class Handler(PreviewHandler):
                     start = now.timestamp() - phase
                     action = dict(action, _start=start, _end=start + 2)
                 window = overlay_window("preview", action, content)
-                image = render(Layout([window]), now, phase, self.server.directory,
+                image = render(Layout([window]), now, phase, self.server.library_dir,
                                native=True, backdrop=self.server.frame)
                 buf = io.BytesIO()
                 image.save(buf, format="PNG")
@@ -547,11 +557,26 @@ class Handler(PreviewHandler):
                 data = self.rfile.read(size)
                 if len(data) != size:
                     raise ValueError("Incomplete upload")
-                name = store_asset(self.server.directory, data, action)
+                name = store_asset(self.server.library_dir, data, action)
             except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
                 self.reply(400, b"Cannot read or store this file")
                 return
             self.reply(200, json.dumps({"path": name}).encode(), "application/json")
+        elif self.path == "/inputs/scene":
+            if not self.control_allowed():
+                self.reply(403)
+                return
+            with self.server.layout_lock:
+                self.server.refresh_library()
+                if self.headers.get("If-Match") != self.server.etag:
+                    self.reply(412, b"Scene library changed.")
+                    return
+                name = unquote(self.headers.get("X-Manual-Set", ""))
+                if name not in self.server.scenes.layouts:
+                    self.reply(400, b"Unknown scene")
+                    return
+                self.server.select_manual(name)
+                self.reply(204, etag=self.server.etag)
         elif prefix != "/inputs" or action not in BUTTONS:
             self.reply(404)
         elif not self.control_allowed():
@@ -566,7 +591,7 @@ class Handler(PreviewHandler):
 
     def do_HEAD(self):
         name = self.path[1:]
-        found = ASSET.fullmatch(name) and (self.server.directory / name).is_file()
+        found = ASSET.fullmatch(name) and (self.server.library_dir / name).is_file()
         self.reply(204 if found else 404)
 
     def control_allowed(self):
@@ -706,7 +731,8 @@ class Handler(PreviewHandler):
                         return
                     self.server.preview_geometry(json.loads(data))
             elif name == "layout":
-                with self.server.layout_lock:
+                with self.server.layout_lock, self.server.library.locked():
+                    self.server.refresh_library()
                     if self.headers.get("If-Match", self.server.etag) != self.server.etag:
                         self.reply(412, b"Layout changed on the receiver. Reload before editing.")
                         return
@@ -724,7 +750,7 @@ class Handler(PreviewHandler):
             else:
                 if hashlib.sha256(data).hexdigest() != name.split("/")[1]:
                     raise ValueError("Asset digest mismatch")
-                store_asset(self.server.directory, data)
+                store_asset(self.server.library_dir, data)
         except (ValueError, RecursionError, Image.DecompressionBombError) as exc:
             self.reply(400, str(exc).encode())
             return
@@ -752,18 +778,23 @@ class Receiver(ThreadingHTTPServer):
         self.portable = None
         self.serial = 0
         self.events = deque(maxlen=32)
-        (directory / "assets").mkdir(parents=True, exist_ok=True)
-        self.path = directory / "layout.json"
-        if self.path.exists():
-            scenes, frame_directory = LayoutSets.load(self.path, MODULES), directory
+        directory.mkdir(parents=True, exist_ok=True)
+        self.displays = Displays(directory)
+        self.library_dir = self.displays.path.parent
+        (self.library_dir / "assets").mkdir(parents=True, exist_ok=True)
+        self.path = self.library_dir / "layout.json"
+        self.library = SceneLibrary(self.path, self.displays)
+        self.next_library_check = 0
+        scenes = self.library.read(MODULES)
+        if scenes is not None:
+            frame_directory = self.library_dir
         elif initial_path is not None:
             scenes = (LayoutSets.load(initial_path, MODULES) if initial_path.exists()
                       else LayoutSets.single(Layout.demo()))
             frame_directory = initial_directory or initial_path.parent
             self.startup = True
         else:
-            scenes, frame_directory = LayoutSets.single(Layout([])), directory
-        self.displays = Displays(directory)
+            scenes, frame_directory = LayoutSets.single(Layout([])), self.library_dir
         self.system_monitor = None if self.displays.room else SystemMonitor()
         self.hardware = hardware if not self.displays.room else None
         self.input_options = (input_options or {}) if not self.displays.room else {}
@@ -774,7 +805,7 @@ class Receiver(ThreadingHTTPServer):
             backup = directory / "layout.before-displays.json"
             if not backup.exists():
                 write_layout(backup, json.loads(self.path.read_text(encoding="utf-8")))
-            migrated.save(self.path)
+            self.library.save(migrated, scenes)
         scenes = migrated
         self.scenes, self.frame_directory = scenes, frame_directory
         self.saved = (scenes, frame_directory)
@@ -832,21 +863,24 @@ class Receiver(ThreadingHTTPServer):
             self.connections.close()
         super().server_close()
 
-    def kiosk_status(self, include_library=False):
+    def kiosk_status(self, include_library=False, device=None):
         with self.layout_lock:
             result = self.effective()
             alarms = self.alarms
             payload = alarms.status()
             payload["scene"] = result.scene
             payload["etag"] = self.etag
+            device = device or self.displays.local
+            if device != self.displays.local:
+                payload.update(ring=None, next="", sunrise=0, error="")
             if include_library:
                 payload.update(alarms=alarms.items, revision=alarms.etag,
                                library=self.sounds.library())
             elif not payload["ring"]:
-                display = display_settings(result.layout)
-                if not self.power:
+                record = self.displays.read()[device]
+                if not record["power"]:
                     payload["taps"] = [(0, 0, 1, 1)]
-                elif display.get("pattern", "layout") == "layout":
+                elif record["settings"].get("pattern", "layout") == "layout":
                     payload["taps"] = [box for box, _ in targets(result.layout, "tap")]
             if payload["ring"]:
                 audio = self.sounds
@@ -1041,18 +1075,23 @@ class Receiver(ThreadingHTTPServer):
             raise ValueError("Invalid kiosk request")
         result = self.effective()
         now = datetime.now().astimezone()
+        device = device or self.displays.local
+        local = device == self.displays.local
+        if action not in ("touch", "snooze", "stop"):
+            raise ValueError("Invalid kiosk action")
+        if action == "touch":
+            if data.get("scene") != result.scene or data.get("etag") != self.etag:
+                raise ValueError("Display changed. Try again.")
+            binding = hit(result.layout, data.get("event"))
+            action = binding["action"] if binding else None
         if action in ("stop", "snooze"):
             ring = self.alarms.status()["ring"]
-            if not ring or data.get("id") != ring["id"]:
+            if not local or not ring or data.get("id") != ring["id"]:
                 raise ValueError("Alarm has changed")
             self.alarms.command(action, now, self.connections.links)
             return True
-        if self.alarms.ringing:
-            raise ValueError("Alarm is ringing")
-        if data.get("scene") != result.scene or data.get("etag") != self.etag:
-            raise ValueError("Display changed. Try again.")
-        binding = hit(result.layout, data.get("event"))
-        device = device or self.displays.local
+        if local and self.alarms.ringing:
+            return False
         record = self.displays.read(True)[device]
         if not record["power"]:
             self.press("power", "touch", device=device)
@@ -1060,17 +1099,24 @@ class Receiver(ThreadingHTTPServer):
         settings = record["settings"]
         if settings.get("pattern", "layout") != "layout":
             return False
-        if not binding:
+        if not action:
             return False
-        command = binding["action"]
-        if command == "skip":
-            self.alarms.command(command, now, self.connections.links)
-        elif command.startswith(("ha.", "mqtt.")):
-            self.connections.links[command.split(".")[0]].submit(binding)
+        if action in ("skip", "toggle_alarm"):
+            if not local:
+                raise ValueError("Alarms belong to the local display")
+            if action == "skip":
+                self.alarms.command(action, now, self.connections.links)
+            else:
+                alarm = self.alarms.toggle(binding["target"])
+                self.alarms.update(now, self.connections.links)
+                self.notify(device, action, "touch", alarm["name"] + (" on" if alarm["enabled"] else " off"))
+        elif action.startswith(("ha.", "mqtt.")):
+            self.connections.links[action.split(".")[0]].submit(binding)
         else:
-            if command == "scene" and binding["target"] not in self.scenes.layouts:
-                raise ValueError("Unknown scene")
-            action = "scene:" + binding["target"] if command == "scene" else command
+            if action == "scene":
+                if binding["target"] not in self.scenes.layouts:
+                    raise ValueError("Unknown scene")
+                action = "scene:" + binding["target"]
             return self.press(action, "touch", device=device, level=level)
         return True
 
@@ -1092,11 +1138,12 @@ class Receiver(ThreadingHTTPServer):
         if not self.startup:
             return self.scenes.to_dict()
         if self.portable is None:
-            self.portable = startup_snapshot(self.scenes, self.frame_directory, self.directory)
+            self.portable = startup_snapshot(self.scenes, self.frame_directory, self.library_dir)
         return self.portable
 
     def input_status(self):
         with self.layout_lock:
+            self.refresh_library()
             result = self.effective()
             info = self.frame.info
             brightness = self.brightness_info()
@@ -1108,7 +1155,7 @@ class Receiver(ThreadingHTTPServer):
                     "brightness": brightness, "session": self.session, "etag": self.etag,
                     "gallery": info.get("gallery") if self.power else None,
                     "manual_seconds": max(0, self.manual_until - time.monotonic()) if self.manual_scene else 0,
-                    "scene": result.scene, "power": self.power, "cycling": self.cycle_due is not None,
+                    "scene": result.scene, "start_scene": self.scenes.active, "power": self.power, "cycling": self.cycle_due is not None,
                     "automations": {**result.status, "error": self.rules_error},
                     "motion": None, "lux": self.lux, "system": self.system_stats,
                     "events": list(self.events)}
@@ -1216,6 +1263,31 @@ class Receiver(ThreadingHTTPServer):
         connection.settimeout(10)
         return connection, address
 
+    def refresh_library(self):
+        """Apply edits from other receivers without changing the local selection."""
+        scenes = self.library.read(MODULES)
+        if scenes is None or scenes == self.scenes:
+            return
+        try:
+            validate(self.engine.rules, scenes)
+        except ValueError as exc:
+            self.rules_error = str(exc)
+            self.engine = Engine([])
+        self.install_scenes(scenes)
+        self.saved = (scenes, self.library_dir)
+
+    def install_scenes(self, scenes):
+        if self.manual_scene and self.manual_scene not in scenes.layouts:
+            added = scenes.layouts.keys() - self.scenes.layouts.keys()
+            self.manual_scene = next(iter(added)) if len(added) == 1 else None
+        self.drag = None
+        self.engine.draft = None
+        self.engine.cached = None
+        self.scenes, self.frame_directory = scenes, self.library_dir
+        self.startup = False
+        self.portable = None
+        self.etag = f'"{uuid4().hex}"'
+
     def accept_layout(self, data, *, save=False, manual=None):
         snapshot = json.loads(data)
         candidate = LayoutSets.from_dict(snapshot, MODULES)
@@ -1230,29 +1302,25 @@ class Receiver(ThreadingHTTPServer):
             for window in layout.windows:
                 for owner, key in assets(vars(window)):
                     name = owner[key]
-                    if not ASSET.fullmatch(name) or not (self.directory / name).is_file():
+                    if not ASSET.fullmatch(name) or not (self.library_dir / name).is_file():
                         raise ValueError("Missing or invalid asset")
                 if "lux_file" in window.settings:
                     raise ValueError("The lux source is local to the receiver")
-        changed = (candidate, self.directory) != (self.scenes, self.frame_directory)
+        changed = (candidate, self.library_dir) != (self.scenes, self.frame_directory)
         if changed:
             now = datetime.now().astimezone()
             for name, layout in candidate.layouts.items():
-                if self.frame_directory != self.directory or self.scenes.layouts.get(name) != layout:
-                    render(layout, now, 0, self.directory, native=True, photo_cache=self.photo_cache)
-        if save:
-            candidate.save(self.path)
-            self.saved = (candidate, self.directory)
+                if self.frame_directory != self.library_dir or self.scenes.layouts.get(name) != layout:
+                    render(layout, now, 0, self.library_dir, native=True, photo_cache=self.photo_cache)
+        # Multiple receivers must see the same commit before accepting another write.
+        if save or (changed and len(self.displays.read(True)) > 1):
+            self.library.save(candidate, self.scenes)
+            self.saved = (candidate, self.library_dir)
         self.drag = None
         if changed:
-            if candidate.active != self.scenes.active or self.manual_scene not in candidate.layouts:
+            if candidate.active != self.scenes.active:
                 self.manual_scene = None
-            self.engine.draft = None
-            self.engine.cached = None
-            self.scenes, self.frame_directory = candidate, self.directory
-            self.startup = False
-            self.portable = None
-            self.etag = f'"{uuid4().hex}"'
+            self.install_scenes(candidate)
         if manual is not None:
             self.select_manual(manual)
 
@@ -1277,6 +1345,9 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
             while True:
                 now = time.monotonic()
                 with server.layout_lock:
+                    if now >= server.next_library_check:
+                        server.refresh_library()
+                        server.next_library_check = now + .25
                     current = (server.scenes, server.frame_directory)
                     result = server.effective()
                     scene, layout = result.scene, result.layout
@@ -1289,9 +1360,10 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
                     changed = now
                 if server.saved != published and now - changed >= 2:
                     try:
-                        with server.layout_lock:
+                        with server.layout_lock, server.library.locked():
+                            server.refresh_library()
                             if published == (server.scenes, server.frame_directory) and server.saved != published:
-                                published[0].save(server.path)
+                                server.library.save(published[0], server.saved[0])
                                 server.saved = published
                     except OSError as exc:
                         print(f"Cannot persist layout: {exc}", flush=True)
@@ -1326,6 +1398,7 @@ def serve(directory, port, bind="127.0.0.1", frame_output=None,
             server.shutdown()
             weather.close()
             forecast.close()
-            with server.layout_lock:
+            with server.layout_lock, server.library.locked():
+                server.refresh_library()
                 if server.saved != (server.scenes, server.frame_directory):
-                    server.scenes.save(server.path)
+                    server.library.save(server.scenes, server.saved[0])

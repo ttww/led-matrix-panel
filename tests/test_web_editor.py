@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import os
 import tempfile
 import unittest
 from http.client import HTTPResponse
@@ -54,6 +55,66 @@ class WebEditorTests(unittest.TestCase):
         if response.getheader("Content-Type") == "application/json":
             content = json.loads(content)
         return response.getheader("ETag"), content
+
+    def room(self):
+        matrix = self.server
+        with patch.dict(os.environ, LEDI_ROOM_ID="wecki", LEDI_DISPLAYS_FILE=str(matrix.displays.path)), \
+                patch.object(Receiver, "server_bind"), patch.object(Receiver, "server_activate"):
+            room = Receiver(self.root / "room", 8766)
+        self.addCleanup(room.server_close)
+        return room
+
+    def test_shared_library_has_independent_live_and_startup_scenes(self):
+        matrix = self.server
+        room = self.room()
+        _, library = self.request("GET", "/layout")
+        library["sets"] = {"Bedside": {"windows": []}, "Night": {"windows": []}}
+        self.request("PUT", "/layout", library, status=204)
+        self.server = room
+        tag, shared = self.request("GET", "/layout")
+        self.assertEqual(shared, library)
+        shared["active_set"] = "Bedside"
+        shared["sets"]["Default"] = shared["sets"].pop("Bedside")
+        tag, _ = self.request("PUT", "/layout", shared, {"If-Match": tag, "X-Save-Layout": "1"}, 204)
+        before = room.path.read_bytes()
+        for name, result in (("Unknown", 400), ("Night", 204)):
+            self.request("POST", "/inputs/scene", headers={"If-Match": tag, "X-Manual-Set": name}, status=result)
+        self.assertEqual(room.path.read_bytes(), before)
+        self.assertEqual(self.request("GET", "/inputs")[1]["scene"], "Night")
+        self.assertEqual(self.request("GET", "/inputs")[1]["start_scene"], "Bedside")
+        self.server = matrix
+        self.assertEqual(self.request("GET", "/inputs")[1]["scene"], "Default")
+        self.assertEqual(self.room().scene, "Bedside")
+        self.assertEqual(self.receiver().scene, "Default")
+        matrix.press("scene:Bedside", "editor")
+        self.assertEqual(room.scene, "Night")
+        self.assertEqual(matrix.scene, "Bedside")
+
+    def test_shared_editor_rejects_stale_writes_and_shares_uploaded_assets(self):
+        matrix = self.server
+        self.server = other = self.room()
+        old, stale = self.request("GET", "/layout")
+        self.server = matrix
+        buf = io.BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+        asset = self.request("POST", "/assets/photo", buf.getvalue())[1]["path"]
+        layout = LayoutSets("Default", {"Default": Layout([]),
+                            "Photo": Layout([Window("img", "photo", 0, 0, 128, 128, content=asset)])})
+        self.request("PUT", "/layout", layout.to_dict(), status=204)
+        self.server = other
+        self.request("PUT", "/layout", stale, {"If-Match": old}, 412)
+        self.request("POST", "/inputs/scene", headers={"If-Match": old, "X-Manual-Set": "Photo"}, status=412)
+        tag, shared = self.request("GET", "/layout")
+        self.assertEqual(shared, matrix.snapshot())
+        self.assertIn(asset, shared["sets"]["Photo"]["windows"][0]["settings"]["photos"])
+        self.request("HEAD", "/" + asset, status=204)
+        self.request("POST", "/inputs/scene", headers={"If-Match": tag, "X-Manual-Set": "Photo"}, status=204)
+        shared["sets"]["Photo"]["windows"][0]["opacity"] = 65
+        self.request("PUT", "/layout", shared, {"If-Match": tag}, 204)
+        self.server = matrix
+        self.assertEqual(self.request("GET", "/layout")[1], shared)
+        self.assertEqual(matrix.scene, "Default")
+        self.assertEqual(other.scene, "Photo")
 
     def test_drag_preview_is_temporary_and_revision_guarded(self):
         self.server = self.receiver(initial_path=Path("deploy/room.json"))
@@ -168,6 +229,64 @@ class WebEditorTests(unittest.TestCase):
         self.assertEqual(self.server.scene, "Night")
         self.request("POST", "/kiosk/touch", request, status=400)
         self.assertEqual(self.server.scenes.active, "Bedside")
+
+    def test_kiosk_swipes_in_empty_space_and_target_display(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        self.server.displays.update("wecki", size=(800, 480))
+
+        def swipe(direction, display="@matrix", status=204):
+            data = dict(scene=self.server.scene, etag=self.server.etag, event=dict(x=0, y=0, gesture=direction))
+            self.request("POST", "/kiosk/touch", data, {"X-Display": display}, status)
+
+        swipe("left")
+        self.assertEqual(self.server.scene, "Night")
+        swipe("right")
+        self.assertEqual(self.server.scene, "Bedside")
+        swipe("down", "missing", 404)
+        swipe("down", "wecki")
+        self.assertEqual(self.server.displays.read()["wecki"]["settings"]["brightness"], 95)
+        self.assertIsNone(self.server.brightness_override)
+        swipe("up", "wecki")
+        self.assertEqual(self.server.displays.read()["wecki"]["settings"]["brightness"], 100)
+
+    def test_alarm_actions_are_local_and_match_the_current_ring(self):
+        from datetime import datetime
+        from test_room import alarm
+
+        self.server.displays.update("wecki", size=(800, 480))
+        self.server.sounds.enqueue = Mock()
+        clock = self.server.alarms
+        clock.save([alarm(enabled=False, days=list(range(7)))])
+        events = {"tap": dict(action="toggle_alarm", target="wake"),
+                  "hold": dict(action="stop"), "double": dict(action="snooze")}
+        self.request("PUT", "/layout", dict(windows=[dict(id="alarm", module="alarm", x=0, y=0,
+                     width=128, height=128, events=events)]), status=204)
+
+        def gesture(name, status=204, headers=None, **extra):
+            data = dict(scene=self.server.scene, etag=self.server.etag, event=dict(x=.5, y=.5, gesture=name), **extra)
+            self.request("POST", "/kiosk/touch", data, headers, status)
+
+        with patch("led_matrix.receiver.datetime") as time:
+            time.now.return_value = datetime(2026, 12, 22, 6, 50).astimezone()
+            gesture("tap", 400, {"X-Display": "wecki"})
+            self.assertFalse(clock.items[0]["enabled"])
+            gesture("tap")
+            self.assertTrue(clock.items[0]["enabled"])
+            self.assertTrue(clock.upcoming)
+            gesture("hold", 400)
+            time.now.return_value = datetime(2026, 12, 22, 7, 0).astimezone()
+            ring = self.request("GET", "/kiosk/status")[1]["ring"]["id"]
+            self.assertIsNone(self.request("GET", "/kiosk/status", headers={"X-Display": "wecki"})[1]["ring"])
+            gesture("down")
+            self.assertEqual(self.kiosk_hit, "0")
+            gesture("hold", 400, id="stale")
+            self.request("POST", "/kiosk/stop", {"id": ring}, {"X-Display": "wecki"}, 400)
+            gesture("double", id=ring)
+            self.assertIn("snooze", clock.state["wake"])
+            time.now.return_value = datetime(2026, 12, 22, 7, 9).astimezone()
+            gesture("hold", id=self.request("GET", "/kiosk/status")[1]["ring"]["id"])
+            self.assertFalse(clock.ringing)
+            self.assertNotIn("snooze", clock.state["wake"])
 
     def test_kiosk_feedback_on_wake_and_test_pattern(self):
         display = self.request("GET", "/displays")[1]["devices"]["@matrix"]

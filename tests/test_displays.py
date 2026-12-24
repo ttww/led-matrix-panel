@@ -91,7 +91,7 @@ class DisplayTests(unittest.TestCase):
 
     def test_power_and_feedback_stay_on_the_originating_display(self):
         window = Window("time", "clock", 0, 0, 128, 128, events={
-            "tap": {"action": "power"}, "down": {"action": "dimmer"}})
+            "tap": {"action": "power"}})
         Layout([window]).save(self.root / "layout.json")
         with Receiver(self.root, 0, input_options={"brightness_step": 17}) as server:
             displays = server.displays

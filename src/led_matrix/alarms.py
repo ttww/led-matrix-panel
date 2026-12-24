@@ -89,10 +89,24 @@ class Alarms:
         old = {a["id"]: a for a in self.items}
         state = {a["id"]: self.state[a["id"]] for a in items
                  if a == old.get(a["id"]) and a["id"] in self.state}
+        # Switching off cancels a snooze but must not replay today's alarm on re-enable.
+        for a in items:
+            key = a["id"]
+            if old.get(key) == dict(a, enabled=not a["enabled"]) and "last" in self.state.get(key, {}):
+                state[key] = {"last": self.state[key]["last"]}
         write_layout(self.path, {"alarms": items, "state": state})
         self.items, self.state = items, state
         self.etag = f'"{uuid4().hex}"'
         self.error, self.checked = "", None
+
+    def toggle(self, target):
+        for i, alarm in enumerate(self.items):
+            if alarm["id"] == target:
+                items = self.items.copy()
+                items[i] = dict(alarm, enabled=not alarm["enabled"])
+                self.save(items)
+                return items[i]
+        raise ValueError("Unknown alarm on this display")
 
     def persist(self):
         try:

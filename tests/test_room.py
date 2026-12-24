@@ -58,6 +58,32 @@ class RoomTests(unittest.TestCase):
         self.assertIsNone(restored.ringing)
         self.assertEqual(restored.upcoming[0], (self.now + timedelta(days=1)).timestamp())
 
+    def test_toggle_only_changes_selected_alarm_and_preserves_last_occurrence(self):
+        other = alarm(id="other", time="08:30")
+        self.clock.save([alarm(), other])
+        self.clock.update(self.now, {})
+        self.clock.command("snooze", self.now, {})
+        tag = self.clock.etag
+        self.clock.toggle("wake")
+        self.assertNotEqual(tag, self.clock.etag)
+        restored = Alarms(self.directory, self.sounds)
+        self.assertEqual(restored.items, [alarm(enabled=False), other])
+        restored.toggle("wake")
+        restored.update(self.now, {})
+        self.assertFalse(restored.ringing)
+        self.assertEqual(restored.status()["next"].split()[-1], "08:30")
+        with self.assertRaises(ValueError):
+            restored.toggle("missing")
+
+    def test_swipes_are_fixed_even_on_empty_scenes(self):
+        for gesture, action in [("left", "next"), ("right", "previous"), ("up", "brighter"), ("down", "dimmer")]:
+            event = dict(x=0, y=.98, gesture=gesture)
+            self.assertEqual(hit(Layout([]), event), {"action": action})
+            with self.assertRaises(ValueError):
+                validate_events({gesture: {"action": action}})
+            with self.assertRaises(ValueError):
+                hit(Layout([]), dict(event, y=float("nan")))
+
     def test_once_skip_and_unavailable_light(self):
         self.clock.save([alarm(date="2026-12-22", days=[], light="light.lamp"),
                          alarm(id="skip", time="07:01", days=[1])])
@@ -78,7 +104,8 @@ class RoomTests(unittest.TestCase):
                 self.clock.save([a])
         for event in [{"action": "ha.toggle", "target": "lock.front"},
                       {"action": "mqtt.publish", "target": "room/+", "payload": "ON"},
-                      {"action": "next", "target": "x"}, {"action": "shell"}]:
+                      {"action": "toggle_alarm"}, {"action": "toggle_alarm", "target": ""},
+                      {"action": "snooze", "target": "x"}, {"action": "next", "target": "x"}, {"action": "shell"}]:
             with self.assertRaises(ValueError):
                 validate_events({"tap": event})
         with self.assertRaises(ValueError):

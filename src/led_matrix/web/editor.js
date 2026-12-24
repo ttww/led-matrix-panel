@@ -2,7 +2,8 @@
 
 const $ = id => document.getElementById(id);
 const clone = value => JSON.parse(JSON.stringify(value));
-let baseSet, manualPending = false;
+let baseSet, manualPending = false, selectionOnly = false;
+const placeholders = new WeakMap();
 let schema, size, sets, active, selected, original, etag, drag;
 let dirty = false, writing = false, conflict = false, timer, error = false;
 let displayLocation;
@@ -68,6 +69,7 @@ function finishPreviewDraft() {
 }
 
 function change() {
+  selectionOnly = false;
   previewDraft();
   dirty = true;
   saved = false;
@@ -93,8 +95,8 @@ async function send() {
   error = false;
   $("retry").hidden = true;
   const headers = {"Content-Type": "application/json", "If-Match": etag};
-  const manual = manualPending;
-  manualPending = false;
+  const manual = manualPending, selectOnly = selectionOnly;
+  manualPending = selectionOnly = false;
   if (persist) {
     baseSet = active;
     headers["X-Save-Layout"] = headers["X-Select-Set"] = "1";
@@ -104,10 +106,11 @@ async function send() {
   const snapshot = {active_set: baseSet, ...sets.get(baseSet),
     sets: Object.fromEntries([...sets].filter(([name]) => name !== baseSet))};
   try {
-    const response = await request("/layout", {
-      method: "PUT", headers,
-      body: JSON.stringify(snapshot)
-    });
+    const response = selectOnly
+      ? await request("/inputs/scene", {method: "POST", headers})
+      : await request("/layout", {method: "PUT", headers, body: JSON.stringify(snapshot, (key, value) =>
+          key === "windows" && Array.isArray(value)
+            ? value.filter(w => !placeholders.has(w) || placeholders.get(w) !== JSON.stringify(w)) : value)});
     etag = response.headers.get("ETag");
     notice();
     if (!dirty) {
@@ -166,6 +169,8 @@ function showSet(name) {
     const w = clone(m.window);
     while (list.some(other => other.id === w.id)) w.id += "-new";
     w.visible = false;
+    // Visiting a scene must not add the editor's unused modules to the shared library.
+    placeholders.set(w, JSON.stringify(w));
     list.push(w);
   }
   if (drag) {
@@ -177,9 +182,12 @@ function showSet(name) {
 }
 
 $("sets").onchange = e => {
+  const clean = !dirty && !writing && !error;
   manualPending = true;
   showSet(e.target.value);
   change();
+  selectionOnly = clean;
+  flushChanges();
 };
 
 function nameSet(copy) {
@@ -699,6 +707,15 @@ function readings(state) {
   $("event").textContent = event ? event.source + " · " + event.message : "";
 }
 
+function loadScenes(snapshot, tag, scene) {
+  etag = tag;
+  baseSet = snapshot.active_set;
+  sets = new Map(Object.entries(snapshot.sets));
+  sets.set(baseSet, {windows: snapshot.windows, output: snapshot.output});
+  showSet(sets.has(scene) ? scene : baseSet);
+  saved = false;
+}
+
 async function poll() {
   const before = etag;
   try {
@@ -706,9 +723,13 @@ async function poll() {
     if (!showDisplay(state)) return;
     updatePreview();
     readings(state);
-    if (!$("outputDialog").open && !writing && !dirty && !error && !drag && !uploads && before === etag && !conflict) {
-      if (state.etag !== etag) pause();
-      else {
+    if (canSwitchDisplay() && before === etag) {
+      if (state.etag !== etag) {
+        const response = await request("/layout");
+        const snapshot = await response.json();
+        if (canSwitchDisplay() && before === etag)
+          loadScenes(snapshot, response.headers.get("ETag"), state.scene);
+      } else {
         if (state.scene !== active) {
           showSet(state.scene);
           saved = false;
@@ -741,14 +762,14 @@ async function start() {
   schema = await meta.json();
   size = schema.size;
   $("resolution").title = "Layout grid: " + size + " × " + size;
-  etag = layout.headers.get("ETag");
-  const snapshot = await layout.json();
   const state = await inputs.json();
   if (!showDisplay(state)) return;
-  baseSet = snapshot.active_set;
-  sets = new Map(Object.entries(snapshot.sets));
-  sets.set(snapshot.active_set, {windows: snapshot.windows, output: snapshot.output});
-  showSet(sets.has(state.scene) ? state.scene : snapshot.active_set);
+  $("alarms").disabled = editorId !== receiverId;
+  if (editorId === receiverId) {
+    try { alarmChoices = (await (await request("/alarms")).json()).alarms; }
+    catch (e) { notice(e.message); }
+  }
+  loadScenes(await layout.json(), layout.headers.get("ETag"), state.scene);
   readings(state);
   $("automations").disabled = $("displays").disabled = false;
   $("save").disabled = false;

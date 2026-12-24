@@ -5,8 +5,9 @@ import re
 from .layout import SIZE
 from .layout_sets import valid_name
 
-GESTURES = ("tap", "double", "hold", "left", "right", "up", "down")
-LOCAL = ("previous", "next", "brighter", "dimmer", "auto_brightness", "power", "skip")
+GESTURES = ("tap", "double", "hold")
+SWIPES = {"left": "next", "right": "previous", "up": "brighter", "down": "dimmer"}
+LOCAL = ("previous", "next", "brighter", "dimmer", "auto_brightness", "power", "skip", "snooze", "stop")
 HA = ("ha.toggle", "ha.turn_on", "ha.turn_off")
 
 
@@ -29,7 +30,7 @@ def validate_events(events):
         if action in LOCAL and binding.keys() == {"action"}:
             continue
         if binding.keys() == {"action", "target"}:
-            if action == "scene" and valid_name(target):
+            if action in ("scene", "toggle_alarm") and valid_name(target):
                 continue
             if action in HA and valid_target("ha", target):
                 continue
@@ -51,9 +52,11 @@ def hit(layout, data):
     if not isinstance(data, dict) or data.keys() != {"x", "y", "gesture"}:
         raise ValueError("Expected a gesture and position")
     x, y, gesture = data["x"], data["y"], data["gesture"]
-    if (gesture not in GESTURES or
+    if (not isinstance(gesture, str) or (gesture not in GESTURES and gesture not in SWIPES) or
             any(type(n) not in (int, float) or not 0 <= n < 1 for n in (x, y))):
         raise ValueError("Invalid gesture or position")
+    if gesture in SWIPES:
+        return {"action": SWIPES[gesture]}
     for (left, top, right, bottom), binding in targets(layout, gesture):
         if left <= x < right and top <= y < bottom:
             return binding

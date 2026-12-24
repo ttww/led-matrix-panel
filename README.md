@@ -92,7 +92,7 @@ Try the room display with `./start.sh room`. Open the
 Tap the clock to switch between the bedside and night sets.
 Change `width` and `height` in either URL to test other screens.
 The editor and kiosk share a [layered web preview](docs/operation.md#layered-preview).
-Move or resize a layer to preview it live on displays showing the same set.
+Move or resize a layer to preview it live on the selected receiver.
 Release to apply the final layout.
 
 To open the touchscreen kiosk from `ledi` on a separate Pi running Raspberry Pi OS
@@ -320,10 +320,12 @@ command and open
 ./start.sh
 ```
 
-- Choose **Display** to open that device's preview and **Scene** list. Selecting
-  a display leaves its output unchanged. In **Mirror**, scene edits affect
-  the matrix and all mirrors. Use **Switch to Room** for the selected display's
-  own scenes and alarms, or **Switch to Mirror** to rejoin the matrix.
+- Choose **Display** and pick a scene from **Shared scenes**. Each independent
+  display keeps its own current and startup scene. **Room** selects independently.
+  **Mirror** follows the matrix selection, including changes made from the mirror.
+- Editing a scene changes it everywhere it is used. The toolbar lists other
+  displays currently showing it. Use **+ Copy** before customizing it for one
+  display. Switching scenes alone leaves the shared library untouched.
 - **Power** and the readings below the preview belong to the selected display.
   **Displays** opens its hardware profile. The editor shows the upright layout
   before panel rotation, with width and height swapped for quarter turns.
@@ -338,9 +340,10 @@ command and open
 - Click **Save** in the header or press **Ctrl+S** / **⌘S** to write all sets
   immediately to the receiver's layout file. **Saved** confirms the write.
 - Changes go live automatically. **In sync** means the receiver accepted the
-  layout. It saves to its own directory after two seconds of inactivity.
-  A saved receiver layout takes precedence over the startup file. The editor
-  leaves the original `layout.json` intact.
+  layout. Receivers sharing a display registry also share `layout.json` and
+  `assets/` beside it. Shared edits are committed immediately. A standalone
+  receiver saves after two seconds of inactivity. The project startup file
+  stays untouched.
 - Use **Displays → LED matrix → Hardware** in matrix mode to change driver settings. Anyone who can
   reach the port can control the display. Keep the port on a trusted network.
 - Configure [MQTT and Home Assistant](docs/automations.md#mqtt-and-home-assistant)
@@ -357,7 +360,7 @@ command and open
 - The last set selected in the editor, by touch, by remote or with physical
   buttons stays selected for the session. After five minutes an active set
   rule can take priority. When it ends, the last selection returns.
-  **Save** makes the displayed set the startup default and ends the timer.
+  **Save** sets the startup scene for the current receiver and ends the timer.
 - **+ Copy** creates an independent set. **Rename** changes its name.
 
 ## Layer settings

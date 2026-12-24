@@ -74,11 +74,14 @@ function showDisplay(state) {
     return false;
   }
   const inactive = !mirror && record.source === "Mirror";
+  const others = ids.filter(id => id !== editorId && editorDevices[id].status?.scene === state.scene);
   const scope = mirror ? "Mirror · Scene changes also affect the LED matrix." :
-    inactive ? "Room scenes · This display is currently mirroring the LED matrix." :
-    matrix ? "LED matrix · Scene changes also affect connected mirrors." : "Room · Independent scenes and alarms.";
-  $("sceneSource").hidden = matrix && !ids.some(id => id !== "@matrix" && editorDevices[id].source !== "Room");
-  $("sceneScope").textContent = scope + (!record.status ? " Offline." : "");
+    inactive ? "Room · Currently showing the matrix scene." : "Independent selection";
+  const shared = others.length ? " · Also on " + others.map(displayTitle).join(", ") : "";
+  $("sceneSource").hidden = false;
+  $("sceneScope").textContent = scope + " · Startup: " + state.start_scene + shared +
+    (!matrix && !record.status ? " · Offline" : "");
+  $("save").title = "Save the shared library and set the startup scene for " + displayTitle(receiverId) + " (Ctrl/⌘ + S)";
   $("switchSource").hidden = !record.source;
   $("switchSource").textContent = record.source === "Room" ? "Switch to Mirror" : "Switch to Room";
   return true;

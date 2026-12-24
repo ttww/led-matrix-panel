@@ -1,6 +1,8 @@
 """Named layouts stored together with the active layout."""
 
+import fcntl
 import json
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from typing import Dict
 
@@ -52,5 +54,56 @@ class LayoutSets:
                         if name != self.active}
         return data
 
-    def save(self, path):
-        write_layout(path, self.to_dict())
+    def save(self, path, *, starts=None):
+        data = self.to_dict()
+        if starts:
+            data["start_scenes"] = starts
+        write_layout(path, data)
+
+
+class SceneLibrary:
+    """One atomic layout file, projected with each display's own startup scene."""
+
+    def __init__(self, path, displays):
+        self.path = path
+        self.displays = displays
+        self.starts = {}
+        self.stamp = None
+
+    @contextmanager
+    def locked(self):
+        # The data file is replaced on each commit. Lock a stable inode instead.
+        with self.path.with_suffix(".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+    def version(self):
+        try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_ino, stat.st_mtime_ns
+
+    def read(self, modules):
+        stamp = self.version()
+        if stamp is None or stamp == self.stamp:
+            return None
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        sets = LayoutSets.from_dict(data, modules)
+        self.starts = data.get("start_scenes", {})
+        self.stamp = stamp
+        return LayoutSets(self.starts.get(self.displays.local, sets.active), sets.layouts)
+
+    def save(self, scenes, previous):
+        starts = dict.fromkeys(self.displays.read(True), previous.active)
+        starts.update(self.starts)
+        starts[self.displays.local] = scenes.active
+        for device, name in starts.items():
+            if name not in scenes.layouts:
+                renamed = scenes.layouts.keys() - previous.layouts.keys()
+                if len(renamed) != 1:
+                    raise ValueError(f"{name} is the startup scene of {device}")
+                starts[device] = next(iter(renamed))
+        scenes.save(self.path, starts=starts)
+        self.starts = starts
+        self.stamp = self.version()
