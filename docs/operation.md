@@ -86,6 +86,22 @@ For example, try [the kiosk with a mouse](http://127.0.0.1:8765/kiosk?width=800&
    600 ms and fires on release. MQTT actions publish a non-retained payload
    to one allowed topic. An offline command is rejected.
 
+## Color comparison
+
+In **Displays**, choose a device and select **Panel → Output → color calibration**.
+The 6 × 6 chart keeps the device brightness and bypasses scene multipliers.
+Use manual brightness for consistent photos. Under **Color calibration**,
+adjust Red, Green and Blue to balance the gray patches. Gamma above 1.00
+brightens midtones, below 1.00 darkens them. Edits are saved live for this
+display in both Room and Mirror. **Reset RGB and gamma** restores just the
+three gains to 100% and gamma to 1.00.
+
+**Show reference** opens the same sRGB patches in the browser at full
+intensity, independent of the selected device. Click or press Escape to return. If full screen is unavailable, the
+chart fills the browser viewport. On a Mac, turn off True Tone and Night Shift
+and keep the screen brightness fixed. Use the same camera exposure and white
+balance for all photos. Set **Output** back to **layout** on each display when done.
+
 ## Raspberry Pi
 
 Run `./start.sh matrix` on the Pi or use the

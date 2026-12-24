@@ -268,18 +268,24 @@ at the record root on the receiver and is never part of the HTTP API.
 
 | Key | Default | Accepted values |
 | --- | --- | --- |
-| `pattern` | `"layout"` | `"layout"`, `"test"`, `"test white"`, `"test red"`, `"test green"`, `"test blue"` |
+| `pattern` | `"layout"` | `"layout"`, `"test"`, `"color calibration"`, `"test white"`, `"test red"`, `"test green"`, `"test blue"` |
 | `rotation` | `"0"` | `"0"`, `"90"`, `"180"`, `"270"` |
 | `mode` | `"manual"` | `"manual"`, `"solar"`, `"lux"` |
 | `brightness` | `100` | Integer 0–100 % |
 | `contrast` | `100` | Integer 0–200 %, applies to layout output |
 | `saturation` | `100` | Integer 0–200 %, applies to layout output |
+| `red`, `green`, `blue` | `100` | Integer 0–200 % per channel |
+| `gamma` | `1.0` | Number 0.50–3.00, values above 1 brighten midtones |
 | `minimum` | `10` | Integer 0–100 % |
 | `location` | `"48.52, 9.06"` | String containing decimal latitude and longitude separated by a comma |
 | `lux_file` | `"ambient-lux.txt"` | Matrix sensor path relative to the receiver directory, or absolute. Omit from HTTP requests |
 | `full_lux` | `500` | Integer 1–100000 lx |
 | `lux_curve` | `[]` | Array of `[lux, percent]` pairs in strictly increasing lux order. Lux accepts decimal values from 0 to 1000000. Percent is an integer from 0 to 100. |
 | `lux_smoothing` | `5` | Integer 0–60 seconds to approach 95% of a change. Zero disables smoothing. |
+
+For both layouts and test patterns, each output channel is mapped to
+`min(255, round(255 × (value / 255)^(1 / gamma) × gain / 100))` before
+the final brightness adjustment. The reference chart stays uncorrected.
 
 In `lux` mode, a nonempty curve maps sensor and file readings to absolute
 brightness. For example, `[[0, 3], [4.5, 15], [20, 46]]` gives 26% at 10 lx.

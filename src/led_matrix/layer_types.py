@@ -21,7 +21,7 @@ class Field:
     label: str
     default: object
     choices: Tuple[str, ...] = ()
-    bounds: Tuple[int, ...] = ()
+    bounds: Tuple[float, ...] = ()
     unit: str = ""
     is_color: bool = False
 

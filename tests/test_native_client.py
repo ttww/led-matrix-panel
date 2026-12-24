@@ -51,6 +51,20 @@ class NativeTests(unittest.TestCase):
         self.link.publish(config, layout, state)
         self.scene.apply(self.link.scene)
 
+    def test_live_color_adjustment_and_reset_on_static_chart(self):
+        config, state, _ = self.packet()
+        config.update(device={"pattern": "color calibration"}, follow=False)
+        self.apply(config, state)
+        original = self.scene.draw(self.now, 1)
+        self.assertEqual(original.getpixel((160, 50)), (51, 51, 51))
+        adjusted = dict(config, device=dict(config["device"], red=50, green=100, blue=120, gamma=2))
+        self.apply(adjusted, state)
+        frame = self.scene.draw(self.now, 2)
+        self.assertEqual(frame.getpixel((160, 50)), (57, 114, 137))
+        self.assertEqual(frame.getpixel((750, 50)), (128, 255, 255))
+        self.apply(config, state)
+        self.assertEqual(self.scene.draw(self.now, 3).tobytes(), original.tobytes())
+
     def test_pi_status_uses_current_client_readings_even_with_cached_receiver_stats(self):
         self.layout = Layout([Window("pi", "system", 0, 0, 128, 128)])
         config, state, _ = self.packet()
@@ -64,6 +78,17 @@ class NativeTests(unittest.TestCase):
             self.assertEqual(image.tobytes(), expected.tobytes())
             self.assertEqual(self.scene.telemetry["system"], local)
             self.assertIsNone(self.scene.draw(self.now, 1, system_stats=local))
+
+    def test_display_calibration_chart_ignores_scene_filters(self):
+        config, state, _ = self.packet()
+        config.update(output={"factor": 25, "contrast": 130, "saturation": 0}, follow=False,
+                      device={"pattern": "color calibration", "brightness": 100})
+        self.apply(config, state)
+        frame = self.scene.draw(self.now, 1)
+        self.assertEqual(len(frame.getcolors()), 36)
+        self.assertEqual(frame.getpixel((799, 0)), (255, 255, 255))
+        self.assertEqual(frame.getpixel((0, 100)), (255, 0, 0))
+        self.assertEqual(self.scene.telemetry["target"], 100)
 
     def test_mirror_draws_original_layout_locally_and_sends_only_coordinates(self):
         config, state, heartbeat = self.packet()
@@ -152,6 +177,9 @@ class NativeTests(unittest.TestCase):
             for level in (0, 12.5, 100):
                 settings.update(brightness=level)
                 check()
+            settings.update(red=115, green=90, blue=75, gamma=1.15)
+            check()
+            self.assertIsNone(composite.regions)
             paint.assert_not_called()
         tiles["ticker"] = tiles["ticker"]._replace(image=None)
         check(tiles["ticker"].box, tiles["clock"].box)

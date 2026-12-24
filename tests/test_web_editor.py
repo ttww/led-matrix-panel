@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime
 from http.client import HTTPResponse
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -16,6 +17,7 @@ from led_matrix.layout import Layout, Window
 from led_matrix.layout_sets import LayoutSets
 from led_matrix.receiver import Handler, Receiver
 from led_matrix.registry import MODULES
+from led_matrix.render import render
 from led_matrix.sync import LayoutConflict, Publisher
 
 
@@ -250,7 +252,6 @@ class WebEditorTests(unittest.TestCase):
         self.assertEqual(self.server.displays.read()["wecki"]["settings"]["brightness"], 100)
 
     def test_alarm_actions_are_local_and_match_the_current_ring(self):
-        from datetime import datetime
         from test_room import alarm
 
         self.server.displays.update("wecki", size=(800, 480))
@@ -319,6 +320,43 @@ class WebEditorTests(unittest.TestCase):
             self.assertFalse(self.request("POST", "/image-cache/warm")[1]["warming"])
         self.assertFalse(self.request("POST", "/image-cache/cancel")[1]["warming"])
         self.assertEqual(self.request("POST", "/image-cache/clear")[1]["disk"]["entries"], 0)
+
+    def test_reference_matches_unfiltered_calibration_output(self):
+        schema = self.request("GET", "/modules")[1]
+        colors = schema["calibration_colors"]
+        self.assertIn("color calibration", schema["display"]["pattern"]["choices"])
+        self.assertEqual(len(set(colors)), 36)
+        self.assertEqual(colors[:6], ["000000", "333333", "666666", "999999", "cccccc", "ffffff"])
+        display = self.request("GET", "/displays")[1]["devices"]["@matrix"]
+        display["settings"].update(pattern="color calibration", mode="manual", brightness=100,
+                                   contrast=160, saturation=0)
+        self.request("PUT", "/displays", dict(display, id="@matrix"), status=204)
+        for size in [(128, 128), (801, 479)]:
+            frame = render(self.server.layout, datetime.now(), 0, self.root, output_size=size)
+            self.assertEqual(len(frame.getcolors()), 36)
+            samples = [bytes(frame.getpixel(((2*x+1)*size[0]//12, (2*y+1)*size[1]//12))).hex()
+                       for y in range(6) for x in range(6)]
+            self.assertEqual(samples, colors)
+
+    def test_color_profile_is_local_and_reset_preserves_brightness(self):
+        self.server.displays.update("wecki", size=(800, 480))
+        devices = self.request("GET", "/displays")[1]["devices"]
+        original = devices["@matrix"]
+        self.server.brightness_override = 45
+        for key, value in (("red", 201), ("blue", -1), ("green", True), ("gamma", 0), ("gamma", 3.01),
+                           ("gamma", False), ("gamma", "1.5")):
+            change = dict(original, id="@matrix", settings={key: value})
+            self.request("PUT", "/displays", change, status=400)
+            with self.assertRaises(ValueError):
+                Layout.from_dict({"windows": [], "output": {key: 1}}, MODULES)
+        for settings in (dict(red=120, blue=50, green=0, gamma=1.3), dict(gamma=1), {}):
+            change = dict(original, id="@matrix", settings=dict(original["settings"], **settings))
+            current = self.request("GET", "/displays")[1]["devices"]
+            change["revision"] = current["@matrix"]["revision"]
+            self.request("PUT", "/displays", change, status=204)
+            self.assertEqual(self.server.displays.settings(), change["settings"])
+            self.assertEqual(self.server.brightness_override, 45)
+            self.assertEqual(self.server.displays.read()["wecki"]["settings"], devices["wecki"]["settings"])
 
     def test_pages_and_modules(self):
         self.assertIn(b"frame.png", self.request("GET", "/")[1])

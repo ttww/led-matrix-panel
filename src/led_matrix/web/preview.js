@@ -79,10 +79,22 @@ function paintScene(frame, scene, draft) {
     // Automation overlays are not part of the editor's saved windows.
     byId.forEach(paint);
   } else widgets.forEach(paint);
-  if (filters.some(level => level !== 100)) {
-    ctx.filter = "saturate(" + filters[0] + "%) contrast(" + filters[1] + "%) brightness(" + filters[2] + "%)";
+  const brightness = scene.calibration ? 100 : filters[2];
+  if (filters[0] !== 100 || filters[1] !== 100 || brightness !== 100) {
+    ctx.filter = "saturate(" + filters[0] + "%) contrast(" + filters[1] + "%) brightness(" + brightness + "%)";
     ctx.drawImage(frame, 0, 0);
     ctx.filter = "none";
+  }
+  if (scene.calibration) {
+    // Match the panel's RGB curves and apply the brightness limit last.
+    const table = Uint8Array.from(atob(scene.calibration), c => c.charCodeAt(0) * filters[2] / 100);
+    const image = ctx.getImageData(0, 0, width, height), pixels = image.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      pixels[i] = table[pixels[i]];
+      pixels[i+1] = table[256 + pixels[i+1]];
+      pixels[i+2] = table[512 + pixels[i+2]];
+    }
+    ctx.putImageData(image, 0, 0);
   }
   for (const layer of layers) if (layer.role === "feedback") paint(layer);
 }

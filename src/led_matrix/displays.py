@@ -17,7 +17,8 @@ from .system_stats import client_readings
 
 LOCAL = "@matrix"
 SCENE_FIELDS = {"factor", "contrast", "saturation", "preview_resolution", "render_resolution", "downscale_filter"}
-DEVICE_FIELDS = {"mode", "brightness", "minimum", "location", "lux_curve", "lux_smoothing", "full_lux",
+COLOR_FIELDS = {"red", "green", "blue", "gamma"}
+DEVICE_FIELDS = COLOR_FIELDS | {"mode", "brightness", "minimum", "location", "lux_curve", "lux_smoothing", "full_lux",
                  "rotation", "pattern", "contrast", "saturation"}
 
 

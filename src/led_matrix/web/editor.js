@@ -412,13 +412,14 @@ function finishDrag(e) {
 }
 stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = finishDrag;
 
-function slider(parent, name, value, limits, unit, update) {
+function slider(parent, name, value, limits, unit, update, step = 1) {
+  const format = n => step === 1 ? n + " " + unit : n.toFixed(2);
   const row = element("div", {className: "range"});
-  const input = element("input", {type: "range", min: limits[0], max: limits[1], value});
+  const input = element("input", {type: "range", min: limits[0], max: limits[1], step, value});
   input.setAttribute("aria-label", name);
-  const output = element("output", {textContent: value + " " + unit});
+  const output = element("output", {textContent: format(value)});
   input.oninput = () => {
-    output.textContent = input.value + " " + unit;
+    output.textContent = format(input.valueAsNumber);
     update(input.valueAsNumber);
   };
   row.append(input, output);

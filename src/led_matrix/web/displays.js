@@ -138,8 +138,9 @@ function showDisplay(state) {
       options(select, def.choices, value);
       select.onchange = () => apply(select.value);
       label.append(select);
-    } else if (def.bounds?.length) slider(group, def.label, value, def.bounds, def.unit, apply);
-    else {
+    } else if (def.bounds?.length) {
+      slider(group, def.label, value, def.bounds, def.unit, apply, key === "gamma" ? .01 : 1);
+    } else {
       const input = element("input", {value});
       input.onchange = () => apply(input.value);
       label.append(input);
@@ -157,6 +158,30 @@ function showDisplay(state) {
     $("outputDialog").showModal();
   };
   $("outputClose").onclick = () => $("outputDialog").close();
+
+  const reference = $("colorReference");
+  $("showReference").onclick = () => {
+    reference.replaceChildren(...schema.calibration_colors.map(color => {
+      const patch = element("div");
+      patch.style.backgroundColor = "#" + color;
+      return patch;
+    }));
+    reference.hidden = false;
+    reference.focus();
+    // Keep the viewport-sized chart if the browser blocks full screen.
+    reference.requestFullscreen?.().catch(() => {});
+  };
+  function hideReference() {
+    reference.hidden = true;
+    $("showReference").focus();
+  }
+  reference.onfullscreenchange = () => {
+    if (!document.fullscreenElement) hideReference();
+  };
+  reference.onclick = () => {
+    if (document.fullscreenElement === reference) document.exitFullscreen();
+    else hideReference();
+  };
 
   function build() {
     const settings = draft.settings;
@@ -193,6 +218,15 @@ function showDisplay(state) {
       field(curve?.options ?? fields, settings, key, () => { changed(); curve?.refresh(); });
     heading("Panel");
     for (const key of ["rotation", "pattern", "contrast", "saturation"]) field(fields, settings, key, changed);
+    heading("Color calibration");
+    const channels = ["red", "green", "blue", "gamma"];
+    for (const key of channels) field(fields, settings, key, changed);
+    fields.append(element("small", {textContent: "Gamma above 1.00 brightens midtones. The reference stays unchanged."}),
+      element("button", {textContent: "Reset RGB and gamma", onclick: () => {
+        for (const key of channels) delete settings[key];
+        build();
+        changed();
+      }}));
   }
 
   function live() {
@@ -294,7 +328,11 @@ function showDisplay(state) {
     dialog.showModal();
     refresh(true);
   };
-  dialog.oncancel = e => { e.preventDefault(); leave(() => dialog.close()); };
+  dialog.oncancel = e => {
+    e.preventDefault();
+    if (!reference.hidden) reference.click();
+    else leave(() => dialog.close());
+  };
   dialog.onclose = () => { clearTimeout(timer); preview.removeAttribute("src"); };
   $("displayClose").onclick = () => { leave(() => dialog.close()); };
 })();

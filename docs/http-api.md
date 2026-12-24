@@ -90,7 +90,10 @@ the same response or advertise available tokens as a comma-separated
 
 The manifest includes the canvas `width` and `height`, the layout ETag in
 `revision`, and `filters` (saturation, contrast and brightness percentages).
-Composite onto black, apply filters, then draw any `feedback` entry. A test
+Composite onto black and apply saturation and contrast. If present,
+`calibration` is a base64 string containing three consecutive 256-byte
+lookup tables for red, green and blue. Apply them before brightness, then
+draw any `feedback` entry. A test
 `pattern` replaces normal widgets. Use the response ETag for `If-None-Match`
 only after decoding the complete scene. Omit both headers for a fresh copy.
 Layer requests use the same origin checks as the editor. Above 16,777,216

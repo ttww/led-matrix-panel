@@ -369,11 +369,13 @@ button.primary:hover:not(:disabled) { background: #93ebd0 }
 }
 
 #displayDialog { width: min(840px, 96vw) }
+#colorReference { position: fixed; inset: 0; z-index: 1; display: grid; grid-template: repeat(6, 1fr) / repeat(6, 1fr);
+  cursor: none; outline: none; background: black }
 #displayBody { display: grid; grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr); max-height: 70vh; overflow: auto }
 #displayBody aside { padding: 18px; background: var(--bg); position: sticky; top: 0; align-self: start }
 #displaySystem { margin-top: 12px; padding: 12px 0 }
-@media (max-height: 1000px) {
-  #displayBody aside { position: static }
+@media (min-width: 621px) {
+  #displayBody aside { max-height: 70vh; overflow-y: auto }
 }
 #displayStatus { margin: 14px 0; line-height: 1.8; overflow-wrap: anywhere }
 #displayStatus strong { color: var(--accent) }

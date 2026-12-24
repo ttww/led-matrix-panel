@@ -8,8 +8,8 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = readFileSync(path.join(__dirname, "../src/led_matrix/web/preview.js"), "utf8");
-const {readLayers, layerPackets} = vm.runInNewContext(source + "\n({readLayers, layerPackets})", {
-  location: {search: ""}, Blob, URLSearchParams, TextDecoder, setTimeout, clearTimeout,
+const {readLayers, layerPackets, paintScene} = vm.runInNewContext(source + "\n({readLayers, layerPackets, paintScene})", {
+  location: {search: ""}, Blob, URLSearchParams, TextDecoder, atob, setTimeout, clearTimeout,
   createImageBitmap: async blob => ({bytes: await blob.text()})
 });
 
@@ -43,4 +43,16 @@ test("fragmented length fields, merged packets, heartbeats and a disconnected st
   assert.deepEqual([...(await stream.next()).value], [1, 2]);
   assert.deepEqual([...(await stream.next()).value], [3]);
   await assert.rejects(stream.next(), /stream closed/);
+});
+
+test("RGB lookup precedes brightness and keeps alpha intact", () => {
+  const table = Buffer.alloc(768);
+  table[51] = 57;
+  table[256 + 51] = 114;
+  table[512 + 51] = 137;
+  const data = new Uint8ClampedArray([51, 51, 51, 255]);
+  const ctx = {fillRect() {}, getImageData: () => ({data}), putImageData() {}};
+  paintScene({getContext: () => ctx}, {width: 1, height: 1, layers: [], filters: [100, 100, 50],
+    calibration: table.toString("base64")});
+  assert.deepEqual([...data], [28, 57, 68, 255]);
 });

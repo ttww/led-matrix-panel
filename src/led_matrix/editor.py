@@ -11,7 +11,7 @@ from PIL import Image, ImageFont
 from .hardware_control import FIELDS
 from .layout import SIZE
 from .modules.art import image_title
-from .modules.display import DISPLAY_FIELDS
+from .modules.display import CALIBRATION_COLORS, DISPLAY_FIELDS
 from .modules.gallery import BUNDLED, GROUPS
 from .modules.sayings import LANGUAGES
 from .registry import LAYER_NAMES, MODULES
@@ -67,7 +67,8 @@ def editor_schema(hardware):
         options = [dict(key=key, label=label, hint=hint, bounds=NUMBER_OPTIONS.get(key),
                         boolean=key in BOOLEAN_OPTIONS) for key, label, _, hint in FIELDS]
     display = {key: asdict(field) for key, field in DISPLAY_FIELDS.items() if key != "lux_file"}
-    return {"size": SIZE, "modules": modules, "display": display, "hardware": options, "max_asset": MAX_ASSET}
+    return {"size": SIZE, "modules": modules, "display": display, "calibration_colors": CALIBRATION_COLORS,
+            "hardware": options, "max_asset": MAX_ASSET}
 
 
 def store_asset(directory, data, kind=None):

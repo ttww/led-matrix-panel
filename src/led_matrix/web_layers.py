@@ -1,5 +1,6 @@
 """Per-receiver PNG reuse and stateless, per-browser layer updates."""
 
+from base64 import b64encode
 from collections import OrderedDict
 from hashlib import blake2b
 from io import BytesIO
@@ -10,7 +11,7 @@ from PIL import Image
 
 from .displays import combined
 from .inputs import draw_feedback
-from .modules.display import output_frame
+from .modules.display import color_table, output_frame
 from .render import display_settings, prepare_layers
 from .settings import settings_for
 
@@ -81,7 +82,9 @@ class WebLayers:
         settings = combined(layout.output, device) if device is not None else display_settings(layout)
         display = settings_for("display", settings)
         if device is not None:
-            brightness = display["brightness"] * display["factor"] / 100
+            brightness = display["brightness"]
+            if display["pattern"] == "layout":
+                brightness *= display["factor"] / 100
         size = size or (int(display["preview_resolution"]),) * 2
         layers, images = [], []
         filters = [display["saturation"], display["contrast"], brightness] if power else [100] * 3
@@ -121,6 +124,10 @@ class WebLayers:
                 add(None, (0, 0), size, 100, feedback, notice, "feedback")
 
         meta = dict(width=size[0], height=size[1], revision=revision, filters=filters, layers=layers)
+        if power and display["pattern"] == "layout":
+            table = color_table(display)
+            if table is not None:
+                meta["calibration"] = b64encode(table).decode("ascii")
         if status is not None:
             meta["kiosk"] = status
         tag = '"' + digest(json.dumps(meta).encode()) + '"'

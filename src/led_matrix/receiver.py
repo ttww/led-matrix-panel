@@ -24,7 +24,7 @@ from .touch import hit, targets
 from .automations import Engine, scalar, validate
 from .overlays import bind_overlay, overlay_window, validate_overlay
 from .connections import Connections, validate_sources
-from .displays import Displays, LOCAL, migrate, resolved_layout
+from .displays import COLOR_FIELDS, Displays, LOCAL, migrate, resolved_layout
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
@@ -721,9 +721,10 @@ class Handler(PreviewHandler):
                         self.reply(412, b"Display changed elsewhere. Reopen Displays to refresh.")
                         return
                     etag = f'"{revision}"'
-                    if (change["id"] == displays.local and "settings" in change
-                            and previous["settings"] != change["settings"]):
-                        self.server.brightness_override = None
+                    if change["id"] == displays.local and "settings" in change:
+                        old, new = previous["settings"], change["settings"]
+                        if any(old.get(k) != new.get(k) for k in (old.keys() | new.keys()) - COLOR_FIELDS):
+                            self.server.brightness_override = None
             elif name == "layout/preview":
                 with self.server.layout_lock:
                     if self.headers.get("If-Match") != self.server.etag:

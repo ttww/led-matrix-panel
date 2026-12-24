@@ -4,6 +4,8 @@ from typing import NamedTuple, Optional
 
 from PIL import Image, ImageEnhance, ImageStat
 
+from led_matrix.modules.display import color_table
+
 
 class Tile(NamedTuple):
     key: object
@@ -34,14 +36,18 @@ def compose_region(box, tiles):
     return frame
 
 
-def tone_table(mean, contrast, brightness):
+def tone_table(mean, contrast, brightness, calibration):
     """Apply Pillow's own rounding and clipping to all 256 possible channel values."""
     ramp = Image.frombytes("L", (256, 1), bytes(range(256)))
     if contrast != 100:
         ramp = Image.blend(Image.new("L", ramp.size, mean), ramp, contrast/100)
+    if calibration is not None:
+        ramp = ramp.convert("RGB").point(calibration)
     if brightness != 100:
         ramp = ImageEnhance.Brightness(ramp).enhance(brightness/100)
-    return list(ramp.tobytes()) * 3
+    if calibration is None:
+        return ramp.tobytes() * 3
+    return b"".join(channel.tobytes() for channel in ramp.split())
 
 
 def luminance_sum(image):
@@ -86,9 +92,10 @@ class Composite:
             if self.total is None:
                 self.total = luminance_sum(self.base)
             mean = int(self.total / (self.size[0]*self.size[1]) + .5)
-        levels = mean, contrast, brightness
+        calibration = color_table(settings)
+        levels = mean, contrast, brightness, calibration
         self.regions = changed if self.full not in changed and self.levels == levels else None
-        if contrast == brightness == 100:
+        if contrast == brightness == 100 and calibration is None:
             self.corrected = None
             self.levels = levels
             return self.base.copy()

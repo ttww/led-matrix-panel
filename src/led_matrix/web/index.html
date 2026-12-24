@@ -101,7 +101,12 @@
   <div class="outputFields" id="sceneFields"></div>
 </dialog>
 <dialog id="displayDialog" aria-labelledby="displayTitle">
-  <div class="bar"><h2 id="displayTitle">Displays</h2><button id="displayClose">Close</button></div>
+  <div class="bar">
+    <h2 id="displayTitle">Displays</h2>
+    <button id="showReference" title="Full-screen color reference · Click or press Esc to return">Show reference</button>
+    <button id="displayClose">Close</button>
+  </div>
+  <div id="colorReference" hidden tabindex="-1" role="img" aria-label="Color reference · Click or press Escape to return"></div>
   <div id="displayBody">
     <aside>
       <label>Device<select id="displayList"></select></label>

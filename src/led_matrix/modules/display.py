@@ -20,6 +20,19 @@ SOLID_TEST_COLORS = {
     "test blue": (0, 0, 255),
 }
 
+
+# sRGB, row-major from the top left. The editor uses the same patches at full intensity.
+CALIBRATION_COLORS = (
+    "000000", "333333", "666666", "999999", "cccccc", "ffffff",
+    "ff0000", "00ff00", "0000ff", "00ffff", "ff00ff", "ffff00",
+    "600000", "006000", "000060", "ff8000", "8000ff", "00c0a0",
+    "ffaaaa", "aaffaa", "aaaaff", "ff99cc", "e0c8a0", "fff0cc",
+    "c68668", "d6b77c", "6699cc", "80b040", "245838", "007b99",
+    "800000", "008000", "000080", "008080", "800080", "808000",
+)
+CALIBRATION_GRID = Image.frombytes("RGB", (6, 6), bytes.fromhex("".join(CALIBRATION_COLORS)))
+
+
 def solar_elevation(now, location):
     """Estimate solar elevation using the NOAA solar-position equations in UTC."""
     lat, lon = coordinates(location)
@@ -119,6 +132,20 @@ def smooth_lux(target, elapsed, seconds, state):
     return target
 
 
+@lru_cache(maxsize=32)
+def _color_table(red, green, blue, gamma):
+    if red == green == blue == 100 and gamma == 1:
+        return None
+    curve = [255 * (value / 255) ** (1 / gamma) for value in range(256)]
+    return bytes(min(255, round(value * gain / 100)) for gain in (red, green, blue) for value in curve)
+
+
+def color_table(settings):
+    """Three 8-bit channel curves, applied before the display brightness limit."""
+    return _color_table(settings.get("red", 100), settings.get("green", 100),
+                        settings.get("blue", 100), settings.get("gamma", 1))
+
+
 def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0, state=None):
     pattern = settings["pattern"]
     if pattern == "layout":
@@ -128,6 +155,8 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
             frame = ImageEnhance.Contrast(frame).enhance(settings["contrast"] / 100)
     elif pattern in SOLID_TEST_COLORS:
         frame = Image.new("RGB", frame.size, SOLID_TEST_COLORS[pattern])
+    elif pattern == "color calibration":
+        frame = CALIBRATION_GRID.resize(frame.size, Image.Resampling.NEAREST)
     elif pattern == "test":
         frame = Image.new("RGB", frame.size)
         draw = ImageDraw.Draw(frame)
@@ -137,6 +166,9 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
             draw.rectangle((x, y, x+half-1, y+rows-1), outline=color)
             draw.rectangle((x+3, y+3, x+10, y+10), fill=color)
             draw.text((x+half//2, y+rows//2), str(index+1), anchor="mm", fill=color)
+    table = color_table(settings)
+    if table is not None:
+        frame = frame.point(table)
     level, info = brightness_level(settings, now, directory, ambient_lux, elapsed=elapsed, state=state)
     if level != 100:
         frame = ImageEnhance.Brightness(frame).enhance(level / 100)
@@ -175,8 +207,12 @@ DISPLAY_FIELDS = {
     "preview_resolution": Field("Preview resolution", str(SIZE), RESOLUTIONS),
     "render_resolution": Field("Smoothing target (px)", "256", RESOLUTIONS),
     "downscale_filter": Field("Downscale filter", "LANCZOS", tuple(DOWNSCALE_FILTERS)),
-    "pattern": Field("Output", "layout", ("layout", "test", *SOLID_TEST_COLORS)),
+    "pattern": Field("Output", "layout", ("layout", "test", "color calibration", *SOLID_TEST_COLORS)),
     "rotation": Field("Panel rotation (clockwise)", "0", ("0", "90", "180", "270")),
+    "red": Field("Red", 100, bounds=(0, 200), unit="%"),
+    "green": Field("Green", 100, bounds=(0, 200), unit="%"),
+    "blue": Field("Blue", 100, bounds=(0, 200), unit="%"),
+    "gamma": Field("Gamma", 1.0, bounds=(0.5, 3.0)),
     "factor": Field("Scene brightness", 100, bounds=(0, 100), unit="%"),
     "contrast": Field("Contrast", 100, bounds=(0, 200), unit="%"),
     "saturation": Field("Color saturation", 100, bounds=(0, 200), unit="%"),

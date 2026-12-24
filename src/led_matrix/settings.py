@@ -24,7 +24,7 @@ def settings_for(module, overrides):
     values = {}
     for key, field in fields.items():
         value = overrides.get(key, field.default)
-        if type(value) is not type(field.default):
+        if type(value) is not type(field.default) and not (type(field.default) is float and type(value) is int):
             raise ValueError(f"Invalid type for {field.label}")
         if field.choices and value not in field.choices:
             raise ValueError(f"{field.label}: choose from {', '.join(field.choices)}")

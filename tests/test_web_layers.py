@@ -1,5 +1,6 @@
 """Rendering and wire invariants shared by the kiosk, editor and panel."""
 
+from base64 import b64decode
 from datetime import datetime, timedelta
 from io import BytesIO
 import json
@@ -160,6 +161,35 @@ class LayerTests(unittest.TestCase):
             self.tick(4)
             self.tick(4.1)
             self.assertEqual(draw.call_count, 3)
+
+    def test_color_curve_reuses_cached_tiles_and_skips_precalibrated_patterns(self):
+        self.tick()
+        meta, _, tag = self.packet()
+        self.assertNotIn("calibration", meta)
+        known = {layer["token"] for layer in meta["layers"]}
+        device = dict(gamma=2, red=50, green=100, blue=120)
+        body, updated = self.web_source((128, 128), known, tag, device=device)
+        self.assertNotEqual(tag, updated)
+        header, _, pixels = body.partition(b"\n")
+        self.assertEqual(pixels, b"")
+        table = b64decode(json.loads(header)["calibration"])
+        self.assertEqual(list(table[51::256]), [57, 114, 137])
+        device.update(pattern="color calibration", brightness=50)
+        body, _ = self.web_source((128, 128), set(), None, device=device)
+        header, _, pixels = body.partition(b"\n")
+        self.assertNotIn("calibration", json.loads(header))
+        self.assertEqual(Image.open(BytesIO(pixels)).getpixel((32, 10)), (28, 57, 68))
+
+    def test_calibration_preview_ignores_scene_brightness(self):
+        self.layout.output["factor"] = 25
+        self.tick()
+        device = dict(pattern="color calibration", brightness=80, contrast=0, saturation=0)
+        body, _ = self.web_source((800, 480), set(), None, device=device)
+        header, _, pixels = body.partition(b"\n")
+        self.assertEqual(json.loads(header)["filters"], [100, 100, 100])
+        frame = Image.open(BytesIO(pixels))
+        self.assertEqual(frame.getpixel((799, 0)), (204, 204, 204))
+        self.assertEqual(frame.getpixel((0, 100)), (204, 0, 0))
 
     def test_layer_budget_and_display_pattern(self):
         for w in self.layers:
