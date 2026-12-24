@@ -33,6 +33,10 @@ CALIBRATION_COLORS = (
 CALIBRATION_GRID = Image.frombytes("RGB", (6, 6), bytes.fromhex("".join(CALIBRATION_COLORS)))
 
 
+def calibration_chart(size):
+    return CALIBRATION_GRID.resize(size, Image.Resampling.NEAREST)
+
+
 def solar_elevation(now, location):
     """Estimate solar elevation using the NOAA solar-position equations in UTC."""
     lat, lon = coordinates(location)
@@ -156,7 +160,7 @@ def output_frame(frame, now, directory, settings, ambient_lux=None, *, elapsed=0
     elif pattern in SOLID_TEST_COLORS:
         frame = Image.new("RGB", frame.size, SOLID_TEST_COLORS[pattern])
     elif pattern == "color calibration":
-        frame = CALIBRATION_GRID.resize(frame.size, Image.Resampling.NEAREST)
+        frame = calibration_chart(frame.size)
     elif pattern == "test":
         frame = Image.new("RGB", frame.size)
         draw = ImageDraw.Draw(frame)

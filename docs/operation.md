@@ -89,7 +89,9 @@ For example, try [the kiosk with a mouse](http://127.0.0.1:8765/kiosk?width=800&
 ## Color comparison
 
 In **Displays**, choose a device and select **Panel → Output → color calibration**.
-The 6 × 6 chart keeps the device brightness and bypasses scene multipliers.
+The physical display and kiosk apply their brightness and color correction
+to the 6 × 6 chart. Editor previews show the original chart at full intensity.
+The preview in **Displays** also ignores RGB and gamma on regular scenes.
 Use manual brightness for consistent photos. Under **Color calibration**,
 adjust Red, Green and Blue to balance the gray patches. Gamma above 1.00
 brightens midtones, below 1.00 darkens them. Edits are saved live for this

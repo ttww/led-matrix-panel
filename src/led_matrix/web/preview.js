@@ -168,8 +168,8 @@ function watchPreview(frame, url, onLive = () => {}) {
     const start = performance.now();
     try {
       const headers = tag ? {"If-None-Match": tag} : {};
+      if (kioskView || layered) headers["X-Layer-Stream"] = kioskView ? "kiosk" : "preview";
       if (layered) {
-        headers["X-Layer-Stream"] = kioskView ? "kiosk" : "preview";
         if (scene) headers["X-Layer-Cache"] = [...scene.tiles.keys()].slice(0, 128).join(",");
       }
       let response = await fetch(layered ? layerUrl : url, {signal, headers});
@@ -188,7 +188,7 @@ function watchPreview(frame, url, onLive = () => {}) {
         layered = false;
         draft = null;
         delete frame.previewDraft;
-        response = await fetch(url, {signal});
+        response = await fetch(url, {signal, headers: kioskView ? {"X-Layer-Stream": "kiosk"} : {}});
       }
       if (response.status !== 304) {
         if (!response.ok) throw new Error("Preview unavailable");

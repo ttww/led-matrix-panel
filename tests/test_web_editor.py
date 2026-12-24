@@ -338,6 +338,37 @@ class WebEditorTests(unittest.TestCase):
                        for y in range(6) for x in range(6)]
             self.assertEqual(samples, colors)
 
+    def test_calibration_chart_is_neutral_in_previews_but_corrected_on_outputs(self):
+        displays = self.server.displays
+        settings = dict(pattern="color calibration", red=50, blue=0, gamma=2, brightness=50)
+        displays.update("@matrix", change=dict(displays.read()["@matrix"], settings=settings))
+        displays.update("wecki", size=(800, 480), initial=settings)
+        self.server = self.receiver()
+        for name in ("@matrix", "wecki"):
+            self.server.displays.report(name, "Local", "Default", 50, None, 8765)
+            for url in ("/display.png?id=" + name, "/frame.png?display=" + name + "&width=800&height=480"):
+                image = Image.open(io.BytesIO(self.request("GET", url)[1]))
+                self.assertEqual(image.getpixel((image.width//4, 10)), (51, 51, 51))
+            _, data = self.request("GET", "/frame.png?display=" + name, headers={"X-Layer-Stream": "kiosk"})
+            self.assertEqual(Image.open(io.BytesIO(data)).getpixel((32, 10)), (28, 57, 0))
+        _, data = self.request("GET", "/frame.png?live")
+        self.assertEqual(Image.open(io.BytesIO(data)).getpixel((32, 10)), (51, 51, 51))
+        self.assertEqual(self.server.frame.getpixel((32, 10)), (28, 57, 0))
+
+    def test_display_dialog_keeps_scene_as_rgb_reference(self):
+        self.server = self.receiver(initial_path=Path("deploy/room.json"))
+        displays = self.server.displays
+        displays.update("wecki", size=(800, 480), initial={"brightness": 70})
+        displays.report("wecki", "Mirror", "Bedside", 70, None, 8765)
+        url = "/display.png?id=wecki"
+        _, before = self.request("GET", url)
+        displays.update("wecki", change=dict(displays.read()["wecki"],
+                        settings=dict(brightness=70, red=0, green=0, blue=0, gamma=1.4)))
+        self.assertEqual(self.request("GET", url)[1], before)
+        self.assertIsNotNone(Image.open(io.BytesIO(before)).getbbox())
+        _, live = self.request("GET", "/frame.png?display=wecki")
+        self.assertIsNone(Image.open(io.BytesIO(live)).getbbox())
+
     def test_color_profile_is_local_and_reset_preserves_brightness(self):
         self.server.displays.update("wecki", size=(800, 480))
         devices = self.request("GET", "/displays")[1]["devices"]

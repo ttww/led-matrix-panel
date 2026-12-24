@@ -162,7 +162,7 @@ class LayerTests(unittest.TestCase):
             self.tick(4.1)
             self.assertEqual(draw.call_count, 3)
 
-    def test_color_curve_reuses_cached_tiles_and_skips_precalibrated_patterns(self):
+    def test_color_curve_reuses_cached_tiles_and_applies_once_in_kiosk(self):
         self.tick()
         meta, _, tag = self.packet()
         self.assertNotIn("calibration", meta)
@@ -175,21 +175,23 @@ class LayerTests(unittest.TestCase):
         table = b64decode(json.loads(header)["calibration"])
         self.assertEqual(list(table[51::256]), [57, 114, 137])
         device.update(pattern="color calibration", brightness=50)
-        body, _ = self.web_source((128, 128), set(), None, device=device)
+        body, _ = self.web_source((128, 128), set(), None, device=device, status={"scene": "Default"})
         header, _, pixels = body.partition(b"\n")
         self.assertNotIn("calibration", json.loads(header))
         self.assertEqual(Image.open(BytesIO(pixels)).getpixel((32, 10)), (28, 57, 68))
 
-    def test_calibration_preview_ignores_scene_brightness(self):
+    def test_calibration_preview_stays_at_reference_colors(self):
         self.layout.output["factor"] = 25
         self.tick()
         device = dict(pattern="color calibration", brightness=80, contrast=0, saturation=0)
-        body, _ = self.web_source((800, 480), set(), None, device=device)
+        body, tag = self.web_source((800, 480), set(), None, device=device)
+        device.update(red=25, blue=0, gamma=1.4, brightness=40)
+        self.assertEqual(self.web_source((800, 480), set(), tag, device=device), (None, tag))
         header, _, pixels = body.partition(b"\n")
         self.assertEqual(json.loads(header)["filters"], [100, 100, 100])
         frame = Image.open(BytesIO(pixels))
-        self.assertEqual(frame.getpixel((799, 0)), (204, 204, 204))
-        self.assertEqual(frame.getpixel((0, 100)), (204, 0, 0))
+        self.assertEqual(frame.getpixel((799, 0)), (255, 255, 255))
+        self.assertEqual(frame.getpixel((0, 100)), (255, 0, 0))
 
     def test_layer_budget_and_display_pattern(self):
         for w in self.layers:

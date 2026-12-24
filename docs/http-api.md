@@ -21,7 +21,7 @@ routes on the same port as layout sync.
 | `GET /inputs?editor` | None | `200` receiver inputs plus the `devices` map from `GET /displays` |
 | `GET /displays` | None | `200` device profiles, registered sizes and live readings |
 | `PUT /displays` | Device ID, current revision and [profile settings](layer-settings.md#scene-output-and-display-profiles) | `204` with the new revision in `ETag` or `412` if stale |
-| `GET /display.png?id=wecki` | Device ID on its active receiver | `200` scaled preview of the saved output including rotation |
+| `GET /display.png?id=wecki` | Device ID on its active receiver | `200` rotated preview without device RGB gains or gamma |
 | `GET /modules` | None | `200` JSON with layer modules, separate `display` fields and available hardware options |
 | `GET /layout` | None | `200` JSON snapshot of all sets with an `ETag` header |
 | `GET /image-cache` | None | `200` Gallery cache statistics and preparation progress |
@@ -93,8 +93,10 @@ The manifest includes the canvas `width` and `height`, the layout ETag in
 Composite onto black and apply saturation and contrast. If present,
 `calibration` is a base64 string containing three consecutive 256-byte
 lookup tables for red, green and blue. Apply them before brightness, then
-draw any `feedback` entry. A test
-`pattern` replaces normal widgets. Use the response ETag for `If-None-Match`
+draw any `feedback` entry. A test `pattern` replaces normal widgets.
+The color calibration chart uses the original sRGB patches in previews
+on `/layers`, `/frame.png` and `/display.png`. Kiosks send `X-Layer-Stream: kiosk`
+for both layers and fallback frames to retain the actual display correction. Use the response ETag for `If-None-Match`
 only after decoding the complete scene. Omit both headers for a fresh copy.
 Layer requests use the same origin checks as the editor. Above 16,777,216
 total layer pixels, the endpoint returns `413` and the browser switches to

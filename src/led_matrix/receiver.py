@@ -24,14 +24,14 @@ from .touch import hit, targets
 from .automations import Engine, scalar, validate
 from .overlays import bind_overlay, overlay_window, validate_overlay
 from .connections import Connections, validate_sources
-from .displays import COLOR_FIELDS, Displays, LOCAL, migrate, resolved_layout
+from .displays import COLOR_FIELDS, Displays, LOCAL, OutputLayout, migrate, resolved_layout
 from .editor import PAGES, WEB, editor_schema, startup_snapshot, store_asset
 from .hardware_control import MAX_REQUEST
 from .inputs import BUTTONS, FEEDBACK_SECONDS, draw_feedback, watch_inputs
 from .layer_types import FRAME_RATE
 from .layout import SIZE, DragLayout, Layout, write_layout
 from .layout_sets import LayoutSets, SceneLibrary
-from .modules.display import read_lux
+from .modules.display import calibration_chart, read_lux
 from .modules.gallery import ALL, BUNDLED, thumbnail
 from .modules.photo import resize_photo
 from .photo_cache import PhotoCache
@@ -104,9 +104,16 @@ class PreviewCache:
 
 
 def render_preview(layout, now, elapsed, directory, weather, forecast, states, lux, power, feedback,
-                   system_stats=None, photo_cache=None, output_size=None, device=None):
+                   system_stats=None, photo_cache=None, output_size=None, device=None, reference=False, kiosk=False):
     if device is not None:
         layout = resolved_layout(Layout(layout.windows, layout.output), device)
+    settings = display_settings(layout)
+    if power and not kiosk and settings.get("pattern") == "color calibration":
+        side = int(settings.get("preview_resolution", SIZE))
+        return calibration_chart(output_size or (side, side))
+    if reference:
+        neutral = {key: value for key, value in settings.items() if key not in COLOR_FIELDS}
+        layout = OutputLayout(layout.windows, layout.output, neutral, None)
     states = {key: value.copy() if isinstance(value, dict) else value for key, value in states.items()}
     if power:
         frame = render(layout, now, elapsed, directory, weather.get, forecast.get,
@@ -153,7 +160,8 @@ def render_tick(layout, now, elapsed, directory, weather, forecast, states, lux,
         receiver.web_source = partial(receiver.web_layers.collect, layout, now, elapsed, directory,
                                       current, daily, snapshot, photo_cache, revision or receiver.etag,
                                       power=power, feedback=feedback, system_stats=system_stats, brightness=brightness)
-    return frame, preview if enlarged else None
+    # The native frame already contains the panel correction, even at 128 × 128.
+    return frame, preview if enlarged or display.get("pattern") == "color calibration" else None
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -216,10 +224,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
             else:
                 self.reply(200, data, "application/octet-stream", tag)
         elif path == "/frame.png":
-            if size or name:
+            kiosk = self.headers.get("X-Layer-Stream") == "kiosk"
+            if size or name or kiosk:
                 source = self.server.custom_preview
-                if name:
-                    source = partial(source, **self.server.preview_options(name))
+                if name or kiosk:
+                    source = partial(source, kiosk=kiosk, **self.server.preview_options(name))
                 data, tag = self.server.custom_cache.png(source, size)
             else:
                 data, tag = self.server.preview_cache.png(self.server.preview or self.server.frame)
@@ -343,7 +352,7 @@ class Handler(PreviewHandler):
             scale = min(1, 400 / max(width, height))
             size = round(width*scale), round(height*scale)
             rotation = int(record["settings"].get("rotation", 0))
-            image = self.server.custom_preview(output_size=size[::-1] if rotation % 180 else size,
+            image = self.server.custom_preview(reference=True, output_size=size[::-1] if rotation % 180 else size,
                                                **self.server.preview_options(name))
             buffer = io.BytesIO()
             image.rotate(-rotation, expand=True).save(buffer, format="PNG", compress_level=1)

@@ -221,7 +221,7 @@ function showDisplay(state) {
     heading("Color calibration");
     const channels = ["red", "green", "blue", "gamma"];
     for (const key of channels) field(fields, settings, key, changed);
-    fields.append(element("small", {textContent: "Gamma above 1.00 brightens midtones. The reference stays unchanged."}),
+    fields.append(element("small", {textContent: "Gamma above 1.00 brightens midtones. The preview ignores RGB and gamma."}),
       element("button", {textContent: "Reset RGB and gamma", onclick: () => {
         for (const key of channels) delete settings[key];
         build();
@@ -251,7 +251,8 @@ function showDisplay(state) {
     url.searchParams.set("revision", draft.revision);
     if (preview.complete || preview.src !== url.href) preview.src = url.href;
     $("displayNote").textContent = draft.source && draft.source !== status.source ?
-      "Waiting for " + draft.source + "…" : status.modern ? "Live preview" :
+      "Waiting for " + draft.source + "…" : draft.settings.pattern === "color calibration" ?
+      "Reference · Original colors" : status.modern ? "Preview · No RGB or gamma correction" :
       "Older client. Update for rotation, local light sensing and offline profiles.";
   }
 

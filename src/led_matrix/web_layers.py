@@ -11,7 +11,7 @@ from PIL import Image
 
 from .displays import combined
 from .inputs import draw_feedback
-from .modules.display import color_table, output_frame
+from .modules.display import calibration_chart, color_table, output_frame
 from .render import display_settings, prepare_layers
 from .settings import settings_for
 
@@ -112,10 +112,17 @@ class WebLayers:
                         variant=now.microsecond < 500_000 if blink else None)
             elif power:
                 filters = [100, 100, 100]
+                # A kiosk is an output device. Editor previews use the original chart.
+                reference = display["pattern"] == "color calibration" and status is None
+                if reference:
+                    feedback = None
+
                 def pattern():
+                    if reference:
+                        return calibration_chart(size)
                     return output_frame(Image.new("RGB", size), now, directory,
                                         dict(display, mode="manual", brightness=brightness), None)
-                add(None, (0, 0), size, 100, None, pattern, "pattern")
+                add(None, (0, 0), size, 100, "reference" if reference else None, pattern, "pattern")
             if feedback:
                 def notice():
                     image = Image.new("RGBA", size)
